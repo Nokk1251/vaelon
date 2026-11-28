@@ -120,7 +120,9 @@ class Recurring(unittest.TestCase):
         self.assertEqual((inv["recurring"], inv["period"], inv["issued"]), (p["id"], first.isoformat(), first.isoformat()))
         self.assertEqual(B.invoice_totals(inv)[2], 60000)
         self.assertTrue(inv["notes"].startswith("Period: "))
-        self.assertTrue(os.path.isfile(inv["file"]) and inv["file"].startswith(OUT))
+        self.assertTrue(os.path.isfile(inv["file"]))
+        # resolved on both sides: CI temp folders are 8.3 names on Windows (RUNNER~1) and /private/var on a Mac
+        self.assertTrue(Path(inv["file"]).resolve().is_relative_to(Path(OUT).resolve()))
         self.assertEqual(len(said), 1)
         self.assertIn("NOT sent", said[0])
         self.assertEqual(mails, [])
