@@ -164,8 +164,13 @@ def set_currency(cur: str) -> str:
 
 # ---------------------------------------------------------------- entries
 
-def add(kind: str, amount: int, currency: str = "", category: str = "", note: str = "", on: date | None = None) -> dict:
-    """An expense or an income. `category` is guessed from the note when empty."""
+RECEIPT_KEYS = ("file", "receipt_hash", "vat", "shop", "number")  # a receipt kept with an expense (receipts.py)
+
+
+def add(kind: str, amount: int, currency: str = "", category: str = "", note: str = "", on: date | None = None,
+        extra: dict | None = None) -> dict:
+    """An expense or an income. `category` is guessed from the note when empty. `extra`: the receipt kept with an
+    expense (its file, the file's hash, the VAT on it, the shop) - see receipts.py."""
     if kind not in ("expense", "income"):
         raise ValueError("kind must be expense or income")
     if amount <= 0:
@@ -180,10 +185,25 @@ def add(kind: str, amount: int, currency: str = "", category: str = "", note: st
         cat = category if category in CATEGORY_NAMES else category_of(f"{category} {note}")
     e = {"id": uuid.uuid4().hex[:6], "kind": kind, "amount": int(amount), "currency": cur, "category": cat,
          "note": note, "date": (on or date.today()).isoformat()}
+    e.update({k: v for k, v in (extra or {}).items() if k in RECEIPT_KEYS and v not in (None, "")})
 
     def go(data):
         data["entries"].append(e)
         return e
+
+    return _change(go)
+
+
+def attach_receipt(eid: str, **fields) -> dict:
+    """Keep a receipt with an expense that is already there (e.g. one a bank statement brought in)."""
+    def go(data):
+        e = next((x for x in data["entries"] if x["id"] == eid), None)
+        if not e or e["kind"] != "expense":
+            raise ValueError("no such expense")
+        if e.get("file"):
+            raise ValueError("that expense already has a receipt")
+        e.update({k: v for k, v in fields.items() if k in RECEIPT_KEYS and v not in (None, "")})
+        return dict(e)
 
     return _change(go)
 
@@ -235,9 +255,11 @@ def month_of(text: str = "", today: date | None = None) -> date:
         return date(int(m.group(1)), int(m.group(2)), 1)
     if re.search(r"last month|previous month|миналия месец|предния месец", low):
         return (today.replace(day=1) - timedelta(days=1)).replace(day=1)
-    m = re.search(r"(?i)(?<![\w])(" + B._MON_ALT + r")(?![\w])", low)
+    m = re.search(r"(?i)(?<![\w])(" + B._MON_ALT + r")(?![\w])(?:\s+(20\d\d))?", low)
     if m:
         mo = B._MONTHS[m.group(1)]
+        if m.group(2):  # "October 2025": that year
+            return date(int(m.group(2)), mo, 1)
         return date(today.year if mo <= today.month else today.year - 1, mo, 1)
     return today.replace(day=1)
 
@@ -369,6 +391,8 @@ from . import company as _co  # noqa: E402
 
 add = _co.guarded(add, "budget.write", "budget entry added",
                   lambda r, a, k: f"{r['kind']} {B.money(r['amount'], r['currency'])} {r['category']} {r['note']}".strip())
+attach_receipt = _co.guarded(attach_receipt, "budget.write", "receipt kept with an expense",
+                             lambda r, a, k: f"{B.money(r['amount'], r['currency'])} {r.get('shop') or r['note']}")
 remove = _co.guarded(remove, "budget.write", "budget entry removed",
                      lambda r, a, k: f"{r['kind']} {B.money(r['amount'], r['currency'])} {r['note']}" if r else "")
 set_limit = _co.guarded(set_limit, "budget.limits", "limit set", lambda r, a, k: f"{r['category']}: {r['amount']}")

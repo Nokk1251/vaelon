@@ -2,6 +2,14 @@
 
 ## Unreleased
 ### Added
+- **Receipts**: Money > Receipts (or `/receipts`, or "add this receipt" with a photo / PDF attached) reads the shop,
+  amount, date and VAT of receipts, shows them for a check and saves each as a budget expense with the file kept.
+  Duplicates are pointed out - the same file or receipt again, or a payment a bank statement already brought in (the
+  receipt can be kept with it) - and a statement imported later recognises an expense saved from a receipt.
+- **Pack for the accountant**: one folder per month with an Excel (summary, income, expenses with VAT, invoices,
+  bills paid, bills due but unpaid) and every invoice PDF, receipt and bill file of the month, optionally as a .zip.
+  Void invoices are listed and never counted; in the personal space only expenses with a document go in. Nothing is
+  sent.
 - **Recurring invoices**: Money > Recurring (or `/recurring`) sets up invoices that repeat every month, quarter or
   year on a day. On that day Vaelon issues the invoice in the normal unbroken numbering, makes its PDF and tells you -
   it never sends it. Each period is invoiced once, also after a crash or two runs at the same moment; missed days are

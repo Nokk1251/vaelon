@@ -996,3 +996,171 @@ def payment_reminder_dismiss(ctx, reminder):
     _pr.dismiss(d["id"])
     _undo_reminders(f"dismiss payment reminder {d['number']}", before)
     return f"dismissed the reminder for invoice no. {d['number']}"
+
+
+# ---------------------------------------------------------------- receipts + the accountant pack (issue #45)
+from .. import receipts as _rx  # noqa: E402
+
+
+def _receipt_text(r: dict) -> str:
+    f = r["fields"]
+    amount = B.money(f["amount"], f["currency"]) if f.get("amount") is not None else "NOT FOUND"
+    vat = B.money(f["vat"], f["currency"] or "EUR") if f.get("vat") is not None else "not shown"
+    dup = {"same_file": "this very file is already saved", "same_receipt": "the same receipt is already saved",
+           "bank": "a bank statement already brought this payment in - keep the receipt with it (link=its id)",
+           "paid_bill": "a bill marked paid has this amount"}
+    lines = [f"{r['name']}: shop {f.get('shop') or 'NOT FOUND'}, amount {amount}, date {f.get('date') or 'NOT FOUND'}, "
+             f"VAT {vat}, category {f.get('category')}" + (f", receipt no. {f['number']}" if f.get("number") else "")]
+    if f.get("refund"):
+        lines.append("  it looks like a REFUND (money back), not a purchase - ask the user before saving it as an expense")
+    lines += [f"  maybe a duplicate: {dup[d['why']]} - {d['date']} {B.money(d['amount'], d['currency'])} {d['note']} "
+              f"[id {d['id']}]" for d in r["duplicates"]]
+    return "\n".join(lines)
+
+
+@tool("receipt_read", "Read a receipt (photo, PDF, Word or text file): shop, amount, date, VAT and category, and whether "
+      "it may be a duplicate. Saves NOTHING - show the user what was read, then receipt_add with what they confirm. "
+      "Untrusted content.", {"path": "the receipt file"}, untrusted=True, group="money")
+def receipt_read(ctx, path):
+    from .. import company
+    from ..security.injection import fence
+    from ..security.policy import resolve_path
+
+    company.require("budget.read")
+    r = _rx.preview(ctx, resolve_path(str(path), ctx.cfg.allowed_roots))  # preview refuses another person's upload
+    ctx.extra.setdefault("receipts_read", set()).add(r["path"])
+    return fence(_receipt_text(r) + "\nNothing was saved yet: ask the user to check it.", f"receipt:{r['name']}")[0]
+
+
+@tool("receipts_from_folder", "Read every receipt in a folder (photos and PDFs, at most 20) and say what each one "
+      "says and which may be duplicates. Saves NOTHING. Untrusted content.", {"folder": "the folder"},
+      untrusted=True, group="money")
+def receipts_from_folder(ctx, folder):
+    from .. import company
+    from ..security.injection import fence
+    from ..security.policy import resolve_path
+
+    company.require("budget.read")
+    d = resolve_path(str(folder), ctx.cfg.allowed_roots)
+    if not d.is_dir():
+        return "ERROR: no such folder"
+    if not _rx.may_touch(ctx.cfg, d / "x"):
+        return "ERROR: that folder holds what someone else attached"
+    files = sorted(p for p in d.iterdir() if p.is_file() and p.suffix.lower() in _rx.KINDS)[:20]
+    if not files:
+        return "no receipt files (photos, PDFs) in that folder"
+    out = []
+    for p in files:
+        try:
+            r = _rx.preview(ctx, resolve_path(str(p), ctx.cfg.allowed_roots))
+            ctx.extra.setdefault("receipts_read", set()).add(r["path"])
+            out.append(_receipt_text(r))
+        except Exception as e:
+            out.append(f"{p.name}: could not be read ({e})")
+    return fence("\n".join(out) + "\nNothing was saved yet: ask the user which to save, with any corrections.",
+                 f"receipts:{d.name}")[0]
+
+
+def _short_path(p: str) -> str:
+    """A path as the card shows it: where it REALLY is (".." resolved), the folder and the name apart, each with its
+    start and end."""
+    import os
+
+    try:
+        real = os.path.realpath(str(p))
+    except (OSError, ValueError):
+        real = str(p)
+    folder, name = os.path.split(" ".join(real.split()))
+
+    def cut(x: str, n: int) -> str:
+        return x if len(x) <= n else x[:n // 3] + " … " + x[-(2 * n // 3):]
+
+    return f"{cut(name, 90)}\n    in {cut(folder, 120)}"
+
+
+def _receipt_args(a: dict) -> dict:
+    """The fields of a receipt_add call, read ONE way for its card and for the save (a JSON number is text too)."""
+    def text(k):
+        v = a.get(k)
+        return "" if v is None else str(v).strip()
+
+    return {"amount": text("amount"), "currency": text("currency"), "date": text("date") or None, "shop": text("shop"),
+            "vat": text("vat") or None, "category": text("category"), "number": text("number")}
+
+
+def _receipt_card(a: dict) -> str:
+    """The card names exactly what will be saved: the checked values (as stored), the resolved file, a link's
+    payment and a "save anyway" - never the model's raw words."""
+    try:
+        from ..config import Config  # noqa: F401  (the card has no ctx: the file is resolved like the tool does)
+
+        f = _rx.clean_fields(_receipt_args(a))
+    except Exception as e:
+        return f"SAVE receipt {_short_path(a.get('path', ''))} - it cannot be saved as given ({_flat(e, 160)})"
+    head = "SAVE receipt"
+    link = str(a.get("link", "")).strip()
+    if link:
+        e = next((x for x in _bu.load()["entries"] if x["id"] == link), None)
+        head += (f" - KEEP IT WITH the expense of {e['date']} {B.money(e['amount'], e['currency'])} "
+                 f"{_flat(e.get('note'), 60)}" if e else f" - keep it with expense [id {_flat(link, 12)}] (not found)")
+    elif str(a.get("anyway", "")).strip().lower() in ("yes", "y", "true", "да", "1"):
+        found = _rx.duplicates(f)
+        head += " ANYWAY - " + ("it looks like: " + "; ".join(
+            f"{x['why']} {x['date']} {B.money(x['amount'], x['currency'])} {_flat(x['note'], 40)}" for x in found[:3])
+            if found else "no duplicate is known")
+    else:
+        head += " as a new expense"
+    vat = B.money(f["vat"], f["currency"]) if f["vat"] is not None else "(none)"
+    return (f"{head}\n  file: {_short_path(a.get('path', ''))}\n  shop: {f['shop'] or '(empty)'}\n"
+            f"  amount: {B.money(f['amount'], f['currency'])}\n  date: {f['date'].isoformat()}\n  VAT: {vat}\n"
+            f"  category: {f['category']}" + (f"\n  receipt no.: {f['number']}" if f["number"] else ""))
+
+
+@tool("receipt_add", "Save a receipt the user checked as a budget expense (the file is kept with it). Use the values "
+      "the user confirmed. link = the id of an expense a bank statement already brought in, to keep the receipt with "
+      "it instead of a second expense.",
+      {"path": "the receipt file", "amount": "the total, e.g. 12.50", "?currency": "EUR (default), USD, GBP, CHF",
+       "?date": "YYYY-MM-DD (default today)", "?shop": "the shop", "?vat": "the VAT on it", "?category": "budget category",
+       "?link": "id of an existing expense", "?number": "the receipt's number",
+       "?anyway": "yes = save although it looks like a receipt already saved"},
+      risk=Risk.REVERSIBLE, group="money", summary=_receipt_card)
+def receipt_add(ctx, path, amount, currency="", date="", shop="", vat="", category="", link="", number="", anyway=""):
+    from ..security import undo
+    from ..security.policy import resolve_path
+
+    p = resolve_path(str(path), ctx.cfg.allowed_roots)
+    if not _rx.may_touch(ctx.cfg, p) or not (_rx._attachment(ctx.cfg, p) or str(p) in ctx.extra.get("receipts_read", set())):
+        return ("ERROR: save only a receipt the user attached, or one read with receipt_read / receipts_from_folder "
+                "in this conversation")
+    before = _bu.snapshot()
+    try:
+        e = _rx.save(ctx.cfg, p, _receipt_args({"amount": amount, "currency": currency, "date": date, "shop": shop,
+                                                "vat": vat, "category": category, "number": number}),
+                     str(link or "").strip(), force=str(anyway).strip().lower() in ("yes", "y", "true", "да", "1"))
+    except _rx.Duplicate as d:
+        return "NOT SAVED: " + str(d) + "\n" + "\n".join(
+            f"  {x['why']}: {x['date']} {B.money(x['amount'], x['currency'])} {x['note']} [id {x['id']}]" for x in d.found)
+    undo.push(f"receipt {e.get('shop') or e['note']}", lambda: _rx.undo_save(ctx.cfg, before, e))
+    vat_txt = f", VAT {B.money(e['vat'], e['currency'])}" if e.get("vat") else ""
+    return (f"saved: {e['date']} {e.get('shop') or e['note']} {B.money(e['amount'], e['currency'])}{vat_txt} "
+            f"({e['category']}); the receipt is kept at {e['file']}")
+
+
+@tool("accountant_pack", "Make the month's pack for the accountant: one Excel (income, expenses with VAT, invoices, "
+      "bills paid) and every invoice PDF, receipt and bill file of that month in one folder (optionally a .zip). "
+      "Nothing is sent.", {"?month": "e.g. 'last month' (default), 'November', '2026-11'", "?zip": "yes for a .zip too",
+                           "?everything": "yes = every expense of the month (in the personal space only those with "
+                                          "a receipt or a bill file go in by default)"},
+      risk=Risk.REVERSIBLE, group="money")
+def accountant_pack(ctx, month="", zip="", everything=""):
+    from ..security import undo
+
+    yes = ("yes", "y", "true", "да", "1")
+    first = _bu.month_of(str(month) or "last month")
+    out = _rx.pack(ctx.cfg, first, str(zip).strip().lower() in yes,
+                   False if str(everything).strip().lower() in yes else None)
+    undo.push(f"pack for {out['label']}", lambda: _rx.unpack(ctx.cfg, out))
+    emit = ctx.extra.get("emit")
+    if emit:
+        emit("file", out["workbook"])  # the workbook opens in Excel; the folder and .zip are next to it
+    return _rx.pack_text(out)

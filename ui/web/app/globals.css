@@ -429,13 +429,13 @@ a.btn { text-decoration: none; }
 .keyhead code { font-size: 12.5px; }
 .keyform { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
 .keyform input, .keyform select, .field input, .field select, .calform input, .calform select, .calform textarea,
-.budlimit input, .budlimit select, .calnav select, .billrow .dealstage, .dealmore input, .signin input {
+.budlimit input, .budlimit select, .calnav select, .calnav input, .rcptpack input, .billrow .dealstage, .dealmore input, .signin input {
   min-width: 0; padding: 9px 12px; border-radius: 10px; outline: 0; font-size: 14px; color: var(--text);
   background: var(--surface-2); border: 1px solid var(--border-2); color-scheme: dark; transition: border-color 0.15s, box-shadow 0.15s;
 }
 .keyform input, .keyform select, .field input, .field select { flex: 1; }
 .keyform input:focus, .keyform select:focus, .field input:focus, .field select:focus, .calform input:focus, .calform select:focus,
-.calform textarea:focus, .budlimit input:focus, .budlimit select:focus, .dealmore input:focus, .signin input:focus {
+.calform textarea:focus, .budlimit input:focus, .budlimit select:focus, .calnav input:focus, .rcptpack input:focus, .dealmore input:focus, .signin input:focus {
   border-color: var(--accent-line); box-shadow: 0 0 0 3px rgba(255, 122, 31, 0.1);
 }
 select option { background: var(--surface-2); color: var(--text); }

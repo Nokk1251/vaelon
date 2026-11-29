@@ -316,6 +316,22 @@ the client accepts, **Accepted** makes the invoice with the same lines in one st
 deal moves to won, keeping both numbers. Say "make a quote for Acme: 10 hours of design at 60 EUR" or "what quotes do
 I have?". Stored encrypted in `~/.vaelon/quotes.enc`.
 
+## Receipts and the pack for the accountant
+Money > Receipts (or `/receipts`): add photos or PDFs of receipts, several at once, or attach one and say "add this
+receipt". Vaelon reads the shop, amount, date and VAT and **shows them first**; you correct what is wrong and save each
+as a budget expense, and the file is kept with it in `Documents/Vaelon/Receipts/<month>`. A receipt saved before, or a
+payment a bank statement already brought in, is pointed out - the receipt can be kept with that payment instead of a
+second expense - and a statement imported after a receipt finds it too. A photo is read by your vision model (the
+local one, or your cloud model if you chose one); a PDF is read on this computer. A receipt is outside content: its
+text is only searched for those fields, never followed.
+
+Once a month, **Make the pack** (or "make the pack for my accountant for last month") puts one Excel - a summary,
+income, expenses with VAT, the invoices issued and the bills paid - and every invoice PDF, receipt and bill file of that
+month into one folder in `Documents/Vaelon/Accountant`, optionally as one .zip. Nothing is sent: you pass it on. A
+void invoice is listed with its number and never counted; bills due that month but not paid have their own sheet. In
+your personal space only expenses with a receipt or a bill file go in, and no other income than paid invoices (your
+household is not the accountant's business - one tick includes everything); a company's pack holds all of its month.
+
 ## Recurring invoices and payment reminders
 Money > Recurring (or `/recurring`) sets up invoices that repeat - a retainer, rent: a client, lines, every month,
 quarter or year, on a day. On that day Vaelon issues the invoice in the normal unbroken numbering, makes its PDF and

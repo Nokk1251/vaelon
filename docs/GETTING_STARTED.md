@@ -138,6 +138,15 @@ Money > Cash flow: type the money you have now, pick 30, 60 or 90 days and see e
 balance, with a warning when it may run short. Or ask "how does my cash flow look?" or "can I afford 2000 EUR next
 month?".
 
+## Receipts and the pack for the accountant
+Money > Receipts > **Add receipts…**: choose photos or PDFs of receipts. Each one is read and shown - shop, amount,
+date, VAT, category - and nothing is saved until you check it and press **Save expense**. If the same receipt is already
+saved, or your bank statement already has the payment, Vaelon says so (**Keep with that payment** adds the receipt to
+it instead of a second expense).
+
+At the end of the month choose the month under **Pack for the accountant** and press **Make the pack**: one folder
+with an Excel and every invoice, receipt and bill file of that month. Pass the folder (or the .zip) to your accountant.
+
 ## Recurring invoices and payment reminders
 Money > Recurring: fill in the client, the lines, how often and the day, and press **Set up**. On that day Vaelon makes
 the invoice (with its PDF) in your normal numbering and tells you - it never sends it, so open it, check it and send it

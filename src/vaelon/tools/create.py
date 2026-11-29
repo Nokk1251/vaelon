@@ -17,7 +17,8 @@ from ..security import undo
 from ..security.policy import Risk, resolve_path
 from .registry import tool
 
-OPENABLE = {".docx", ".pdf", ".xlsx", ".pptx", ".wav", ".md", ".txt", ".csv", ".png", ".jpg", ".jpeg"}
+OPENABLE = {".docx", ".pdf", ".xlsx", ".pptx", ".wav", ".md", ".txt", ".csv", ".png", ".jpg", ".jpeg", ".webp", ".gif",
+            ".bmp"}
 MAX_AUDIO_CHARS = 20000  # about 20 minutes of speech
 
 

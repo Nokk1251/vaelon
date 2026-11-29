@@ -492,6 +492,7 @@ export default function VaelonShell() {
     else if (["/quotes", "/quote"].includes(c)) setBillsPanel("quotes");
     else if (["/recurring", "/retainers"].includes(c)) setBillsPanel("recurring");
     else if (["/payment-reminders", "/overdue"].includes(c)) setBillsPanel("reminders");
+    else if (["/receipts", "/receipt", "/accountant"].includes(c)) setBillsPanel("receipts");
     else if (["/deals", "/pipeline"].includes(c)) setBillsPanel("deals");
     else if (["/company", "/journal"].includes(c)) setBillsPanel("company");
     else if (c === "/new") void newChat();
