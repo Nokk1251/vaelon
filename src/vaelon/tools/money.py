@@ -881,12 +881,12 @@ def recurring_add(ctx, client, items, every="monthly", day="", client_email="", 
                   client_vat_id="", first="", vat_rate="", due_days="14", currency="", notes="", language=""):
     rows, cur = _q.items_from(str(items))
     if len(rows) > _PLAN_LINES:  # the card shows every line: more than it can show are set up in the app
-        return f"ERROR: a plan made in the chat has at most {_PLAN_LINES} lines - use Money > Recurring for more"
+        return f"ERROR: a plan made in the chat has at most {_PLAN_LINES} lines - use Getting paid > Recurring for more"
     from ..security.confirm import CAP
 
     card = ctx.extra.pop("card", None)  # THIS call's approval card: it must have been shown whole
     if card is not None and len(card) > CAP:
-        return "ERROR: this plan is too long to show in full on the card - set it up in Money > Recurring"
+        return "ERROR: this plan is too long to show in full on the card - set it up in Getting paid > Recurring"
     if cur and currency and cur != str(currency).upper():
         return f"ERROR: the lines are in {cur} but the currency given is {str(currency).upper()} - say one currency"
     d = str(day).strip()
@@ -979,9 +979,9 @@ def payment_reminder_send(ctx, reminder):
 
     shown = ctx.extra.pop("card", None)  # the text of THIS call's approval card (registry.execute puts it there)
     # what goes out must be exactly what the card showed: a draft changed while the card was open is never sent unseen,
-    # and one too long to show whole on a card is sent from Money > Reminders, where the whole text is on screen
+    # and one too long to show whole on a card is sent from Getting paid > Reminders, where the whole text is on screen
     if shown is not None and len(shown) > CAP:
-        return "ERROR: this reminder is too long to show in full on the card - send it from Money > Reminders"
+        return "ERROR: this reminder is too long to show in full on the card - send it from Getting paid > Reminders"
     out = _pr.send(ctx.cfg, d["id"], expect=shown)
     return f"payment reminder for invoice no. {out['number']} sent to {out['to']}"
 

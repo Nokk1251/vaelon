@@ -2,7 +2,7 @@
 Vaelon issues the invoice itself, in the normal unbroken series, makes its PDF and tells the user.
 Vaelon NEVER sends it: the user sends it (or not).
 
-    Money > Recurring     "every month invoice Acme 500 EUR for support"  (the model's tool recurring_add)
+    Getting paid > Recurring     "every month invoice Acme 500 EUR for support"  (the model's tool recurring_add)
 
 A plan: client, lines (description, quantity, price in cents), VAT rate (fixed when the plan is made), currency,
 notes, language, `every` (monthly / quarterly / yearly), `day` (1-31; a short month uses its last day), days to pay,
@@ -217,7 +217,7 @@ def new_plan(client: dict, items: list[dict], every: str = "monthly", day: int |
     days = max(0, min(365, days))
     me = B.load()["me"]
     if not me.get("name"):
-        raise ValueError("first fill in your business details (Money > My business, or say: my business is called ...)")
+        raise ValueError("first fill in your business details (Business > My business, or say: my business is called ...)")
     cur = (currency or me.get("currency") or "EUR").upper()
     if cur not in B.CURRENCIES:
         raise ValueError("currency must be one of " + ", ".join(B.CURRENCIES))
@@ -459,7 +459,7 @@ def plan_line(p: dict, ids: bool = True) -> str:
 def list_text(ids: bool = True) -> str:
     plans = load()["plans"]
     if not plans:
-        return "no recurring invoices (make one in Money > Recurring, or ask: every month invoice Acme 500 EUR)"
+        return "no recurring invoices (make one in Getting paid > Recurring, or ask: every month invoice Acme 500 EUR)"
     return "\n".join("• " + plan_line(p, ids) for p in sorted(plans, key=lambda p: (not p["active"], p["next"])))
 
 

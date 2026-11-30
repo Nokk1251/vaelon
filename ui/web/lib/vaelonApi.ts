@@ -281,7 +281,7 @@ export class VaelonApi {
     return this.req("GET", `/budget?month=${encodeURIComponent(month)}`);
   }
 
-  /** Money > Cash flow: the next `days` days, week by week (issue #42). */
+  /** Planning > Cash flow: the next `days` days, week by week (issue #42). */
   cashflow(days = 90): Promise<CashFlow> {
     return this.req("GET", `/budget?view=cashflow&days=${days}`);
   }
@@ -301,7 +301,7 @@ export class VaelonApi {
     return this.ask("/deals", body);
   }
 
-  /** Money > Quotes (issue #43). */
+  /** Getting paid > Quotes (issue #43). */
   quotes(): Promise<QuotesOverview> {
     return this.req("GET", "/quotes");
   }
@@ -311,7 +311,7 @@ export class VaelonApi {
     return this.ask("/quotes", body);
   }
 
-  /** Money > Receipts (issue #45). */
+  /** Paying > Receipts (issue #45). */
   receipts(month: string): Promise<ReceiptsOverview> {
     return this.req("GET", `/receipts?month=${encodeURIComponent(month)}`);
   }
@@ -323,7 +323,7 @@ export class VaelonApi {
     return this.ask("/receipts", body);
   }
 
-  /** Money > Recurring (issue #44). */
+  /** Getting paid > Recurring (issue #44). */
   recurring(): Promise<RecurringOverview> {
     return this.req("GET", "/recurring");
   }
@@ -333,7 +333,7 @@ export class VaelonApi {
     return this.ask("/recurring", body);
   }
 
-  /** Money > Reminders (issue #44). */
+  /** Getting paid > Reminders (issue #44). */
   payReminders(): Promise<PayRemindersOverview> {
     return this.req("GET", "/payment-reminders");
   }

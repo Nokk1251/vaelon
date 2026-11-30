@@ -28,13 +28,13 @@ vaelon mcp list
 
 Then ask, for example, "list the unpaid invoices in Xero" - Vaelon shows each call for approval first.
 
-Other accounting programs: no MCP server was found for them. Use Money > Export to Excel and import the sheet there.
+Other accounting programs: no MCP server was found for them. Use Paying > Paid > Export to Excel and import the sheet there.
 
 ## 2. Files for the accountant
 
-Money > Paid > **Export to Excel** (or "save the bills for the accountant") writes one workbook with the bills,
+Paying > Paid > **Export to Excel** (or "save the bills for the accountant") writes one workbook with the bills,
 the invoices, the budget and the deals of the open company. In company mode the journal (who changed what) can be read
-in Money > Company; it is encrypted and its chain shows whether anything was changed outside Vaelon.
+in Business > Company; it is encrypted and its chain shows whether anything was changed outside Vaelon.
 
 ## What Vaelon never does
 

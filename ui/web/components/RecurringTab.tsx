@@ -8,7 +8,7 @@ import { money } from "./BillsPanel";
 type Line = { desc: string; qty: string; price: string };
 const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
-/** Money > Recurring (issue #44): invoices that repeat (a retainer, rent). On its day Vaelon issues the invoice in the
+/** Getting paid > Recurring (issue #44): invoices that repeat (a retainer, rent). On its day Vaelon issues the invoice in the
  *  normal unbroken numbering and makes its PDF - it never sends it. */
 export default function RecurringTab(props: { token: string; t: Strings; onNote: (s: string) => void; onBusiness: () => void;
   onMade: () => void }) {

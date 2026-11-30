@@ -622,7 +622,7 @@ def _cashflow(request: str, bg: bool) -> str | None:
     a = cashflow.afford(v, _horizon(when, 30))
     f = a["forecast"]
     if not a["known"]:
-        return ("To answer that I need the money you have now - say \"my balance is 2000 EUR\" (or set it in Money > "
+        return ("To answer that I need the money you have now - say \"my balance is 2000 EUR\" (or set it in Planning > "
                 "Cash flow).\n" + cashflow.text(f, bg))
     money = B.money(a["lowest_after"], f["currency"], False)
     head = (f"Yes - after spending it, your lowest balance in the next {f['days']} days would be {money}." if a["ok"]

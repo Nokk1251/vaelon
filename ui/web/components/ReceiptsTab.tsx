@@ -24,7 +24,7 @@ const lastMonth = () => {
 };
 const cents = (c: number | null | undefined) => (c == null ? "" : (c / 100).toFixed(2));
 
-/** Money > Receipts (issue #45): photos / PDFs of receipts are read and SHOWN first; the user checks the fields and
+/** Paying > Receipts (issue #45): photos / PDFs of receipts are read and SHOWN first; the user checks the fields and
  *  saves each as an expense (the file is kept with it), or keeps it with a payment a bank statement brought in.
  *  Below: the month's pack for the accountant - nothing is sent, the user passes it on. */
 export default function ReceiptsTab(props: { token: string; t: Strings; onNote: (s: string) => void; onFile: (f: MadeFile) => void }) {

@@ -130,16 +130,16 @@ photo and say "add this bill". Fill in "My business" once, then make invoices in
 invoice for Acme Ltd: Web design | 1 | 500".
 
 ## Budget
-Open Money > Budget or just say what you spent: "spent 30 EUR on groceries", "spent 12 EUR on coffee". Set a
+Open Paying > Budget or just say what you spent: "spent 30 EUR on groceries", "spent 12 EUR on coffee". Set a
 limit: "set a budget of 400 EUR for groceries". Ask "how is my budget?" any time. Paid bills are counted by themselves.
 
 ## Cash flow
-Money > Cash flow: type the money you have now, pick 30, 60 or 90 days and see each week's money in, money out and
+Planning > Cash flow: type the money you have now, pick 30, 60 or 90 days and see each week's money in, money out and
 balance, with a warning when it may run short. Or ask "how does my cash flow look?" or "can I afford 2000 EUR next
 month?".
 
 ## Receipts and the pack for the accountant
-Money > Receipts > **Add receipts…**: choose photos or PDFs of receipts. Each one is read and shown - shop, amount,
+Paying > Receipts > **Add receipts…**: choose photos or PDFs of receipts. Each one is read and shown - shop, amount,
 date, VAT, category - and nothing is saved until you check it and press **Save expense**. If the same receipt is already
 saved, or your bank statement already has the payment, Vaelon says so (**Keep with that payment** adds the receipt to
 it instead of a second expense).
@@ -148,31 +148,31 @@ At the end of the month choose the month under **Pack for the accountant** and p
 with an Excel and every invoice, receipt and bill file of that month. Pass the folder (or the .zip) to your accountant.
 
 ## Recurring invoices and payment reminders
-Money > Recurring: fill in the client, the lines, how often and the day, and press **Set up**. On that day Vaelon makes
+Getting paid > Recurring: fill in the client, the lines, how often and the day, and press **Set up**. On that day Vaelon makes
 the invoice (with its PDF) in your normal numbering and tells you - it never sends it, so open it, check it and send it
 yourself. **Pause** stops a plan for a while; the paused time is never invoiced afterwards.
 
-Money > Reminders: when an invoice is overdue, a reminder for the client waits here as a draft - first a friendly one,
+Getting paid > Reminders: when an invoice is overdue, a reminder for the client waits here as a draft - first a friendly one,
 later a firmer one (the days are set at the top of the tab). Check the text, add the client's email if it is missing,
 and press **Send…** - you are asked once more before it goes. Without email set up, **Copy text** and paste it into your
 own mail. Nothing is sent by itself, and a paid invoice closes its reminder.
 
 ## Quotes
-Money > Quotes: fill in the client and the lines and press **Make the quote** (or say "make a quote for Acme: 10 hours
+Getting paid > Quotes: fill in the client and the lines and press **Make the quote** (or say "make a quote for Acme: 10 hours
 of design at 60 EUR"). Mark it sent; when the client says yes, **Accepted** makes the invoice with the same lines.
 
 ## Deals
-Money > Deals: add a deal ("new deal with Acme: website 5000 EUR"), move it along ("move Acme to proposal"), set the
+Planning > Deals: add a deal ("new deal with Acme: website 5000 EUR"), move it along ("move Acme to proposal"), set the
 next step ("follow up with Acme on Friday") and Vaelon reminds you that day. "We won the Acme deal" marks it won; the
 Invoice button makes its invoice.
 
 ## Bank statements, exams, birthdays
-Money > Budget > Import bank CSV: the statement from your online banking goes into the budget (preview first).
+Paying > Budget > Import bank CSV: the statement from your online banking goes into the budget (preview first).
 "I have an exam in 3 days" saves the exam and offers a study plan. "Mum's birthday is on 12 March" is remembered
 every year. "Load demo data" fills everything with made-up entries to try it; "remove the demo data" removes them.
 
 ## Company mode (optional)
-Money > Company > Turn on: your name and a PIN. Add a company, add people with a role and a PIN, tick which companies
+Business > Company > Turn on: your name and a PIN. Add a company, add people with a role and a PIN, tick which companies
 each may open. "Lock" hands Vaelon over; the next person signs in with their PIN. The journal shows who changed what.
 
 ## Conversations

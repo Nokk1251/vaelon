@@ -152,7 +152,7 @@ def set_currency(cur: str) -> str:
         bal = data.get("balance")
         if old != cur and bal and convert(bal["cents"], old, cur) is None:
             raise ValueError(f"the cash-flow balance is in {old} and cannot be converted exactly - remove it first "
-                             f"(Money > Cash flow), then type it again in {cur}")
+                             f"(Planning > Cash flow), then type it again in {cur}")
         data["limits"] = {k: convert(v, old, cur) for k, v in data["limits"].items()}
         if bal:
             data["balance"] = {**bal, "cents": convert(bal["cents"], old, cur)}
