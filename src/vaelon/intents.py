@@ -433,6 +433,7 @@ SPENT_RX = re.compile(r"(?is)" + _PLEASE + r"(?:how much (?:did i|have i|i) (?:p
                       r"|колко (?:ми )?(?:струваха|излязоха|дадох|платих|похарчих|изхарчих))\b(.*)$")
 BILL_WORDS = re.compile(r"(?i)сметк|bill")
 BANK_RX = re.compile(r"(?i)извлечени|банк|внеси|импорт|statement|bank|import|transactions|движения")
+RECEIPT_RX = re.compile(r"(?i)(?<![\w])receipt|касов\w*\s+(?:бележк|бон)|фискален бон|разписк")  # "add this receipt" + a photo / PDF of it
 BILL_FILE_RX = re.compile(r"(?i)(?:add|save|record|track|enter|добави|запиши|сложи|въведи|следи)\b.{0,40}(?:bill|invoice|"
                           r"сметк|фактур)|(?:bill|invoice|сметка|фактура)\b.{0,30}(?:to pay|за плащане)")
 

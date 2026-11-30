@@ -76,7 +76,11 @@ def act(data: dict, cfg=None) -> tuple[bool, dict]:
             from .security.policy import resolve_path
             from .tools.create import out_dir
 
+            from .receipts import may_touch
+
             p = resolve_path(str(data.get("path", "")), [str(out_dir(cfg))])
+            if not may_touch(cfg, p):
+                return False, {"ok": False, "error": "that file was attached by someone else"}
             if p.suffix.lower() not in (".csv", ".txt") or not p.is_file():
                 return False, {"ok": False, "error": "choose the statement as a .csv file"}
             s, text = bankcsv.import_file(Path(p), apply=not data.get("preview"), bg=False)

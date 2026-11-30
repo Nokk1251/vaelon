@@ -165,6 +165,8 @@ class Agent:
                  memory: Memory | None = None, hooks: Hooks | None = None, load_extensions: bool = True):
         self.cfg = cfg or Config.load()
         self.llm = llm or LLM(self.cfg)
+        # receipts read in this conversation (receipt_add may save them in a later turn); a fork shares this set
+        self._receipts_read: set[str] = set()
         self.memory = memory or Memory()
         self.hooks = hooks or Hooks()
         self.approver = approver
@@ -187,7 +189,7 @@ class Agent:
         self.tool_cache: dict = {}  # recent read-only lookups (see registry.CACHE_TTL); shared by parallel tasks
         self.hooks.fire("start")
 
-    def work_mode(self, history: list) -> "Agent":
+    def work_mode(self, history: list, receipts_read: set | None = None) -> "Agent":
         """Company mode, a person who is not the owner: none of the owner's memory, profile or conversation, none of the
         personal tools (files, computer, mail, calendar, memory) - money and lookups only. `history` is that
         person's own conversation (kept in memory by the server, never written to the owner's chats)."""
@@ -198,6 +200,7 @@ class Agent:
         from .tools.create import out_dir
 
         self.memory, self.history, self.persist, self.work_only = NullMemory(), history, False, True
+        self._receipts_read = receipts_read if receipts_read is not None else set()  # this person's own, never the owner's
         # no "perception" (it reads any file of the owner) and no "delegate" (specialists have the owner's tools)
         groups = {"money", "knowledge", "web", "create"}
         self.only_tools = {n for n, t in registry.REGISTRY.items() if t.group in groups} | {"now", "undo", "more_tools"}
@@ -427,9 +430,11 @@ class Agent:
             from .security.policy import PolicyError, resolve_path
 
             def inside(p):
+                from .receipts import may_touch
+
                 try:
                     resolve_path(p.strip(), self.cfg.allowed_roots)
-                    return True
+                    return may_touch(self.cfg, p.strip())  # never another colleague's upload
                 except (PolicyError, OSError, ValueError):
                     return False
             attached = [p for p in attached if inside(p)]
@@ -439,6 +444,8 @@ class Agent:
             question = ATTACH_RX.sub("", request).strip() or "Describe this."
             if path.lower().endswith(".csv") and intents.BANK_RX.search(question):  # "внеси извлечението" + a statement
                 hit = intents.Hit(tool="bank_import", args={"path": path})
+            elif intents.RECEIPT_RX.search(question):  # "add this receipt" + its photo: read it, show it, save on yes
+                hit = intents.Hit(tool="receipt_read", args={"path": path})
             elif intents.BILL_FILE_RX.search(question):  # "add this bill" + a PDF / photo of it
                 hit = intents.Hit(tool="bill_from_file", args={"path": path})
             elif path.lower().endswith(IMAGE_EXT):
@@ -470,6 +477,11 @@ class Agent:
         self._ctx = ctx
         registry.note_urls(ctx, request)  # addresses the user wrote may be opened even after outside content
         ctx.extra["request"] = request  # words the user asked for may be searched even after outside content
+        if getattr(self, "_receipts_read", None) is None:
+            self._receipts_read = set()
+        if len(self._receipts_read) > 200:  # only the recent ones
+            self._receipts_read.clear()
+        ctx.extra["receipts_read"] = self._receipts_read  # receipts read in this conversation (receipt_add may save them)
         ctx.extra["request_norm"] = registry._norm(request)
         ctx.extra["agent"] = self
         ctx.extra["lang"] = intents.lang_of(request)

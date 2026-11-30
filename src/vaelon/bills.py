@@ -139,6 +139,8 @@ def cents(value) -> int:
         s = re.sub(r"[^\d.,-]", "", s).rstrip(".,")  # "45,20 лв." - the dot of the abbreviation is not a separator
         if not re.search(r"\d", s):
             raise ValueError("no amount")
+        if len(re.sub(r"\D", "", s)) > 15:
+            raise ValueError("that amount is too large")
         if "," in s and "." in s:  # both: the last one is the decimal separator
             dec, other = (",", ".") if s.rfind(",") > s.rfind(".") else (".", ",")
             s = s.replace(other, "").replace(dec, ".")

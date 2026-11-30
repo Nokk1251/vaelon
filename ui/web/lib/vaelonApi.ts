@@ -155,6 +155,14 @@ export type PayRemindersOverview = { today: string; settings: { on: boolean; fir
   overdue: { id: string; number: string; client: string; due: string; late: number; total: number; currency: string;
     reminded: string; stage: number; sent_stage: number }[];
   mail_ready: boolean; may_write: boolean; may_send: boolean };
+/** A receipt read from a photo / PDF (issue #45): nothing is saved until the user checks it. */
+export type ReceiptPreview = { path: string; name: string;
+  fields: { shop: string; amount: number | null; currency: string; date: string; vat: number | null; number: string; category: string;
+    refund: boolean };
+  duplicates: { id: string; date: string; amount: number; currency: string; note: string; why: "same_file" | "same_receipt" | "bank" | "paid_bill"; link: boolean }[] };
+export type ReceiptsOverview = { month: string; label: string; currency: string; categories: string[]; currencies: string[];
+  receipts: { id: string; date: string; shop: string; amount: number; currency: string; vat: number | null; category: string; file: string }[];
+  may_write: boolean; may_export: boolean; vision: string; documents_only: boolean };
 export type Workspace = { id: string; name: string; created: string };
 export type Person = { id: string; name: string; role: string; workspaces: string[] };
 export type CompanyState = { enabled: boolean; user: Person | null; locked: boolean; workspace: Workspace; workspaces: Workspace[];
@@ -301,6 +309,18 @@ export class VaelonApi {
   /** add / status / delete / accept (accept makes the invoice). */
   quotesAct(body: Record<string, unknown>): Promise<{ ok: boolean; error?: string | null; path?: string; kb?: number; number?: string }> {
     return this.ask("/quotes", body);
+  }
+
+  /** Money > Receipts (issue #45). */
+  receipts(month: string): Promise<ReceiptsOverview> {
+    return this.req("GET", `/receipts?month=${encodeURIComponent(month)}`);
+  }
+
+  /** preview (read only) / save (what the user checked) / pack (the month for the accountant - nothing is sent). */
+  receiptsAct(body: Record<string, unknown>): Promise<{ ok: boolean; error?: string | null; warning?: string; text?: string;
+    folder?: string; zip?: string; workbook?: string; kb?: number } & Partial<ReceiptPreview>> {
+    // (on a refused save: `duplicates` says why, and the next Save sends force)
+    return this.ask("/receipts", body);
   }
 
   /** Money > Recurring (issue #44). */

@@ -185,8 +185,10 @@ def run(raw: bytes, apply: bool = False) -> dict:
         | {i.get("ref") for i in data["invoices"] if i.get("ref")}
     summary = {"found": len(tx), "from": min(t["date"] for t in tx).isoformat(), "to": max(t["date"] for t in tx).isoformat(),
                "expenses": 0, "spent": {}, "income": 0, "received": {}, "bills": [], "invoices": [], "skipped": 0, "added": 0,
-               "other": {}, "unread": tx[0].get("unread", 0)}
+               "other": {}, "unread": tx[0].get("unread", 0), "receipts": []}
     bills = [dict(b) for b in data["bills"]]
+    # expenses saved from a receipt before the statement came: the payment is that expense, never a second one
+    receipts = [dict(e) for e in BU.load()["entries"] if e["kind"] == "expense" and e.get("file") and not e.get("ref")]
     invoices = [dict(i) for i in data["invoices"]]
     count: dict[str, int] = {}
     for t in tx:
@@ -210,6 +212,16 @@ def run(raw: bytes, apply: bool = False) -> dict:
                 if apply:
                     B.mark_paid(b["id"], t["date"])
                     B.update_bill(b["id"], ref=ref)
+                continue
+            from .receipts import bank_match
+
+            r = bank_match(t, receipts)  # the same amount AND a word of the shop or the very same day
+            if r:
+                receipts.remove(r)  # one payment per receipt
+                summary["receipts"].append({"id": r["id"], "note": r.get("shop") or r["note"], "amount": r["amount"],
+                                            "currency": r["currency"], "date": t["date"].isoformat()})
+                if apply:
+                    _tag(r["id"], ref, keep_source=True)
                 continue
             summary["expenses"] += 1
             summary["spent"][t["currency"]] = summary["spent"].get(t["currency"], 0) - t["amount"]
@@ -235,11 +247,13 @@ def run(raw: bytes, apply: bool = False) -> dict:
     return summary
 
 
-def _tag(eid: str, ref: str) -> None:
+def _tag(eid: str, ref: str, keep_source: bool = False) -> None:
     def go(data):
         for e in data["entries"]:
             if e["id"] == eid:
-                e["ref"], e["source"] = ref, "bank"
+                e["ref"] = ref
+                if not keep_source:
+                    e["source"] = "bank"
     BU._change(go)
 
 
@@ -253,6 +267,9 @@ def summary_text(s: dict, bg: bool, applied: bool) -> str:
             lines.append("• платени сметки: " + ", ".join(f"{b['vendor']} {B.money(b['amount'], b['currency'], True)}" for b in s["bills"]))
         if s["invoices"]:
             lines.append("• платени фактури: " + ", ".join(f"№ {i['number']} {i['client']}" for i in s["invoices"]))
+        if s.get("receipts"):
+            lines.append("• вече записани от касова бележка (не ги добавям пак): "
+                         + ", ".join(f"{r['note']} {B.money(r['amount'], r['currency'], True)}" for r in s["receipts"]))
         if s["skipped"]:
             lines.append(f"• вече внесени (пропуснах ги): {s['skipped']}")
         if s.get("other"):
@@ -268,6 +285,9 @@ def summary_text(s: dict, bg: bool, applied: bool) -> str:
             lines.append("• bills paid: " + ", ".join(f"{b['vendor']} {B.money(b['amount'], b['currency'])}" for b in s["bills"]))
         if s["invoices"]:
             lines.append("• invoices paid: " + ", ".join(f"no. {i['number']} {i['client']}" for i in s["invoices"]))
+        if s.get("receipts"):
+            lines.append("• already saved from a receipt (not added twice): "
+                         + ", ".join(f"{r['note']} {B.money(r['amount'], r['currency'])}" for r in s["receipts"]))
         if s["skipped"]:
             lines.append(f"• already imported (skipped): {s['skipped']}")
         if s.get("other"):
@@ -301,9 +321,9 @@ def import_file(path: Path, apply: bool, bg: bool) -> tuple[dict, str]:
         if apply:
             back()  # all or nothing: a failure in the middle leaves no half import behind
         raise
-    if apply and (s["added"] or s["bills"] or s["invoices"]):
+    if apply and (s["added"] or s["bills"] or s["invoices"] or s["receipts"]):
         undo.push(f"import {Path(path).name}", back)
         journal.add("bank statement imported", f"{Path(path).name}: {s['added']} entries, {len(s['bills'])} bills, "
-                    f"{len(s['invoices'])} invoices")
+                    f"{len(s['invoices'])} invoices, {len(s['receipts'])} tied to receipts")
     return s, summary_text(s, bg, apply)
 

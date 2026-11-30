@@ -64,7 +64,7 @@ PRIVATE_TOOLS = {"fs_read", "fs_list", "fs_search", "read_document", "look_at_im
                  "contact_lookup", "recall", "bills_list", "bills_summary", "budget_report", "budget_entries", "deals_list",
                  "agenda", "event_find", "invoices_list", "business_profile", "reminders_list", "scheduled_list",
                  "ask_folder", "folders_list", "cashflow_forecast", "quotes_list",
-                 "recurring_list", "payment_reminders", "payment_reminder_draft"}
+                 "recurring_list", "payment_reminders", "payment_reminder_draft", "receipt_read", "receipts_from_folder"}
 
 
 def _norm(text: str) -> str:

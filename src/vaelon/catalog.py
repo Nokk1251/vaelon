@@ -89,6 +89,7 @@ SLASH = [
     ("/quotes", "quotes to clients; an accepted one becomes an invoice in one step"),
     ("/recurring", "invoices that repeat (retainers, rent): made on their day, never sent by themselves"),
     ("/overdue", "payment reminder drafts for overdue invoices: you check and send them"),
+    ("/receipts", "receipts into expenses, and the monthly pack for your accountant"),
     ("/deals", "your sales pipeline: deals by stage, next steps, won and lost"),
     ("/company", "company mode: companies, people and roles, the journal of who changed what"),
     ("vaelon company status | enable | disable", "company mode: people with roles, separate companies, the journal"),

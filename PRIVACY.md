@@ -17,6 +17,7 @@ machine, and when.
 | API keys | `~/.vaelon/secrets` | AES-256-GCM; sealed by Windows DPAPI (bound to your Windows account) or, on a Mac, by a key kept in the macOS Keychain |
 | Audit log of what Vaelon did | `~/.vaelon/audit.jsonl` | HMAC-chained; what you wrote (requests, answers, tool arguments) AES-256-GCM, secrets scrubbed |
 | Scheduled tasks and their results | `~/.vaelon/schedule.enc`, `inbox.enc` | AES-256-GCM |
+| Receipts you save, and the monthly pack for your accountant | `Documents\Vaelon\Receipts\`, `Documents\Vaelon\Accountant\` | ordinary files, so you can open them and pass them on - never sent by Vaelon. A **photo** of a receipt is read by your vision model: the local one, or your cloud model if you chose one (then the picture goes to it, and the Receipts tab says so); a PDF is read on this computer |
 | Feedback notes you write in Help | `Documents\Vaelon\Feedback\*.txt` | plain text you can read before sharing - never sent by itself |
 | Voice profile, settings | `~/.vaelon/config.json` | no secrets inside |
 

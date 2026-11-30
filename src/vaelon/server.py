@@ -150,6 +150,7 @@ class Service:
         self.make_lock = threading.Lock()
         self.slots = threading.BoundedSemaphore(MAX_PARALLEL)
         self.work_history: dict[str, list] = {}  # company mode: each person's own conversation, kept in memory only
+        self.work_receipts: dict[str, set] = {}  # ... and the receipts each read (a later turn may save them)
 
     def agent(self, approver=None):
         """The single long-lived agent (created on first use). Every task runs on a fork of it."""
@@ -233,7 +234,8 @@ class Service:
                         kw["screen"] = True
                     if hasattr(main, "fork") and guest:
                         twin = main.fork(approver)
-                        twin.work_mode(self.work_history.setdefault(who["id"], []))
+                        twin.work_mode(self.work_history.setdefault(who["id"], []),
+                                       self.work_receipts.setdefault(who["id"], set()))
                         job.answer = twin.run(text, on_event=on_event, **kw)
                     elif hasattr(main, "fork"):
                         job.answer = main.fork(approver).run(text, on_event=on_event, **kw)
@@ -293,7 +295,9 @@ def save_upload(cfg, name: str, data: bytes) -> dict:
     ext = Path(name).suffix.lower()
     if ext not in UPLOAD_TYPES:
         raise ValueError(f"files of type '{ext or '?'}' cannot be attached (pictures and documents only)")
-    folder = out_dir(cfg) / "Attachments"
+    from .receipts import uploads
+
+    folder = uploads(cfg)  # <output>/Attachments (a colleague: their own subfolder)
     stem = _safe_name(Path(name).stem, "file")
     path = folder / f"{stem}{ext}"
     k = 2
@@ -326,6 +330,10 @@ def open_created(cfg, path: str, reveal: bool = False, launch=None) -> tuple[boo
         return False, "bad path"
     if folder not in p.parents or not p.is_file():
         return False, "only files in Vaelon's output folder can be opened"
+    from .receipts import may_touch
+
+    if not may_touch(cfg, p):  # a colleague never reaches another person's uploads (also the /file preview)
+        return False, "that file was attached by someone else"
     if p.suffix.lower() not in OPENABLE:
         return False, "this file type is not opened from the app"
     try:
@@ -439,7 +447,7 @@ def make_handler(service: Service, token: str, port: int):
                 self._send(423, {"error": "Vaelon is locked - sign in", "locked": True})
                 return True
             allowed = (route.startswith("/job/") or route in ("/bills", "/budget", "/deals", "/quotes", "/recurring",
-                       "/payment-reminders", "/company", "/journal", "/jobs",
+                       "/payment-reminders", "/receipts", "/company", "/journal", "/jobs",
                        "/chat", "/stt", "/tts", "/upload", "/approve", "/cancel", "/file", "/open", "/catalog")
                        or (route == "/voice" and not post))  # only what is listed; everything else is the owner's
             if u["role"] != "owner" and (not allowed or (company.workspace() == company.PERSONAL and route != "/company")):
@@ -533,7 +541,7 @@ def make_handler(service: Service, token: str, port: int):
                 if not proof.valid_nonce(n):
                     return self._send(400, {"error": "bad nonce"})
                 return self._send(200, {"proof": proof.proof(token, "vaelon-core", n)})
-            if not (route.startswith(("/job/", "/chats/")) or route in ("/chats", "/calendar", "/bills", "/budget", "/deals", "/quotes", "/recurring", "/payment-reminders", "/company", "/journal") or route in ("/catalog", "/voice", "/jobs", "/notices", "/file", "/settings", "/models", "/ollama/pull", "/models/local", "/update", "/library")):
+            if not (route.startswith(("/job/", "/chats/")) or route in ("/chats", "/calendar", "/bills", "/budget", "/deals", "/quotes", "/recurring", "/payment-reminders", "/receipts", "/company", "/journal") or route in ("/catalog", "/voice", "/jobs", "/notices", "/file", "/settings", "/models", "/ollama/pull", "/models/local", "/update", "/library")):
                 return self._static()
             if not self._authed():
                 return self._send(403 if self._foreign() else 401, {"error": "unauthorized"})
@@ -586,6 +594,11 @@ def make_handler(service: Service, token: str, port: int):
                 from . import quotes_api
 
                 return self._send(200, quotes_api.overview())
+            if route == "/receipts":  # receipts kept with expenses + the accountant pack (issue #45)
+                from . import receipts_api
+
+                return self._send(200, receipts_api.overview(parse_qs(self.path.partition("?")[2]).get("month", [""])[0],
+                                                           service.cfg))
             if route == "/recurring":  # recurring invoices, for the app's Recurring tab (issue #44)
                 from . import clientpay_api
 
@@ -828,7 +841,19 @@ def make_handler(service: Service, token: str, port: int):
                 from . import company
 
                 u = company.user() if company.enabled() else None
-                if u and u["role"] != "owner" and Path(data["path"]).parent.name.lower() == "attachments":
+                from .receipts import FOLDER
+                from .tools.create import out_dir
+
+                try:
+                    rp = Path(data["path"]).resolve()  # resolved: "..", 8.3 short names and junctions change nothing
+                    outside = [(out_dir(service.cfg) / x).resolve() for x in ("Attachments", FOLDER, "Accountant")]
+                    theirs = any(rp == o or o in rp.parents for o in outside)
+                    if theirs and rp.suffix.lower() == ".xlsx" and rp.parent.parent == outside[2]:
+                        theirs = False  # the pack's own workbook, written by Vaelon (not a copy from outside)
+                except OSError:
+                    theirs = True
+                if u and u["role"] != "owner" and theirs:
+                    # uploads and kept receipts come from outside: for a colleague they open in the app, never here
                     # an attached file opens in Office / a viewer in the OWNER's Windows session: colleagues preview
                     # attachments inside the app (/file) instead
                     return self._send(403, {"ok": False, "error": "attachments open in the app's preview"})
@@ -890,6 +915,14 @@ def make_handler(service: Service, token: str, port: int):
                 if origin and not origin.startswith(LOCAL_ORIGINS):
                     return self._send(403, {"error": "only the app itself may change quotes"})
                 ok, body = quotes_api.act(service.cfg, data)
+                return self._send(200 if ok else 400, body)
+            if self.path == "/receipts":
+                from . import receipts_api
+
+                origin = self.headers.get("Origin", "")
+                if origin and not origin.startswith(LOCAL_ORIGINS):
+                    return self._send(403, {"error": "only the app itself may save receipts"})
+                ok, body = receipts_api.act(service.cfg, data)
                 return self._send(200 if ok else 400, body)
             if self.path in ("/recurring", "/payment-reminders"):
                 from . import clientpay_api

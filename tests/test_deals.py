@@ -25,6 +25,7 @@ OUT = tempfile.mkdtemp()
 TODAY = date.today()
 caught = []
 reminders.notify = lambda title, text, kind="reminder", toast=True: caught.append((title, text)) or {}
+reminders.watch = lambda *a, **k: None  # the API test starts a server: its reminder thread must not run beside the tests
 
 
 def fresh():
