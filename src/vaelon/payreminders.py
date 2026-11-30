@@ -2,7 +2,7 @@
 reminder as a DRAFT - first friendly, then firmer - and tells the user. Vaelon NEVER sends it by itself: the user
 checks it and sends it with one click (it asks every time) or copies the text into their own mail.
 
-    Money > Reminders     "which payment reminders are ready?"  (the model's tools payment_reminders / _send)
+    Getting paid > Reminders     "which payment reminders are ready?"  (the model's tools payment_reminders / _send)
 
 The text is made only from the user's own data: the invoice (number, date, total, due date, days late) and the
 payment details of the business profile. Nothing from outside goes in. The address is the client's email on the
@@ -264,7 +264,7 @@ def fire_due(now: datetime | None = None, toast: bool = True) -> list[str]:
                 changed = True
                 late = (today - date.fromisoformat(inv["due"])).days
                 fired.append(f"{'a firmer' if stage == 2 else 'a friendly'} payment reminder for invoice no. "
-                             f"{inv['number']} ({inv['client']['name']}, {late} days late) is ready to check in Money > "
+                             f"{inv['number']} ({inv['client']['name']}, {late} days late) is ready to check in Getting paid > "
                              "Reminders. It was NOT sent")
         old = (today - timedelta(days=400)).isoformat()
         keep = [d for d in data["drafts"] if d["status"] in OPEN or d.get("sent_on", d["made"]) >= old or d["made"] >= old]

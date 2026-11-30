@@ -1,7 +1,7 @@
 """Bank statements (CSV) into the budget - read on this computer, never sent anywhere, no bank login ever.
 
 Download the statement as CSV from your online banking (or Revolut / Wise), attach it and say "внеси извлечението",
-or use Money > Budget > Import bank CSV. Vaelon then:
+or use Paying > Budget > Import bank CSV. Vaelon then:
   * reads the columns by their names (date, amount or debit/credit, description, currency) in Bulgarian or English,
     with ; or , or tab, UTF-8 or Windows-1251, decimal comma or point, dd.mm.yyyy or yyyy-mm-dd;
   * turns a payment that matches an unpaid BILL (same amount, near its due date) into "bill paid" - not a second

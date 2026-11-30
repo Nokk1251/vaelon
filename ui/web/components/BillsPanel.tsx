@@ -19,6 +19,10 @@ const TABS: Tab[] = ["budget", "cashflow", "due", "paid", "deals", "quotes", "in
 // company mode: a tab shows only when the role may read it
 const NEEDS: Record<Tab, string> = { budget: "budget.read", cashflow: "bills.read,invoices.read,budget.read", due: "bills.read", paid: "bills.read", deals: "deals.read", quotes: "quotes.read",
   invoices: "invoices.read", recurring: "invoices.read", reminders: "invoices.read", receipts: "budget.read", business: "profile.write", company: "" };
+/** May this role open the tab? perms null = no company mode: everything. */
+export function tabAllowed(id: MoneyTab, perms: string[] | null | undefined): boolean {
+  return !perms || !NEEDS[id] || NEEDS[id].split(",").every((p) => perms.includes(p));
+}
 const pad = (n: number) => String(n).padStart(2, "0");
 const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const inDays = (n: number) => {
@@ -46,10 +50,11 @@ const PROFILE: [string, "text" | "area"][] = [
 /** Bills to pay, paid bills, the invoices you issue, your business details. Vaelon never pays anything:
  *  "Paid" only marks a bill in the list. Everything is stored encrypted on this computer. */
 export default function BillsPanel(props: { token: string; lang: Lang; tab?: MoneyTab; perms?: string[] | null;
-  onCompany?: (s: CompanyState) => void; onClose: () => void; onNote: (s: string) => void }) {
+  only?: MoneyTab[]; title?: string; onCompany?: (s: CompanyState) => void; onClose: () => void; onNote: (s: string) => void }) {
   const { token, lang, onClose, onNote } = props;
   const t = STRINGS[lang];
-  const allowed = (id: Tab) => !props.perms || !NEEDS[id] || NEEDS[id].split(",").every((p) => props.perms!.includes(p));
+  // a section (Paying, Getting paid ...) shows only its own tabs; a link to another tab still opens it
+  const allowed = (id: Tab) => tabAllowed(id, props.perms) && (!props.only || props.only.includes(id));
   // a role opens on a tab it may see (a viewer of deals only must not land on bills it cannot read)
   const [tab, setTab] = useState<Tab>(() => {
     const want = props.tab ?? "budget";
@@ -227,14 +232,14 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
     <div className="panel-wrap" onClick={onClose}>
       <aside className="panel bills" role="dialog" aria-label={t.bills} onClick={(e) => e.stopPropagation()}>
         <div className="panel-head">
-          <span className="panel-title">{t.bills}</span>
+          <span className="panel-title">{props.title ?? t.bills}</span>
           <span className="panel-sub">{t.billsPrivate}</span>
           <button className="x" onClick={onClose} aria-label={t.close}>
             ✕
           </button>
         </div>
         <nav className="tabs">
-          {TABS.filter(allowed).map((id) => (
+          {TABS.filter((id) => allowed(id) || (id === tab && tabAllowed(id, props.perms))).map((id) => (
             <button key={id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>
               {t.billTabs[id]}
               {id === "due" && data && data.totals.overdue > 0 && <span className="badge">{data.totals.overdue}</span>}

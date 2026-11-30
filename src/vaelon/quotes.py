@@ -1,6 +1,6 @@
 """Quotes (offers) to clients that become invoices in one step (issue #43).
 
-    "make a quote for Acme: 10 hours of design at 60 EUR"   "what quotes do I have?"   Money > Quotes
+    "make a quote for Acme: 10 hours of design at 60 EUR"   "what quotes do I have?"   Getting paid > Quotes
 
 A quote has a client, lines (description, quantity, price), one VAT rate, a currency, a valid-until date and its own
 number series (Q-000001, Q-000002 ...) that NEVER touches the unbroken invoice numbering. States: draft -> sent ->
@@ -119,7 +119,7 @@ def new_quote(client: dict, items: list[dict], vat_rate: str | None = None, vali
         raise ValueError("the quote needs at least one line")
     me = B.load()["me"]
     if not me.get("name"):
-        raise ValueError("first fill in your business details (Money > My business, or say: my business is called ...)")
+        raise ValueError("first fill in your business details (Business > My business, or say: my business is called ...)")
     rate = vat_rate if vat_rate not in (None, "") else me.get("vat_rate", "20" if me.get("vat_id") else "0")
     try:
         rate_d = Decimal(str(rate).replace(",", ".").strip(" %"))

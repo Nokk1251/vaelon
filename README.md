@@ -270,7 +270,7 @@ with a four-step setup that can be skipped.
   servers. Those stay in the terminal / config file.
 
 ## Calendar
-The ▦ button (or `/calendar`) shows the next two weeks; add an appointment there or just say it: "add a dentist
+Calendar in the menu (or `/calendar`) shows the next two weeks; add an appointment there or just say it: "add a dentist
 appointment on Friday at 10", "put lunch with Ana on 20.11 at 13:00 for 90 minutes", "what do I have tomorrow?". Events can
 have a place, notes, a reminder (15 minutes before by default) and a repeat (daily, weekly, monthly, yearly); one
 date of a repeating event can be skipped. Overlaps are pointed out. Vaelon reminds you with a system notification
@@ -278,8 +278,8 @@ and a line in the app. Export to / import from .ics (Google Calendar, Outlook, p
 encrypted in `~/.vaelon/calendar.enc`; nothing is synced anywhere unless you export it yourself.
 
 ## Bills and invoices
-The ¤ button (or `/bills`) keeps the bills you have to pay, the ones you paid, the invoices you issue and your
-business details. **Vaelon never pays anything** - you pay in your bank and press Paid (or say "I paid the electricity bill").
+**Paying** (or `/bills`) keeps the bills you have to pay and the ones you paid; **Getting paid** the invoices you issue;
+**Business** your business details. **Vaelon never pays anything** - you pay in your bank and press Paid (or say "I paid the electricity bill").
 - Add a bill by saying it ("add a bill: electricity 45.20 EUR due 25.11", "add a bill: rent 400 EUR due 1.12 every
   month"), in the panel, or by attaching its PDF / photo and saying "add this bill".
 - Reminders come a few days before the due date (default 3), on the day, and once when it is overdue.
@@ -291,7 +291,7 @@ business details. **Vaelon never pays anything** - you pay in your bank and pres
 - Export everything to Excel. Stored encrypted in `~/.vaelon/bills.enc`.
 
 ## Budget
-The ¤ button opens "Money"; its first tab is the budget of a month: income, spending per category against its
+Paying > Budget (or `/budget`) shows the budget of a month: income, spending per category against its
 limit, what is left. Say it as you go - "spent 30 EUR on groceries", "spent 12 EUR on coffee", "got paid 2000
 EUR salary" - and set limits the same way ("set a budget of 400 EUR for groceries", "set a budget of 1500 EUR" for all
 spending). "How is my budget?" and "how much is left for eating out?" are answered at once, and an expense that
@@ -300,7 +300,7 @@ crosses 80 % or the limit is pointed out right away. Bills you marked paid count
 encrypted in `~/.vaelon/budget.enc`.
 
 ## Cash flow
-Money > Cash flow (or `/cashflow`) shows the next 30, 60 or 90 days week by week: money in from unpaid invoices, money
+Planning > Cash flow (or `/cashflow`) shows the next 30, 60 or 90 days week by week: money in from unpaid invoices, money
 out for unpaid bills and the next bills of repeating ones, plus your usual income and spending of the last three months
 (marked as estimates). Type the money you have now and it shows the balance of every week, the lowest point, and a
 warning when the money may run short. Late invoices and bills are counted in the current week; open deals that may
@@ -309,7 +309,7 @@ close are shown apart, weighted by their chance, and never counted. Ask "how doe
 is paid or moved.
 
 ## Quotes
-Money > Quotes (or `/quotes`) makes a quote for a client: lines, VAT, how long it is valid, a PDF laid out like the
+Getting paid > Quotes (or `/quotes`) makes a quote for a client: lines, VAT, how long it is valid, a PDF laid out like the
 invoice and titled "Quote". Quotes have their own numbers (Q-000001, Q-000002 ...) that never touch the unbroken invoice
 numbering. Mark a quote sent or declined; Vaelon reminds you a few days before it expires and once when it has. When
 the client accepts, **Accepted** makes the invoice with the same lines in one step (the app asks first) and a linked
@@ -317,7 +317,7 @@ deal moves to won, keeping both numbers. Say "make a quote for Acme: 10 hours of
 I have?". Stored encrypted in `~/.vaelon/quotes.enc`.
 
 ## Receipts and the pack for the accountant
-Money > Receipts (or `/receipts`): add photos or PDFs of receipts, several at once, or attach one and say "add this
+Paying > Receipts (or `/receipts`): add photos or PDFs of receipts, several at once, or attach one and say "add this
 receipt". Vaelon reads the shop, amount, date and VAT and **shows them first**; you correct what is wrong and save each
 as a budget expense, and the file is kept with it in `Documents/Vaelon/Receipts/<month>`. A receipt saved before, or a
 payment a bank statement already brought in, is pointed out - the receipt can be kept with that payment instead of a
@@ -333,7 +333,7 @@ your personal space only expenses with a receipt or a bill file go in, and no ot
 household is not the accountant's business - one tick includes everything); a company's pack holds all of its month.
 
 ## Recurring invoices and payment reminders
-Money > Recurring (or `/recurring`) sets up invoices that repeat - a retainer, rent: a client, lines, every month,
+Getting paid > Recurring (or `/recurring`) sets up invoices that repeat - a retainer, rent: a client, lines, every month,
 quarter or year, on a day. On that day Vaelon issues the invoice in the normal unbroken numbering, makes its PDF and
 tells you. **It never sends it.** If Vaelon was not running on the day, the invoice is made the next time it runs,
 dated that day with the period printed on it (at most three periods at once; older ones are reported, not invoiced).
@@ -341,21 +341,21 @@ Every period is invoiced once - also after a crash or a second run at the same m
 a plan never takes back an invoice it made.
 
 When an invoice you issued is overdue (7 days by default, a firmer reminder at 21), Vaelon writes a polite payment
-reminder as a **draft** in Money > Reminders (or `/overdue`), made only from your own data: the invoice number, date,
+reminder as a **draft** in Getting paid > Reminders (or `/overdue`), made only from your own data: the invoice number, date,
 amount, due date and the payment details of My business. Change it if you like, then **Send** - you are asked every
 time, and email must be set up in Settings > Phone and email - or **Copy text** into your own mail. Nothing is ever
 sent by itself. An invoice marked paid, also by a bank CSV import, closes its reminder. Stored encrypted in
 `~/.vaelon/recurring.enc` and `~/.vaelon/payreminders.enc`.
 
 ## Deals
-Money > Deals (or `/deals`) is a small sales pipeline: each deal has a client, a value, a stage (lead, contacted,
+Planning > Deals (or `/deals`) is a small sales pipeline: each deal has a client, a value, a stage (lead, contacted,
 proposal, negotiation, won, lost - with the usual chance of closing, so you see the expected value), an expected
 close date, a next step with a date (Vaelon reminds you that day) and a log of notes. Say it as it happens - "new
 deal with Acme: website 5000 EUR", "move Acme to proposal", "follow up with Acme on Friday", "we won the Acme deal" -
 and a won deal becomes an invoice in one click. Stored encrypted in `~/.vaelon/deals.enc`.
 
 ## Bank statements
-Money > Budget > **Import bank CSV** (or attach the file and say "import this bank statement"). Download the statement as
+Paying > Budget > **Import bank CSV** (or attach the file and say "import this bank statement"). Download the statement as
 CSV in your online banking (most banks, Revolut, Wise ...). Vaelon reads it on this computer, shows what it found,
 and only then records it: payments that match an unpaid bill mark the bill paid, incoming payments that match an
 invoice mark it paid, the rest become budget entries. Nothing is imported twice. Vaelon never logs in to a bank.
@@ -370,7 +370,7 @@ on 12 March" - remembered every year, with a reminder the day before at 9:00.
 data" removes exactly those and nothing of yours.
 
 ## Company mode
-Money > Company (or `vaelon company enable`) turns Vaelon into a small team's assistant: several companies, each
+Business > Company (or `vaelon company enable`) turns Vaelon into a small team's assistant: several companies, each
 with its own bills, invoices, budget, deals and journal; people with roles (owner, accountant, sales, member, viewer)
 and a PIN; a Lock button; a journal of who changed what, encrypted and tamper-evident. Everyone who is not the owner
 works in **work mode**: no access to the owner's memory, conversations, calendar, files or settings. Accounting

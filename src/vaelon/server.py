@@ -611,7 +611,7 @@ def make_handler(service: Service, token: str, port: int):
                 from . import budget_api
 
                 q = parse_qs(self.path.partition("?")[2])
-                if q.get("view", [""])[0] == "cashflow":  # Money > Cash flow (issue #42)
+                if q.get("view", [""])[0] == "cashflow":  # Planning > Cash flow (issue #42)
                     from . import cashflow
 
                     try:

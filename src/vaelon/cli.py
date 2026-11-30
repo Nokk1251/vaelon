@@ -426,7 +426,7 @@ def cmd_company(a, cfg):
         if pin != getpass.getpass("The PIN again: "):
             sys.exit("The two PINs differ - nothing changed.")
         company.enable(name, pin)
-        print("Company mode is on. Add companies and people in the app (Money > Company) or keep using it alone.")
+        print("Company mode is on. Add companies and people in the app (Business > Company) or keep using it alone.")
         return
     if a.action == "disable":
         company.disable(getpass.getpass("The owner's PIN: "))

@@ -17,7 +17,7 @@ const EN = {
     create: "creating a file", research: "researching", plan: "planning",
   },
   learned: "Learned", learnWords: { name: "your name", city: "your city", job: "your work", age: "your age", likes: "what you like" },
-  hint: "Ask anything, by text or by voice. Examples and every tool are on the left.",
+  hint: "Ask anything, by text or by voice. Examples are in the menu.",
   placeholder: "Message Vaelon", voiceOff: "voice off", voiceNeural: "voice · neural", voiceBrowser: "voice · browser",
   send: "Send", command: "Command", noVoice: "No voice for this language on this computer - add one in the system's speech settings (Help > Voice).",
   coreOff: "Core offline. Start it with", thenReload: "then reload.", accessKey: "Access key",
@@ -105,6 +105,23 @@ const EN = {
   calSay: "Or just say it: \"put the dentist on Friday at 10\", \"what do I have tomorrow?\" - Vaelon reminds you before each appointment.",
   today: "Today", tomorrow: "Tomorrow",
   // bills and invoices
+  // the sections (navigation rail on the desktop, bottom bar on the phone)
+  nav: { home: "Home", chat: "Chat", pay: "Paying", get: "Getting paid", plan: "Planning", calendar: "Calendar",
+    biz: "Business", more: "More", add: "New", voice: "Voice", examples: "Examples", bar: "Sections",
+    notAllowed: "Your role cannot open that part." },
+  // the home page
+  homeP: {
+    ask: "Ask Vaelon, or tell it what to do", left: "left of this month's budget", spentMonth: "spent this month", spentOf: "spent of", noLimit: "no budget set",
+    inn: "In", spent: "Spent", budget: "budget", onTrack: "on track", over: "over budget", near: "close to the budget",
+    needs: "Needs you", nothingNeeds: "Nothing needs you today.", seeAll: "See all", budgets: "Budgets", all: "All",
+    recent: "Recent", nothingYet: "Nothing here yet. Add a bill or an expense with the + button, or just tell Vaelon.",
+    late: "late", today: "today", tomorrow: "tomorrow", inDays: "in {n} days", daysLate: "{n} days late",
+    owes: "{who} owes you", reminderReady: "reminder ready", working: "Vaelon is working", approval: "Vaelon is asking you",
+    left2: "left of", noMoney: "Money is not available for this role.",
+  },
+  addSheet: { title: "What do you want to add?", bill: "Bill", expense: "Expense", receipt: "Receipt", invoice: "Invoice",
+    quote: "Quote", event: "Event", orSay: "Or just tell Vaelon, for example: “add a 52 € electricity bill due on the 4th”.",
+    tell: "Tell Vaelon" },
   bills: "Money", billsPrivate: "encrypted on this computer · Vaelon never pays anything", billsFail: "Could not reach the bills.",
   billTabs: { budget: "Budget", cashflow: "Cash flow", quotes: "Quotes", due: "Bills to pay", paid: "Paid", deals: "Deals", invoices: "Invoices", recurring: "Recurring", reminders: "Reminders", receipts: "Receipts", business: "My business", company: "Company" },
   companyFail: "Could not reach company mode.", companyIntro: "Company mode: several companies, each with its own bills, invoices, budget and deals; people with roles and a PIN; a journal of who changed what. Your personal assistant (memory, conversations, calendar) stays yours alone.",

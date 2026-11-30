@@ -18,7 +18,9 @@ import HelpPanel from "./HelpPanel";
 import Icon, { Mark } from "./Icon";
 import ChatsPanel from "./ChatsPanel";
 import CalendarPanel from "./CalendarPanel";
-import BillsPanel, { type MoneyTab } from "./BillsPanel";
+import BillsPanel, { tabAllowed, type MoneyTab } from "./BillsPanel";
+import HomePage from "./HomePage";
+import PickSheet, { type PickItem } from "./PickSheet";
 import SignIn from "./SignIn";
 import type { CompanyState } from "@/lib/vaelonApi";
 import SetupWizard from "./SetupWizard";
@@ -73,6 +75,16 @@ function store(kind: "session" | "local", key: string, value?: string): string {
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+// the money sections of the navigation and the tabs each one holds (one place: the rail, the + button, the commands)
+const SECTIONS = {
+  pay: ["due", "paid", "receipts", "budget"],
+  get: ["invoices", "quotes", "recurring", "reminders"],
+  plan: ["cashflow", "deals"],
+  biz: ["business", "company"],
+} as const satisfies Record<string, readonly MoneyTab[]>;
+type Section = keyof typeof SECTIONS;
+const SECTION_ICON: Record<Section, string> = { pay: "out", get: "in", plan: "chart", biz: "briefcase" };
+
 function greeting(t: { greetMorning: string; greetDay: string; greetEvening: string }): string {
   const h = new Date().getHours();
   return h < 5 ? t.greetEvening : h < 12 ? t.greetMorning : h < 18 ? t.greetDay : t.greetEvening;
@@ -117,6 +129,16 @@ export default function VaelonShell() {
   const [chatsPanel, setChatsPanel] = useState(false);
   const [calendarPanel, setCalendarPanel] = useState(false);
   const [billsPanel, setBillsPanel] = useState<MoneyTab | null>(null);
+  const [section, setSection] = useState<Section>("pay"); // the section the money panel shows
+  const [view, setViewState] = useState<"home" | "chat">("home"); // the home page or the conversation (#chat)
+  const [sheet, setSheet] = useState<"add" | "more" | null>(null); // the + sheet, or "More" on the phone
+  const [homeTick, setHomeTick] = useState(0); // the home page reads its numbers again when this changes
+  useEffect(() => {
+    const read = () => setViewState(window.location.hash === "#chat" ? "chat" : "home");
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
   const [company, setCompany] = useState<CompanyState | null>(null); // company mode: who is here, which company
   // the personal parts (voice designer, calendar, chats, settings) are the owner's; unknown yet = not shown
   const isOwner = !!company && (!company.enabled || company.user?.role === "owner");
@@ -486,15 +508,15 @@ export default function VaelonShell() {
       note(speedOn() ? t.speedOnNote : t.speedOffNote);
     } else if (c === "/chats") setChatsPanel(true);
     else if (["/calendar", "/agenda"].includes(c)) setCalendarPanel(true);
-    else if (["/bills", "/invoices"].includes(c)) setBillsPanel(c === "/bills" ? "due" : "invoices");
-    else if (["/budget", "/money"].includes(c)) setBillsPanel("budget");
-    else if (c === "/cashflow") setBillsPanel("cashflow");
-    else if (["/quotes", "/quote"].includes(c)) setBillsPanel("quotes");
-    else if (["/recurring", "/retainers"].includes(c)) setBillsPanel("recurring");
-    else if (["/payment-reminders", "/overdue"].includes(c)) setBillsPanel("reminders");
-    else if (["/receipts", "/receipt", "/accountant"].includes(c)) setBillsPanel("receipts");
-    else if (["/deals", "/pipeline"].includes(c)) setBillsPanel("deals");
-    else if (["/company", "/journal"].includes(c)) setBillsPanel("company");
+    else if (["/bills", "/invoices"].includes(c)) openMoney(c === "/bills" ? "due" : "invoices");
+    else if (["/budget", "/money"].includes(c)) openMoney("budget");
+    else if (c === "/cashflow") openMoney("cashflow");
+    else if (["/quotes", "/quote"].includes(c)) openMoney("quotes");
+    else if (["/recurring", "/retainers"].includes(c)) openMoney("recurring");
+    else if (["/payment-reminders", "/overdue"].includes(c)) openMoney("reminders");
+    else if (["/receipts", "/receipt", "/accountant"].includes(c)) openMoney("receipts");
+    else if (["/deals", "/pipeline"].includes(c)) openMoney("deals");
+    else if (["/company", "/journal"].includes(c)) openMoney("company");
     else if (c === "/new") void newChat();
     else if (c === "/clear") {
       try {
@@ -516,6 +538,7 @@ export default function VaelonShell() {
     if (given === undefined) setInput("");
     if (typed.startsWith("/") && !attached.length && (await slash(typed))) return;
     if (tasksRef.current.length >= MAX_TASKS) return note(t.tooMany);
+    setView("chat");
     // the core reads "[Attached file: <path>]" lines: it looks at the picture / reads the document first
     const text = [typed || "Describe this.", ...attached.map((a) => `[Attached file: ${a.path}]`)].join("\n");
     if (attached.length) setClips([]);
@@ -820,6 +843,8 @@ export default function VaelonShell() {
     setChatsPanel(false);
     setCalendarPanel(false);
     setBillsPanel(null);
+    setSheet(null);
+    setView("home");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [person]);
   const refreshCompany = useCallback(() => {
@@ -839,8 +864,60 @@ export default function VaelonShell() {
     }).catch(() => note(t.companyFail));
   };
 
+  const perms = company?.enabled ? company.perms : null;
+  const sectionOpen = (s: Section) => SECTIONS[s].some((id) => tabAllowed(id, perms));
+  /** Open the money panel on a tab, inside the section that holds it (Paying, Getting paid ...). */
+  function openMoney(tab: MoneyTab) {
+    if (!tabAllowed(tab, perms)) {
+      setSheet(null);
+      return note(t.nav.notAllowed);
+    }
+    const s = (Object.keys(SECTIONS) as Section[]).find((k) => (SECTIONS[k] as readonly MoneyTab[]).includes(tab)) ?? "pay";
+    setSection(s);
+    setBillsPanel(tab);
+    setSheet(null);
+  }
+  const openSection = (s: Section) => openMoney(SECTIONS[s].find((id) => tabAllowed(id, perms)) ?? SECTIONS[s][0]);
+  function setView(v: "home" | "chat") {
+    setViewState(v);
+    setSheet(null);
+    if (typeof window !== "undefined" && window.location.hash !== `#${v}`) window.history.replaceState(null, "", `#${v}`);
+  }
+  const toChat = (focus = true) => {
+    setView("chat");
+    if (focus) setTimeout(() => inputRef.current?.focus(), 0);
+  };
+  const atHome = view === "home" && !!token;
+  const anyPanel = !!(billsPanel || calendarPanel || settingsPanel || chatsPanel || voicePanel || menu || help);
+  const navItem = (key: string, icon: string, label: string, on: boolean, run: () => void, tip = label) => (
+    <button key={key} type="button" className={`nav ${on ? "on" : ""}`} data-tip={tip} aria-label={label} onClick={run}>
+      <Icon name={icon} />
+      <span className="nav-label">{label}</span>
+    </button>
+  );
+  const may = (p: string) => !perms || perms.includes(p);
+  const addItems: PickItem[] = [
+    ...(tabAllowed("due", perms) && may("bills.write") ? [{ key: "bill", label: t.addSheet.bill, cat: "electricity", onPick: () => openMoney("due") }] : []),
+    ...(tabAllowed("budget", perms) && may("budget.write") ? [{ key: "exp", label: t.addSheet.expense, cat: "groceries", onPick: () => openMoney("budget") }] : []),
+    ...(tabAllowed("receipts", perms) && may("budget.write") ? [{ key: "rec", label: t.addSheet.receipt, cat: "taxes & fees", onPick: () => openMoney("receipts") }] : []),
+    ...(tabAllowed("invoices", perms) && may("invoices.write") ? [{ key: "inv", label: t.addSheet.invoice, cat: "invoice", onPick: () => openMoney("invoices") }] : []),
+    ...(tabAllowed("quotes", perms) && may("quotes.write") ? [{ key: "quo", label: t.addSheet.quote, cat: "subscriptions", onPick: () => openMoney("quotes") }] : []),
+    ...(owner ? [{ key: "ev", label: t.addSheet.event, cat: "event", onPick: () => { setSheet(null); setCalendarPanel(true); } }] : []),
+  ];
+  const moreItems: PickItem[] = [
+    { key: "chat", label: t.nav.chat, icon: "wave", onPick: () => toChat() },
+    ...(sectionOpen("plan") ? [{ key: "plan", label: t.nav.plan, icon: "chart", onPick: () => openSection("plan") }] : []),
+    ...(owner ? [{ key: "cal", label: t.nav.calendar, icon: "calendar", onPick: () => { setSheet(null); setCalendarPanel(true); } }] : []),
+    ...(sectionOpen("biz") ? [{ key: "biz", label: t.nav.biz, icon: "briefcase", onPick: () => openSection("biz") }] : []),
+    ...(owner ? [{ key: "chats", label: t.chats, icon: "chats", onPick: () => { setSheet(null); setChatsPanel(true); } }] : []),
+    { key: "ex", label: t.nav.examples, icon: "examples", onPick: () => { setSheet(null); setMenu("examples"); } },
+    ...(owner ? [{ key: "voice", label: t.nav.voice, icon: "voice", onPick: () => { setSheet(null); setVoiceFx(true); setVoicePanel(true); } }] : []),
+    { key: "help", label: t.help, icon: "help", onPick: () => { setSheet(null); setHelp("start"); } },
+    ...(owner ? [{ key: "set", label: t.settings, icon: "settings", onPick: () => { setSheet(null); setSettingsPanel(true); } }] : []),
+  ];
+
   return (
-    <main ref={shellRef} className={`shell ${fx.body} mode-${mode} ${split ? "split" : ""} ${conv ? "conv" : ""} ${noDot ? "no-dot" : ""}`}>
+    <main ref={shellRef} className={`shell ${fx.body} mode-${mode} ${split ? "split" : ""} ${conv ? "conv" : ""} ${noDot ? "no-dot" : ""} ${atHome ? "at-home" : ""}`}>
       <div ref={stageRef} className="stage" />
       <div className="sky" />
       <div className={`tear ${fx.overlay ? "on " + fx.overlay : ""}`} />
@@ -900,49 +977,53 @@ export default function VaelonShell() {
 
       {token && (
         <nav className="rail" aria-label={t.menu}>
-          {owner && (
-            <button className={`nav ${chatsPanel ? "on" : ""}`} data-tip={`${t.chats}  /chats`} aria-label={t.chats}
-              onClick={() => setChatsPanel(true)}>
-              <Icon name="chats" />
-            </button>
-          )}
-          <button className={`nav ${billsPanel ? "on" : ""}`} data-tip={`${t.bills}  /budget`} aria-label={t.bills}
-            onClick={() => setBillsPanel("budget")}>
-            <Icon name="money" />
+          <button type="button" className="nav add" data-tip={t.nav.add} aria-label={t.nav.add} onClick={() => setSheet("add")}>
+            <Icon name="plus" />
+            <span className="nav-label">{t.nav.add}</span>
           </button>
-          {owner && (
-            <button className={`nav ${calendarPanel ? "on" : ""}`} data-tip={`${t.calendar}  /calendar`} aria-label={t.calendar}
-              onClick={() => setCalendarPanel(true)}>
-              <Icon name="calendar" />
-            </button>
-          )}
-          {owner && (
-            <button
-              className={`nav ${voicePanel ? "on" : ""}`}
-              data-tip={`${t.voiceDesigner}  /voice`}
-              aria-label={t.voiceDesigner}
-              onClick={() => {
-                setVoiceFx(true);
-                setVoicePanel(true);
-              }}
-            >
-              <Icon name="voice" />
-            </button>
-          )}
-          <button className={`nav ${menu ? "on" : ""}`} data-tip={`${t.menuShort}  /menu`} aria-label={t.menu} onClick={() => setMenu("examples")}>
-            <Icon name="examples" />
-          </button>
+          {navItem("home", "home", t.nav.home, atHome && !anyPanel, () => setView("home"))}
+          {navItem("chat", "wave", t.nav.chat, view === "chat" && !anyPanel, () => toChat())}
+          {(Object.keys(SECTIONS) as Section[]).filter(sectionOpen).map((s) =>
+            navItem(s, SECTION_ICON[s], t.nav[s], !!billsPanel && section === s, () => openSection(s)))}
+          {owner && navItem("cal", "calendar", t.nav.calendar, calendarPanel, () => setCalendarPanel(true), `${t.calendar}  /calendar`)}
           <span className="grow" />
-          <button className={`nav ${help ? "on" : ""}`} data-tip={`${t.help}  /help`} aria-label={t.help} onClick={() => setHelp("start")}>
-            <Icon name="help" />
-          </button>
-          {owner && (
-            <button className={`nav ${settingsPanel ? "on" : ""}`} data-tip={`${t.settings}  /settings`} aria-label={t.settings}
-              onClick={() => setSettingsPanel(true)}>
-              <Icon name="settings" />
-            </button>
-          )}
+          {owner && navItem("chats", "chats", t.chats, chatsPanel, () => setChatsPanel(true), `${t.chats}  /chats`)}
+          {navItem("ex", "examples", t.nav.examples, !!menu, () => setMenu("examples"), `${t.menuShort}  /menu`)}
+          {owner && navItem("voice", "voice", t.nav.voice, voicePanel, () => { setVoiceFx(true); setVoicePanel(true); }, `${t.voiceDesigner}  /voice`)}
+          {navItem("help", "help", t.help, !!help, () => setHelp("start"), `${t.help}  /help`)}
+          {owner && navItem("set", "settings", t.settings, settingsPanel, () => setSettingsPanel(true), `${t.settings}  /settings`)}
         </nav>
+      )}
+
+      {token && (
+        <nav className="tabbar" aria-label={t.nav.bar}>
+          {navItem("home", "home", t.nav.home, atHome && !anyPanel, () => setView("home"))}
+          {sectionOpen("pay") && navItem("pay", "out", t.nav.pay, !!billsPanel && section === "pay", () => openSection("pay"))}
+          <button type="button" className="fab" aria-label={t.nav.add} onClick={() => setSheet("add")}>
+            <Icon name="plus" size={24} />
+          </button>
+          {sectionOpen("get") && navItem("get", "in", t.nav.get, !!billsPanel && section === "get", () => openSection("get"))}
+          {navItem("more", "grid", t.nav.more, sheet === "more", () => setSheet("more"))}
+        </nav>
+      )}
+
+      {atHome && (
+        <HomePage
+          key={`${person ?? "?"}|${company?.workspace?.id ?? ""}`}
+          ready={company !== null}
+          token={token}
+          t={t}
+          perms={perms}
+          owner={owner}
+          hello={greeting(t)}
+          refresh={homeTick}
+          working={tasks.length}
+          asking={!!pending?.state?.approval}
+          onAsk={(text) => void send(text)}
+          onChat={() => toChat()}
+          onMoney={openMoney}
+          onCalendar={() => setCalendarPanel(true)}
+        />
       )}
 
       {owner && warnings.length > 0 && (
@@ -1160,6 +1241,14 @@ export default function VaelonShell() {
 
       {toast && <div className="toast">{toast}</div>}
 
+      {sheet === "add" && token && (
+        <PickSheet title={t.addSheet.title} items={addItems} closeLabel={t.close} onClose={() => setSheet(null)}
+          note={t.addSheet.orSay} noteAction={{ label: t.addSheet.tell, run: () => toChat() }} />
+      )}
+      {sheet === "more" && token && (
+        <PickSheet title={t.nav.more} items={moreItems} closeLabel={t.close} onClose={() => setSheet(null)} />
+      )}
+
       {inspected && token && (
         <TaskPanel
           task={inspected}
@@ -1183,6 +1272,7 @@ export default function VaelonShell() {
           onClose={() => setMenu(null)}
           onPick={(text) => {
             setMenu(null);
+            setView("chat");
             setInput(text);
             setTimeout(() => inputRef.current?.focus(), 0);
           }}
@@ -1193,11 +1283,11 @@ export default function VaelonShell() {
       )}
       {token && company?.locked && <SignIn token={token} t={t} state={company} onDone={setCompany} />}
       {billsPanel && token && (
-        <BillsPanel token={token} lang={lang} tab={billsPanel} perms={company?.enabled ? company.perms : null}
-          onCompany={setCompany} onClose={() => setBillsPanel(null)} onNote={note} />
+        <BillsPanel key={section} token={token} lang={lang} tab={billsPanel} perms={perms} only={[...SECTIONS[section]]}
+          title={t.nav[section]} onCompany={setCompany} onClose={() => { setBillsPanel(null); setHomeTick((n) => n + 1); }} onNote={note} />
       )}
       {calendarPanel && token && (
-        <CalendarPanel token={token} lang={lang} onClose={() => setCalendarPanel(false)} onNote={note} />
+        <CalendarPanel token={token} lang={lang} onClose={() => { setCalendarPanel(false); setHomeTick((n) => n + 1); }} onNote={note} />
       )}
       {chatsPanel && token && (
         <ChatsPanel
@@ -1206,6 +1296,7 @@ export default function VaelonShell() {
           onClose={() => setChatsPanel(false)}
           onNote={note}
           onShow={(messages, fresh) => {
+            setView("chat");
             showChat(messages);
             note(fresh ? t.chatStarted : t.chatSwitched);
           }}

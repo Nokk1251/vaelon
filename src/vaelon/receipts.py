@@ -1,6 +1,6 @@
 """Receipts into budget expenses, and once a month one package for the accountant (issue #45).
 
-    Money > Receipts: add photos / PDFs of receipts -> shop, amount, date, VAT and category are read, shown for a check,
+    Paying > Receipts: add photos / PDFs of receipts -> shop, amount, date, VAT and category are read, shown for a check,
     and saved as an expense only when the user says so. The file is kept with the expense
     (<output>/Receipts/<YYYY-MM>/...). "Add this receipt" with an attached file does the same through the chat.
 

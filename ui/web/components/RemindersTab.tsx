@@ -8,7 +8,7 @@ import { money } from "./BillsPanel";
 type Edit = { to: string; subject: string; body: string };
 const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
-/** Money > Reminders (issue #44): when an invoice is overdue Vaelon writes a polite reminder DRAFT (first friendly,
+/** Getting paid > Reminders (issue #44): when an invoice is overdue Vaelon writes a polite reminder DRAFT (first friendly,
  *  then firmer). Nothing is sent by itself: the user checks it, then sends it (asked here every time) or copies it. */
 export default function RemindersTab(props: { token: string; t: Strings; onNote: (s: string) => void }) {
   const { token, t, onNote } = props;

@@ -13,7 +13,7 @@ const sums = (t: Record<string, number>) =>
     .join(" + ") || money(0, "EUR");
 const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
-/** Money > Quotes (issue #43): offers to clients with their own Q-000001 numbers. Sent / declined mark the state;
+/** Getting paid > Quotes (issue #43): offers to clients with their own Q-000001 numbers. Sent / declined mark the state;
  *  "Accept" makes the invoice with the same lines (asked here first) and moves a linked deal to won. */
 export default function QuotesTab(props: { token: string; t: Strings; onNote: (s: string) => void; onFile: (f: MadeFile) => void;
   onBusiness: () => void }) {

@@ -8,7 +8,7 @@ import { money } from "./BillsPanel";
 const HORIZONS = [30, 60, 90];
 const short = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
-/** Money > Cash flow (issue #42): what comes in and goes out, week by week, from what Vaelon already knows (unpaid
+/** Planning > Cash flow (issue #42): what comes in and goes out, week by week, from what Vaelon already knows (unpaid
  *  invoices and bills, repeating bills, the usual income and spending of the last 3 months). Deals are shown apart and
  *  never counted. Nothing here moves money; the balance is a number the user types in. */
 export default function CashFlowTab(props: { token: string; t: Strings; onNote: (s: string) => void }) {
