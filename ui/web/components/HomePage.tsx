@@ -5,6 +5,7 @@ import { VaelonApi, type BillsOverview, type BudgetMonth, type CalEvent, type Ch
 import type { Strings } from "@/lib/i18n";
 import type { HomeStyle } from "@/lib/prefs";
 import { category } from "@/lib/categories";
+import CatIcon from "./CatIcon";
 import Icon from "./Icon";
 import MiniOrb from "./MiniOrb";
 import { money, tabAllowed, type MoneyTab } from "./BillsPanel";
@@ -21,16 +22,6 @@ const sum = (items: { amount: number; currency: string }[]) => {
   for (const i of items) by[i.currency] = (by[i.currency] || 0) + i.amount;
   return Object.entries(by).map(([c, v]) => money(v, c)).join(" + ");
 };
-
-/** A round icon in the colour of its category. */
-export function CatIcon({ name, size = 44 }: { name: string; size?: number }) {
-  const c = category(name);
-  return (
-    <span className="cat-ic" style={{ ["--c" as string]: c.colour, width: size, height: size }}>
-      <Icon name={c.icon} size={Math.round(size * 0.45)} />
-    </span>
-  );
-}
 
 type Need = { key: string; cat: string; title: string; when: string; late: boolean; amount: string; plus?: boolean; open: () => void };
 type Ev = { ev: CalEvent; label: string };

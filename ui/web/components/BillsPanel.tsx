@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { VaelonApi, readNumber, type Bill, type BillsOverview, type CompanyState, type Invoice, type MadeFile } from "@/lib/vaelonApi";
 import { STRINGS, type Lang } from "@/lib/i18n";
 import FileCard from "./FileCard";
+import Icon from "./Icon";
+import CatIcon from "./CatIcon";
 import BudgetTab from "./BudgetTab";
 import DealsTab from "./DealsTab";
 import CashFlowTab from "./CashFlowTab";
@@ -50,7 +52,7 @@ const PROFILE: [string, "text" | "area"][] = [
 /** Bills to pay, paid bills, the invoices you issue, your business details. Vaelon never pays anything:
  *  "Paid" only marks a bill in the list. Everything is stored encrypted on this computer. */
 export default function BillsPanel(props: { token: string; lang: Lang; tab?: MoneyTab; perms?: string[] | null;
-  only?: MoneyTab[]; title?: string; onCompany?: (s: CompanyState) => void; onClose: () => void; onNote: (s: string) => void }) {
+  only?: MoneyTab[]; title?: string; startAdding?: boolean; onCompany?: (s: CompanyState) => void; onClose: () => void; onNote: (s: string) => void }) {
   const { token, lang, onClose, onNote } = props;
   const t = STRINGS[lang];
   // a section (Paying, Getting paid ...) shows only its own tabs; a link to another tab still opens it
@@ -65,6 +67,8 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState<string | null>(null); // id of the bill / invoice whose delete / void is being confirmed
   const [made, setMade] = useState<MadeFile | null>(null);
+  const [adding, setAdding] = useState(!!props.startAdding && props.tab === "due"); // the new-bill form only when asked for
+  const heading = useRef<HTMLHeadingElement>(null);
   const [bill, setBill] = useState({ vendor: "", amount: "", currency: "EUR", due: inDays(7), category: "", repeat: "", remind: 3 as number | null });
   const [client, setClient] = useState({ name: "", address: "", company_id: "", vat_id: "" });
   const [lines, setLines] = useState<Line[]>([{ desc: "", qty: "1", price: "" }]);
@@ -89,10 +93,29 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
   }, [load]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // a sheet, panel, sign-in or wizard above the page takes its own Esc; an open form closes before the page
+      if (document.querySelector(".panel-wrap, .bsheet-wrap, .signin-wrap, .wizard-wrap")) return;
+      if (document.querySelector(".mpage .calform")) {
+        setAdding(false);
+        window.dispatchEvent(new CustomEvent("vaelon-close-forms"));
+        return;
+      }
+      onClose();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    heading.current?.focus();
+    return () => {
+      if (before?.isConnected && before !== document.body) before.focus();
+      else document.querySelector<HTMLElement>(".rail .nav.on, .tabbar .nav.on")?.focus();
+    };
+  }, []);
 
   const act = async (body: Record<string, unknown>, okNote: string) => {
     setBusy(true);
@@ -151,6 +174,7 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
 
   const billRow = (b: Bill) => (
     <div key={b.id} className={`billrow ${b.overdue ? "late" : ""}`}>
+      <CatIcon name={b.category || "other"} size={38} />
       <span className="billwho">
         {b.vendor}
         {cat(b) && <em> · {b.category}</em>}
@@ -229,15 +253,15 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
   for (const i of data?.invoices ?? []) if (i.status === "unpaid") owed[i.currency] = (owed[i.currency] ?? 0) + i.total;
 
   return (
-    <div className="panel-wrap" onClick={onClose}>
-      <aside className="panel bills" role="dialog" aria-label={t.bills} onClick={(e) => e.stopPropagation()}>
-        <div className="panel-head">
-          <span className="panel-title">{props.title ?? t.bills}</span>
-          <span className="panel-sub">{t.billsPrivate}</span>
-          <button className="x" onClick={onClose} aria-label={t.close}>
-            ✕
+    <div className="mpage-wrap">
+      <section className="mpage bills" role="region" aria-labelledby="mpage-title">
+        <header className="mpage-head">
+          <button type="button" className="mpage-back" onClick={onClose}>
+            <Icon name="back" size={18} /> {t.nav.back}
           </button>
-        </div>
+          <h1 id="mpage-title" ref={heading} tabIndex={-1}>{props.title ?? t.bills}</h1>
+          <p>{t.billsPrivate}</p>
+        </header>
         <nav className="tabs">
           {TABS.filter((id) => allowed(id) || (id === tab && tabAllowed(id, props.perms))).map((id) => (
             <button key={id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>
@@ -254,7 +278,7 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
             </div>
           )}
 
-          {tab === "budget" && <BudgetTab token={token} t={t} onNote={onNote} />}
+          {tab === "budget" && <BudgetTab token={token} t={t} onNote={onNote} startAdding={!!props.startAdding && props.tab === "budget"} />}
           {tab === "cashflow" && <CashFlowTab token={token} t={t} onNote={onNote} />}
           {tab === "company" && <CompanyTab token={token} t={t} onNote={onNote} onState={(s) => props.onCompany?.(s)} />}
           {tab === "deals" && <DealsTab token={token} t={t} onNote={onNote} onFile={(f) => { setMade(f); void load(); }} />}
@@ -273,7 +297,12 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
                 {t.billUnpaid}: <b>{sums(data.totals.unpaid)}</b>
                 {data.totals.overdue > 0 && <span className="late"> · {data.totals.overdue} {t.billOverdueCount}</span>}
               </p>
-              <form className="calform" onSubmit={(e) => { e.preventDefault(); void addBill(); }}>
+              <div className="mpage-tools">
+                <button type="button" className={`btn ${adding ? "ghost" : ""}`} onClick={() => setAdding((a) => !a)} aria-expanded={adding}>
+                  {adding ? t.nav.hideForm : <><Icon name="plus" size={16} /> {t.nav.newBill}</>}
+                </button>
+              </div>
+              {adding && <form className="calform" onSubmit={(e) => { e.preventDefault(); void addBill(); }}>
                 <div className="calrow">
                   <input aria-label={t.billWho} placeholder={t.billWho} maxLength={120} value={bill.vendor}
                     onChange={(e) => setBill({ ...bill, vendor: e.target.value })} />
@@ -304,8 +333,8 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
                   </select>
                   <button type="submit" className="btn" disabled={busy || !bill.vendor.trim() || !bill.amount.trim()}>{t.calAdd}</button>
                 </div>
-              </form>
-              <p className="muted small">{t.billSay}</p>
+              </form>}
+              {adding && <p className="muted small">{t.billSay}</p>}
               {data.unpaid.length === 0 ? <p className="muted">{t.billNone}</p> : data.unpaid.map(billRow)}
             </>
           )}
@@ -433,7 +462,7 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
             </form>
           )}
         </div>
-      </aside>
+      </section>
     </div>
   );
 }
