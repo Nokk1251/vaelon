@@ -363,7 +363,6 @@ code { font-family: var(--mono); font-size: 0.92em; color: var(--accent-2); }
 .panel.settings { width: min(620px, calc(100vw - 20px)); }
 .panel.chats { width: min(440px, calc(100vw - 20px)); }
 .panel.calendar { width: min(540px, calc(100vw - 20px)); }
-.panel.bills { width: min(640px, calc(100vw - 20px)); }
 .panel.help { width: min(900px, calc(100vw - 20px)); }
 .panel.task { width: min(480px, calc(100vw - 20px)); }
 .panel-head { display: flex; align-items: center; gap: 12px; padding: 18px 20px 12px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
@@ -810,6 +809,66 @@ code.grow { font-size: 12.5px; word-break: break-all; }
 .row-t b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row-t small { display: block; color: var(--text-2); font-size: 13px; }
 .row-amt { flex: none; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+/* ---------- a section as a full page (Paying, Getting paid, Planning, Business) ---------- */
+.shell.covered .stage, .shell.covered .sky, .shell.covered .tear, .shell.covered .halo { display: none; } /* the swarm rests */
+.mpage-wrap { position: absolute; z-index: 13; top: 64px; left: var(--rail); right: 0; bottom: 0; overflow-y: auto; background: var(--bg);
+  animation: fade 0.18s ease-out; }
+.mpage { max-width: 900px; margin: 0 auto; padding: 4px 22px 60px; display: flex; flex-direction: column; }
+.mpage-head { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 14px; }
+.mpage-back { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px 7px 8px; margin-left: -8px; border: 0; border-radius: 999px;
+  background: none; color: var(--text-2); font-size: 14px; cursor: pointer; }
+.mpage-back:hover { background: var(--surface); color: var(--text); }
+.mpage-head h1:focus { outline: none; }
+.mpage-head h1 { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+.mpage-head p { color: var(--text-3); font-size: 13px; }
+.mpage .tabs { margin: 4px 0 6px; padding: 0; gap: 8px; background: none; border: 0; border-radius: 0; flex-wrap: wrap; overflow: visible; }
+.mpage .tabs button { padding: 9px 16px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--text-2);
+  font-size: 14px; font-weight: 550; }
+.mpage .tabs button:hover { color: var(--text); }
+.mpage .tabs button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); box-shadow: none; }
+.mpage .tabs button.on .badge { background: var(--accent-ink); color: var(--accent); }
+.mpage .panel-body { overflow: visible; padding: 6px 0 0; font-size: 14px; }
+.mpage-tools { display: flex; gap: 8px; margin: 12px 0 6px; }
+.mpage-tools .btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 10px 18px; font-weight: 600; }
+.mpage .btn { border-radius: 999px; }
+.mpage .billtotal { font-size: 15px; margin: 14px 0 4px; }
+.mpage .billtotal b { font-size: 17px; }
+.mpage .calform { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 14px; margin: 8px 0; }
+.mpage .calform input, .mpage .calform select, .mpage .calform textarea { border-radius: 14px; padding: 11px 13px; font-size: 14px; }
+.mpage .billrow { gap: 12px; padding: 10px 14px 10px 10px; margin: 8px 0; border-radius: 20px; background: var(--surface);
+  border: 1px solid var(--border); box-shadow: none; font-size: 14.5px; }
+.mpage .billrow.late { border-color: color-mix(in srgb, var(--danger) 35%, transparent); box-shadow: none; }
+.mpage .billrow .billwho { font-weight: 600; }
+.mpage .billrow .billsum { font: 650 15px var(--font); font-variant-numeric: tabular-nums; }
+.mpage .billrow .x { border-radius: 999px; }
+.mpage .budrow { gap: 12px; padding: 10px 14px 10px 10px; margin: 8px 0; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); }
+.mpage .budcat { flex: 0 0 130px; font-weight: 600; text-transform: capitalize; }
+.mpage .budbar { height: 10px; border-radius: 99px; }
+.mpage .budbar i { border-radius: 99px; }
+.mpage .budsum { font: 600 13.5px var(--font); font-variant-numeric: tabular-nums; }
+.mpage .budhead { font-size: 17px; font-weight: 700; color: var(--text); margin: 26px 2px 6px; }
+.mpage p.muted.small { margin: 4px 2px 10px; }
+@media (max-width: 720px) {
+  .mpage-wrap { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); overflow-x: hidden; }
+  .mpage { padding: 0 14px 40px; }
+  .mpage .calrow { flex-wrap: wrap; }
+  .mpage .calrow > * { flex: 1 1 130px; min-width: 0; }
+  .mpage .calrow > .btn { flex: 1 1 100%; }
+  /* a row on a phone: icon | name | amount on top, the date and the buttons under them */
+  .mpage .billrow:has(> .cat-ic) { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 4px; }
+  .mpage .billrow:has(> .cat-ic) > .cat-ic { grid-row: span 2; align-self: start; }
+  .mpage .billrow:has(> .cat-ic) .billwho { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
+  .mpage .billrow:has(> .cat-ic) .billsum { grid-column: 3; grid-row: 1; }
+  .mpage .billrow:has(> .cat-ic) .billwhen { grid-column: 2 / 4; text-align: left; min-width: 0; }
+  .mpage .billrow:has(> .cat-ic) .billwhen.left { grid-column: 2; grid-row: 2; }
+  .mpage .billrow:has(> .cat-ic) .billacts, .mpage .billrow:has(> .cat-ic) > .btn, .mpage .billrow:has(> .cat-ic) .chatask {
+    grid-column: 2 / 4; justify-self: start; }
+  .mpage .billrow:has(> .cat-ic) > .x { grid-column: 3; grid-row: 2; justify-self: end; }
+  .mpage-head h1 { font-size: 26px; }
+  .mpage .budcat { flex-basis: 90px; }
+}
+@media (prefers-reduced-motion: reduce) { .mpage-wrap { animation: none; } }
 
 /* ---------- the menu that hides until the mouse comes near the left edge (Settings > Look and sound) ---------- */
 .rail-edge, .menu-btn { display: none; }
