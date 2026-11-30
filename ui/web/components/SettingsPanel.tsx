@@ -8,7 +8,9 @@ import ModelPicker from "./ModelPicker";
 import UpdateCheck from "./UpdateCheck";
 import LibraryFolders from "./LibraryFolders";
 import ProfilePicker from "./ProfilePicker";
-import { readPrefs, writePrefs, type Prefs } from "@/lib/prefs";
+import { HOME_STYLES, readPrefs, writePrefs, type HomeStyle, type Prefs } from "@/lib/prefs";
+
+type Flag = { [K in keyof Prefs]: Prefs[K] extends boolean ? K : never }[keyof Prefs];
 
 /** A small "?" that opens the Help page at one section (the screens stay short, the details live there). */
 export function HelpLink({ section, t }: { section: string; t: Strings }) {
@@ -135,11 +137,11 @@ export default function SettingsPanel(props: { token: string; lang: Lang; onClos
   const [models, setModels] = useState<string[] | null>(null);
   const [cap, setCap] = useState("");
   const [prefs, setPrefs] = useState<Prefs>(() => readPrefs());
-  const flip = (k: keyof Prefs) => {
-    const next = { ...prefs, [k]: !prefs[k] };
+  const keep = (next: Prefs) => {
     setPrefs(next);
     writePrefs(next);
   };
+  const flip = (k: Flag) => keep({ ...prefs, [k]: !prefs[k] });
 
   const saved = useRef<Settings | null>(null);
 
@@ -247,6 +249,20 @@ export default function SettingsPanel(props: { token: string; lang: Lang; onClos
                 onChange={(names) => void change({ profiles: names }, names.length ? t.profilesSaved : t.profilesNone)} />
 
               <h3>{t.setLook}</h3>
+              <label className="field-line">
+                <span>{t.lookHome}</span>
+                <select value={prefs.homeStyle} onChange={(e) => keep({ ...prefs, homeStyle: e.target.value as HomeStyle })}>
+                  {HOME_STYLES.map((h) => <option key={h} value={h}>{t.homeStyles[h]}</option>)}
+                </select>
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={prefs.suggestions} onChange={() => flip("suggestions")} />
+                <span>{t.lookSuggestions}</span>
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={prefs.menuHover} onChange={() => flip("menuHover")} />
+                <span>{t.lookMenuHover}</span>
+              </label>
               <label className="check">
                 <input type="checkbox" checked={prefs.glitchVisual} onChange={() => flip("glitchVisual")} />
                 <span>{t.lookGlitchVisual}</span>

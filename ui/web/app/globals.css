@@ -811,6 +811,100 @@ code.grow { font-size: 12.5px; word-break: break-all; }
 .row-t small { display: block; color: var(--text-2); font-size: 13px; }
 .row-amt { flex: none; font-weight: 650; font-variant-numeric: tabular-nums; }
 
+/* ---------- the menu that hides until the mouse comes near the left edge (Settings > Look and sound) ---------- */
+.rail-edge, .menu-btn { display: none; }
+@media (min-width: 721px) {
+  .shell.rail-hover { --rail: 0px; }
+  .shell.rail-hover .rail-edge { display: block; position: absolute; z-index: 16; left: 0; top: 0; bottom: 0; width: 16px; pointer-events: none; }
+  .rail-edge::after { content: ""; position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 3px; height: 64px;
+    border-radius: 0 4px 4px 0; background: var(--accent); opacity: 0.35; transition: opacity 0.2s, height 0.2s; }
+  .shell.rail-hover.rail-open .rail-edge::after { opacity: 0; }
+  .shell.rail-hover .menu-btn { display: grid; place-items: center; width: 36px; height: 36px; margin-right: -4px; border: 0; border-radius: 10px;
+    background: none; color: var(--text-2); cursor: pointer; }
+  .shell.rail-hover .menu-btn:hover { background: var(--surface-2); color: var(--text); }
+  .shell.rail-hover .rail { top: 10px; bottom: 10px; left: 10px; width: 230px; z-index: 42; align-items: stretch; padding: 12px; gap: 2px;
+    overflow-y: auto; background: rgba(20, 20, 23, 0.95); border-color: var(--border-2); box-shadow: var(--shadow);
+    transform: translateX(calc(-100% - 24px)); transition: transform 0.22s cubic-bezier(.2, .8, .2, 1); }
+  .shell.rail-hover.rail-open .rail, .shell.rail-hover .rail:has(:focus-visible) { transform: none; }
+  .shell.rail-hover .rail .nav { width: 100%; height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 12px;
+    border-radius: 999px; font-size: 14px; }
+  .shell.rail-hover .rail .nav-label { display: inline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .shell.rail-hover .rail .nav::after { display: none; }
+  .shell.rail-hover .rail .nav.add { height: 46px; border-radius: 16px; font-weight: 650; margin-bottom: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .shell.rail-hover .rail { transition: none; } }
+
+/* ---------- the Home looks: assistant and today / assistant first / Vaelon briefs you ---------- */
+.home-orb { display: block; margin: 0 auto; flex: none; }
+.home-sub { color: var(--text-2); font-size: 16px; margin-top: 4px; text-align: center; }
+.home-sub.left { text-align: left; }
+.home.centred .home-in { text-align: center; padding-top: 24px; }
+.home.centred h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; margin-top: 6px; text-wrap: balance; }
+.home.centred .home-ask { margin-top: 22px; text-align: left; }
+.working-row { display: flex; justify-content: center; margin-bottom: 8px; }
+.home-ask.big { padding: 8px 8px 8px 20px; border-radius: 22px; box-shadow: var(--shadow); }
+.home-ask.big input { font-size: 16px; padding: 12px 0; }
+.home-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: -8px 0 26px; }
+.home-chips.left { justify-content: flex-start; }
+.home-chips button { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2);
+  font-size: 13.5px; cursor: pointer; }
+.home-chips button:hover { color: var(--text); border-color: var(--border-2); }
+.home-pills { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
+.pill-x { display: flex; align-items: center; gap: 10px; padding: 7px 14px 7px 7px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font-size: 14px; cursor: pointer; text-align: left; }
+.pill-x:hover { background: var(--surface-2); }
+.pill-x small { color: var(--text-2); font-size: 13px; }
+.pill-x small.bad, .tli small.bad, .row-amt.bad { color: var(--danger); }
+.pill-x small.warn, .tli small.warn { color: var(--warn); }
+.pill-x small.good, .tli small.good { color: var(--ok); }
+.home-in.wide { max-width: 1120px; }
+.today-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.hello-orb { display: flex; align-items: center; gap: 16px; }
+.hello-orb h1 { font-size: 30px; }
+.label-x { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); font-weight: 600; margin: 0 4px 10px; }
+.home-convs { margin-top: 4px; }
+.home-conv { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 0; border-radius: 16px; background: none;
+  color: var(--text); cursor: pointer; text-align: left; }
+.home-conv:hover { background: var(--surface); }
+.today-col { position: sticky; top: 0; }
+.tcard { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 14px 16px; margin-bottom: 12px; }
+.tcard h3 { display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 650; margin-bottom: 6px; }
+.tcard h3 button { border: 0; background: none; color: var(--accent); font-weight: 600; font-size: 13px; cursor: pointer; }
+.tli { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 0; border: 0; background: none; color: var(--text);
+  text-align: left; cursor: pointer; }
+.tli.col { flex-direction: column; align-items: stretch; gap: 8px; }
+.tli-row { display: flex; align-items: center; gap: 12px; }
+.tli .row-t small { display: block; }
+.tmuted { color: var(--text-2); font-size: 14px; padding: 4px 0 6px; }
+.brief-in { max-width: 780px; }
+.brief-say { display: flex; gap: 14px; align-items: flex-start; margin: 4px 0 12px; }
+.brief-say .home-orb { margin: 4px 0 0; }
+.brief-bubble { flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 6px 22px 22px 22px;
+  padding: 16px 20px; font-size: 15.5px; line-height: 1.65; }
+.brief-bubble p + p { margin-top: 8px; }
+.home-hl { padding: 1px 8px; border-radius: 8px; background: var(--surface-3); font-weight: 600; white-space: nowrap; }
+.home-hl.bad { background: var(--danger-soft); color: var(--danger); }
+.home-hl.good { background: var(--ok-soft); color: var(--ok); }
+.brief-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px 70px; }
+.brief-acts button { padding: 9px 14px; border-radius: 999px; border: 0; background: var(--accent-soft); color: var(--accent); font-weight: 600;
+  font-size: 14px; cursor: pointer; }
+.brief-acts button:hover { background: var(--accent); color: var(--accent-ink); }
+@media (max-width: 860px) {
+  .today-grid { grid-template-columns: minmax(0, 1fr); }
+  .today-col { position: static; }
+}
+@media (max-width: 560px) {
+  .home.centred h1 { font-size: 27px; }
+  .hello-orb h1 { font-size: 25px; }
+  .brief-acts { margin-left: 0; }
+  .brief-say { flex-direction: column; align-items: center; }
+  .home-hl { white-space: normal; }
+}
+
+/* ---------- Settings: a label with a select on one line ---------- */
+.field-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; font-size: 13.5px; }
+.field-line select { background: var(--surface-2); border: 1px solid var(--border-2); border-radius: 8px; padding: 6px 10px; color: var(--text); }
+
 /* ---------- bottom sheets (the + button, More on the phone) ---------- */
 .bsheet-wrap { position: absolute; inset: 0; z-index: 45; background: rgba(0, 0, 0, 0.45); animation: fade 0.18s ease-out; }
 .bsheet { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(560px, 100%); max-height: 88vh; overflow-y: auto;

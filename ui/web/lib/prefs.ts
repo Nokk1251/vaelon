@@ -5,10 +5,16 @@ export type Prefs = {
   glitchVisual: boolean; // the swarm's glitch moments (split / shake / flicker / tear bars)
   glitchVoice: boolean; // the voice crackles with them while Vaelon speaks
   avatarDot: boolean; // the small orange dot in front of Vaelon's answers
+  homeStyle: HomeStyle; // what the Home page puts first
+  suggestions: boolean; // example questions under the message box (Home and an empty chat)
+  menuHover: boolean; // the menu stays hidden until the mouse comes near the left edge (desktop)
 };
+export type HomeStyle = "today" | "assistant" | "brief" | "money";
+export const HOME_STYLES: HomeStyle[] = ["today", "assistant", "brief", "money"];
 
 const KEY = "vaelon_prefs";
-export const DEFAULT_PREFS: Prefs = { glitchVisual: true, glitchVoice: true, avatarDot: true };
+export const DEFAULT_PREFS: Prefs = { glitchVisual: true, glitchVoice: true, avatarDot: true, homeStyle: "today", suggestions: true,
+  menuHover: true };
 
 export function readPrefs(): Prefs {
   try {
@@ -17,6 +23,9 @@ export function readPrefs(): Prefs {
       glitchVisual: raw.glitchVisual !== false,
       glitchVoice: raw.glitchVoice !== false,
       avatarDot: raw.avatarDot !== false,
+      homeStyle: HOME_STYLES.includes(raw.homeStyle as HomeStyle) ? (raw.homeStyle as HomeStyle) : DEFAULT_PREFS.homeStyle,
+      suggestions: raw.suggestions !== false,
+      menuHover: raw.menuHover !== false,
     };
   } catch {
     return { ...DEFAULT_PREFS };
