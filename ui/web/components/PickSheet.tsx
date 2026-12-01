@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import Icon from "./Icon";
-import { CatIcon } from "./HomePage";
+import CatIcon from "./CatIcon";
 
 export type PickItem = { key: string; label: string; cat?: string; icon?: string; onPick: () => void };
 
