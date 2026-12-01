@@ -724,6 +724,57 @@ code.grow { font-size: 12.5px; word-break: break-all; }
   .tag, .toast { animation: none !important; }
 }
 
+/* Business > My business and Company mode (#70): what the details are for, a preview, a step-by-step guide */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; }
+.biz-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin: 6px 0 4px; }
+.biz-why, .biz-preview, .co-guide { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 16px 18px; border-radius: 20px;
+  background: var(--surface); border: 1px solid var(--border); }
+.mpage .biz-why h3, .mpage .co-guide-t { margin: 0; font-size: 15px; font-weight: 650; color: var(--text); }
+.biz-why p { margin: 0; font-size: 13.5px; color: var(--text-2); line-height: 1.5; }
+.biz-used { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; font-size: 12.5px; color: var(--text-3); }
+.biz-used .btn { padding: 6px 12px; font-size: 12.5px; }
+.biz-preview { background: var(--surface-2); box-shadow: inset 4px 0 0 var(--accent); font-size: 13px; color: var(--text-2); }
+.biz-preview small { font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-3); }
+.biz-preview b { font-size: 17px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+.biz-preview b.empty { color: var(--text-3); font-style: italic; font-weight: 600; }
+.biz-preview span { overflow-wrap: anywhere; }
+.biz-bank { white-space: pre-line; color: var(--text-3); }
+.biz-saved { align-self: center; font-size: 13px; color: var(--ok); }
+.biz-company { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-top: 14px; padding: 16px 18px;
+  border-radius: 20px; background: var(--surface); border: 1px solid var(--border); color: var(--text); font: inherit; text-align: left;
+  cursor: pointer; }
+.biz-company:hover { background: var(--surface-2); border-color: var(--border-2); }
+.biz-company span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.biz-company b { font-size: 14.5px; font-weight: 650; }
+.biz-company small { font-size: 12.5px; color: var(--text-3); }
+.biz-company svg { flex: none; color: var(--accent); }
+.biz-company:focus-visible, .co-more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.co-guide { margin: 6px 0 10px; }
+.co-guide > p { margin: 0; color: var(--text-2); line-height: 1.5; }
+.co-steps { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 2px; padding: 0; list-style: none; }
+.co-steps li { display: flex; align-items: flex-start; gap: 12px; }
+.co-steps li > i { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 999px; font: 700 12.5px var(--font);
+  font-style: normal; background: var(--surface-2); border: 1px solid var(--border-2); color: var(--text-2); }
+.co-steps li.done > i { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
+.co-steps li > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-top: 3px; }
+.co-steps li b { font-size: 14px; font-weight: 650; }
+.co-steps li.done b { color: var(--text-2); }
+.co-steps li small { font-size: 12.5px; color: var(--text-3); line-height: 1.45; }
+.co-more summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-2); padding: 4px 0; }
+.co-roles { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12.5px; }
+.co-roles th { width: 100px; padding: 6px 8px 6px 0; text-align: left; vertical-align: top; font-weight: 650; text-transform: capitalize; }
+.co-roles td { padding: 6px 0; color: var(--text-2); border-top: 1px solid var(--border); }
+.co-roles tr:first-child td { border-top: 0; }
+.co-roles th { border-top: 1px solid var(--border); }
+.co-roles tr:first-child th { border-top: 0; }
+.co-tip { margin: 6px 0 10px; padding: 10px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); color: var(--text-2); }
+.co-role-may { margin: 0; }
+.co-role-may::first-letter { text-transform: uppercase; }
+@media (max-width: 720px) {
+  .biz-top { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* Planning > Cash flow (#67): the range, three figures, the balance, the weeks, and cards that open their lists */
 .cashflow { display: flex; flex-direction: column; gap: 14px; margin-top: 6px; }
 .cf-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }

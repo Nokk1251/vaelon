@@ -887,14 +887,19 @@ export default function VaelonShell() {
   const split = tasks.length > 1;
 
   const owner = isOwner; // the personal parts are the owner's alone
-  // locked, or another person signed in: the screen, the voice and every open panel of the one before go away
-  const person = !company ? null : !company.enabled ? "owner" : company.locked ? "" : company.user?.id ?? "";
+  // locked, or another person signed in: the screen, the voice and every open panel of the one before go away.
+  // The owner is "owner" with company mode on or off, so turning it on (or off) does not throw them out of the page they
+  // are on (Business > Company, where the next step waits); a lock and every sign-in after it still clear everything.
+  const person = !company ? null : company.locked ? "" : !company.enabled ? "owner"
+    : company.user?.role === "owner" ? `owner:${company.user.id}` : company.user?.id ?? "";
   const personRef = useRef<string | null>(null);
   useEffect(() => {
     if (person === null) return;
     const before = personRef.current;
     personRef.current = person;
+    const owner = (k: string | null) => k === "owner" || !!k?.startsWith("owner:");
     if (before === null || before === person) return;
+    if (owner(before) && owner(person) && (before === "owner" || person === "owner")) return; // company mode on / off
     genRef.current += 1;
     for (const k of tasksRef.current) silentRef.current.add(k.id);
     mutate(() => []);
