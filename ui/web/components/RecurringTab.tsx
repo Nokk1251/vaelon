@@ -4,9 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import { VaelonApi, readNumber, type RecurringOverview, type RecurringPlan } from "@/lib/vaelonApi";
 import type { Strings } from "@/lib/i18n";
 import { money } from "./BillsPanel";
+import { locale } from "@/lib/locale";
+import { LANG_NAMES } from "@/lib/i18n";
 
 type Line = { desc: string; qty: string; price: string };
-const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
 
 /** Getting paid > Recurring (issue #44): invoices that repeat (a retainer, rent). On its day Vaelon issues the invoice in the
  *  normal unbroken numbering and makes its PDF - it never sends it. */
@@ -20,7 +22,7 @@ export default function RecurringTab(props: { token: string; t: Strings; onNote:
   const blank = { name: "", email: "", address: "", company_id: "", vat_id: "" };
   const [client, setClient] = useState(blank);
   const [lines, setLines] = useState<Line[]>([{ desc: "", qty: "1", price: "" }]);
-  const [form, setForm] = useState({ every: "monthly", day: "", start: "", vat: "", due: 14, lang: "en" as "en" | "bg", notes: "" });
+  const [form, setForm] = useState({ every: "monthly", day: "", start: "", vat: "", due: 14, lang: (t.locale.startsWith("bg") ? "bg" : "en") as "en" | "bg", notes: "" });
 
   const load = useCallback(async () => {
     try {
@@ -165,8 +167,8 @@ export default function RecurringTab(props: { token: string; t: Strings; onNote:
               {[7, 14, 30, 60].map((d) => <option key={d} value={d}>{t.recDueDays.replace("{n}", String(d))}</option>)}
             </select>
             <select aria-label={t.invLang} value={form.lang} className="lang" onChange={(e) => setForm({ ...form, lang: e.target.value as "en" | "bg" })}>
-              <option value="en">English</option>
-              <option value="bg">Bulgarian</option>
+              <option value="en">{LANG_NAMES.en}</option>
+              <option value="bg">{LANG_NAMES.bg}</option>
             </select>
           </div>
           <div className="calrow">

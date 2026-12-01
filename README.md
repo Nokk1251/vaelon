@@ -426,7 +426,8 @@ Drop `.py` plugins into `~/.vaelon/plugins` (use `@tool`), hooks into `~/.vaelon
 Visual interface: `ui/web` - the Swarm, an original Next.js + Three.js interface (a formless murmuration that glitches
 red). It breathes when idle, folds into a vortex with neural sparks while thinking, spins into orbiting rings while a
 tool runs, and becomes a pulsing core that follows the voice while speaking. ☰ opens the menu with every example,
-tool, skill, command, memory and key status. The interface is in English; Vaelon answers in the language you write in.
+tool, skill, command, memory and key status. The interface is in English, Bulgarian or German (Settings > Look and sound > Interface language; the Help page is
+English for now); Vaelon answers in the language you write in.
 
 ## Reliability
 LLM calls retry with backoff and fall back through `fallbacks` (e.g. `[{"provider":"ollama","model":"llama3.2"}]`); broken tool-JSON is repaired once; context is trimmed; a dead model yields a message, never a crash; repeated identical actions are stopped.

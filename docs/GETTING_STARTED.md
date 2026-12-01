@@ -40,7 +40,7 @@ Without a model Vaelon still answers simple things at once (time, weather, price
 *"what bills do I have"*), but conversations, files, documents and research need one.
 
 Then: ☰ shows everything Vaelon can do, with examples, and **?** (or `/help`) opens the Help page - every part
-explained, plus Feedback. Vaelon answers in the language you write in. Optional: Settings > You > **Profiles** (Business,
+explained, plus Feedback. Vaelon answers in the language you write in; the interface can be English, Bulgarian or German (Settings > Look and sound). Optional: Settings > You > **Profiles** (Business,
 Learning, Coding, Creator, Everyday life).
 
 **Voice:** the installed app speaks with your computer's own voice. For a missing language add one in Windows Settings >

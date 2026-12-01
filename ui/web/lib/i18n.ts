@@ -1,8 +1,15 @@
-// Interface text (English). Vaelon itself answers in the language you write in.
+// Interface text. English is the master table; Bulgarian and German (#69) have the same keys, and TypeScript refuses a
+// translation with a key missing. Vaelon itself answers in the language you write in, whatever is chosen here.
+import { BG } from "./i18n.bg";
+import { DE } from "./i18n.de";
 
-export type Lang = "en";
+export type Lang = "en" | "bg" | "de";
+export const LANGS: Lang[] = ["en", "bg", "de"];
+/** Each language in its own words, for the language list. */
+export const LANG_NAMES: Record<Lang, string> = { en: "English", bg: "Български", de: "Deutsch" };
 
 const EN = {
+  locale: "en-GB", // dates and numbers
   awake: "Ready", offline: "Offline", speaking: "Speaking", listening: "Listening", hearing: "Hearing you",
   tasksRunning: "tasks at once",
   greetMorning: "Good morning.", greetDay: "Good afternoon.", greetEvening: "Good evening.",
@@ -226,7 +233,7 @@ const EN = {
   speedTail: "after you finished",
   // conversations
   chats: "Conversations", chatNew: "New conversation", chatUntitled: "New conversation", chatOpen: "open now",
-  chatMsgs: "messages", chatNow: "just now", chatMin: "min ago", chatHours: "h ago",
+  chatMsgs: "messages", chatNow: "just now", chatMin: "{n} min ago", chatHours: "{n} h ago",
   chatRename: "Rename", chatDelete: "Delete", chatKeep: "Keep", chatsFail: "Could not reach the conversations.",
   chatBusy: "A task is still running. Let it finish (or stop it) before changing the conversation.",
   chatStarted: "New conversation. The earlier ones are in the list.", chatSwitched: "Conversation opened.",
@@ -411,17 +418,24 @@ const EN = {
     money: "Money overview" },
   lookSuggestions: "Example questions under the message box",
   lookMenuHover: "Hide the menu until the mouse comes near the left edge",
+  lookLang: "Interface language", lookLangAuto: "Like the system", lookLangNote: "Whatever is chosen here, Vaelon answers in the language you write in.",
   setProfiles: "Profiles (optional)",
   profilesNote: "What do you mostly use Vaelon for? Pick any, or none. Its tools are always ready and its examples come first. Nothing else is switched off.",
   profilesSaved: "Profiles saved.", profilesNone: "No profile: everything is equal.",
   setupProfiles: "What will you use me for?",
   privacyNote: "Private by design: nothing leaves this computer unless you choose a cloud model or a cloud voice. No telemetry, no accounts.",
+  thinkingLabel: "Vaelon is thinking",
+  voiceStyle: "Style", minShort: "{n} min", hourShort: "{n} h",
 };
 
-export const STRINGS: Record<Lang, typeof EN> = { en: EN };
 export type Strings = typeof EN;
+export const STRINGS: Record<Lang, Strings> = { en: EN, bg: BG, de: DE };
 
-export function loadLang(): Lang {
-  return "en";
+/** The language to show: the one chosen in Settings, or (for "auto") the system's when there is a table for it. */
+export function resolveLang(choice: Lang | "auto"): Lang {
+  if (choice !== "auto") return choice;
+  // only in the window: Node has a `navigator` too (with the build machine's language)
+  const sys = typeof window === "undefined" ? "en" : (navigator.language || "en").slice(0, 2).toLowerCase();
+  return (LANGS as string[]).includes(sys) ? (sys as Lang) : "en";
 }
 

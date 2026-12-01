@@ -5,9 +5,10 @@ import { VaelonApi, type CashFlow } from "@/lib/vaelonApi";
 import type { Strings } from "@/lib/i18n";
 import { money, type MoneyTab } from "./BillsPanel";
 import Icon from "./Icon";
+import { locale } from "@/lib/locale";
 
 const HORIZONS = [30, 60, 90];
-const short = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const short = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(locale(), { day: "numeric", month: "short" });
 
 /** Planning > Cash flow (issue #42, look of #67): what comes in and goes out, week by week, from what Vaelon already
  *  knows (unpaid invoices and bills, repeating bills, the usual income and spending of the last 3 months). Deals are

@@ -116,7 +116,7 @@ export default function VoicePanel(props: {
               </p>
             )}
             {engines?.speaking === "elevenlabs" && <p className="muted">{t.cleanTip}</p>}
-            <h3>Style</h3>
+            <h3>{t.voiceStyle}</h3>
             <div className="pills">
               {Object.keys(presets).map((name) => (
                 <button

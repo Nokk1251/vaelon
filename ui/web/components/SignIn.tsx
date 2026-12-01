@@ -38,7 +38,7 @@ export default function SignIn(props: { token: string; t: Strings; state: Compan
               onClick={() => setWho(p.id)}>{p.name}</button>
           ))}
         </div>
-        <input type="password" inputMode="numeric" autoComplete="off" maxLength={8} aria-label="PIN" placeholder="PIN" value={pin}
+        <input type="password" inputMode="numeric" autoComplete="off" maxLength={8} aria-label={t.companyPin} placeholder={t.companyPinShort} value={pin}
           autoFocus onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} />
         {error && <p className="small bad">{error}</p>}
         <button type="submit" className="btn" disabled={busy || !pin || !who}>{t.signIn}</button>

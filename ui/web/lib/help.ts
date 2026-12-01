@@ -15,7 +15,7 @@ export const HELP: HelpSection[] = [
 - **Slash commands**: type \`/help\`, \`/new\`, \`/chats\`, \`/calendar\`, \`/budget\`, \`/settings\`... in the command box.
 - **Several tasks at once**: send a new request while one is running. Up to four run at the same time. Click a task's label to see its steps or stop it.
 - **Undo**: say *"undo"* to take back the last change Vaelon made (a file, a bill, a contact...).
-- Vaelon answers in the language you write in. Simple questions (time, weather, prices, *"what bills do I have"*) are answered at once, without the model.
+- Vaelon answers in the language you write in. The interface itself can be English, Bulgarian or German: Settings > Look and sound > Interface language. Simple questions (time, weather, prices, *"what bills do I have"*) are answered at once, without the model.
 
 **Starting Vaelon**: Windows - Start menu > Vaelon. Mac - Applications > Vaelon (or Spotlight). The first time on a Mac, macOS asks you to allow it: System Settings > Privacy & Security > **Open Anyway**.
 

@@ -1,6 +1,8 @@
 // Look-and-sound choices of this computer's user (Settings > Look and sound). Kept in the browser storage of the app
 // (a convenience, nothing private); every open Vaelon window follows a change at once.
 
+import { LANGS, type Lang } from "./i18n";
+
 export type Prefs = {
   glitchVisual: boolean; // the swarm's glitch moments (split / shake / flicker / tear bars)
   glitchVoice: boolean; // the voice crackles with them while Vaelon speaks
@@ -9,6 +11,7 @@ export type Prefs = {
   suggestions: boolean; // example questions under the message box (Home and an empty chat)
   menuHover: boolean; // the menu stays hidden until the mouse comes near the left edge (desktop)
   calView: CalView; // the calendar page shows a month, a week or a list
+  lang: Lang | "auto"; // the interface language ("auto" = the system's, when there is a table for it)
 };
 export type HomeStyle = "today" | "assistant" | "brief" | "money";
 export const HOME_STYLES: HomeStyle[] = ["today", "assistant", "brief", "money"];
@@ -17,7 +20,7 @@ export const CAL_VIEWS: CalView[] = ["month", "week", "list"];
 
 const KEY = "vaelon_prefs";
 export const DEFAULT_PREFS: Prefs = { glitchVisual: true, glitchVoice: true, avatarDot: true, homeStyle: "today", suggestions: true,
-  menuHover: true, calView: "month" };
+  menuHover: true, calView: "month", lang: "auto" };
 
 export function readPrefs(): Prefs {
   try {
@@ -30,6 +33,7 @@ export function readPrefs(): Prefs {
       suggestions: raw.suggestions !== false,
       menuHover: raw.menuHover !== false,
       calView: CAL_VIEWS.includes(raw.calView as CalView) ? (raw.calView as CalView) : DEFAULT_PREFS.calView,
+      lang: raw.lang === "auto" || LANGS.includes(raw.lang as Lang) ? (raw.lang as Lang | "auto") : DEFAULT_PREFS.lang,
     };
   } catch {
     return { ...DEFAULT_PREFS };

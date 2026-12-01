@@ -4,9 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import { VaelonApi, type PayReminder, type PayRemindersOverview } from "@/lib/vaelonApi";
 import type { Strings } from "@/lib/i18n";
 import { money } from "./BillsPanel";
+import { locale } from "@/lib/locale";
 
 type Edit = { to: string; subject: string; body: string };
-const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(locale(), { day: "numeric", month: "short" });
 
 /** Getting paid > Reminders (issue #44): when an invoice is overdue Vaelon writes a polite reminder DRAFT (first friendly,
  *  then firmer). Nothing is sent by itself: the user checks it, then sends it (asked here every time) or copies it. */

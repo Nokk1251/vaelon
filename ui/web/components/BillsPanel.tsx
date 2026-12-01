@@ -15,6 +15,8 @@ import ReceiptsTab from "./ReceiptsTab";
 import RecurringTab from "./RecurringTab";
 import RemindersTab from "./RemindersTab";
 import CompanyTab from "./CompanyTab";
+import { locale } from "@/lib/locale";
+import { LANG_NAMES } from "@/lib/i18n";
 
 export type MoneyTab = "budget" | "cashflow" | "due" | "paid" | "deals" | "quotes" | "invoices" | "recurring" | "reminders" | "receipts" | "business" | "company";
 type Tab = MoneyTab;
@@ -36,7 +38,7 @@ const inDays = (n: number) => {
 
 /** 4520, "EUR" -> "45.20 EUR" in the reader's number style. */
 export function money(cents: number, cur: string): string {
-  return `${(cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${cur}`;
+  return `${(cents / 100).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${cur}`;
 }
 const sums = (t: Record<string, number>) =>
   Object.entries(t)
@@ -73,7 +75,7 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
   const [bill, setBill] = useState({ vendor: "", amount: "", currency: "EUR", due: inDays(7), category: "", repeat: "", remind: 3 as number | null });
   const [client, setClient] = useState({ name: "", address: "", company_id: "", vat_id: "" });
   const [lines, setLines] = useState<Line[]>([{ desc: "", qty: "1", price: "" }]);
-  const [inv, setInv] = useState({ vat: "", days: 14, currency: "", lang: "en" as "en" | "bg" });
+  const [inv, setInv] = useState({ vat: "", days: 14, currency: "", lang: (t.locale.startsWith("bg") ? "bg" : "en") as "en" | "bg" });
   const [me, setMe] = useState<Record<string, string>>({});
   const [meDirty, setMeDirty] = useState(false);
   // the same flag for load(): read through a ref, so a change never starts a new load. (It did: Save cleared the flag, the
@@ -161,7 +163,7 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
     if (!b.due) return t.billNoDate;
     const today = data?.today ?? isoDay(new Date());
     if (b.due === today) return t.billToday;
-    const d = new Date(`${b.due}T12:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: b.due.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric" });
+    const d = new Date(`${b.due}T12:00`).toLocaleDateString(locale(), { day: "numeric", month: "short", year: b.due.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric" });
     return b.overdue ? `${t.billOverdue} ${d}` : `${t.billDue} ${d}`;
   };
   // the category, unless it says nothing new ("other", or "Rent" filed under rent)
@@ -419,8 +421,8 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
                       {[0, 7, 14, 30, 60].map((d) => <option key={d} value={d}>{d === 0 ? t.invOnReceipt : t.invDaysN.replace("{n}", String(d))}</option>)}
                     </select>
                     <select aria-label={t.invLang} value={inv.lang} className="lang" onChange={(e) => setInv({ ...inv, lang: e.target.value as "en" | "bg" })}>
-                      <option value="en">English</option>
-                      <option value="bg">Bulgarian</option>
+                      <option value="en">{LANG_NAMES.en}</option>
+                      <option value="bg">{LANG_NAMES.bg}</option>
                     </select>
                   </div>
                   <div className="calrow">

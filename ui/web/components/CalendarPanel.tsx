@@ -8,14 +8,14 @@ import { usePage } from "@/lib/usePage";
 import { CAL_VIEWS, readPrefs, writePrefs, type CalView } from "@/lib/prefs";
 import { addDays, addMonths, clock, isoDay, monday, nextHour, pad, parseDay, placeDay, wallMinutes } from "@/lib/calDates";
 import Icon from "./Icon";
+import { locale } from "@/lib/locale";
 
 const HOUR = 44; // pixels per hour in the week view
 const fill = (s: string, n: number | string) => s.replace("{n}", String(n));
-const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => parseDay(iso).toLocaleDateString("en-GB", o);
+const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => parseDay(iso).toLocaleDateString(locale(), o);
 /** The event's own colour: always the same for the same title, so "Dentist" is recognised at a glance. */
 const tint = (ev: CalEvent) => ({ "--c": category(ev.title).colour }) as CSSProperties;
 const keyOf = (ev: CalEvent) => `${ev.id}|${ev.start}`; // a repeating event has one id and many starts
-const WEEKDAYS = Array.from({ length: 7 }, (_, i) => fmt(addDays("2024-01-01", i), { weekday: "short" })); // 2024-01-01 was a Monday
 
 type Form = { title: string; date: string; time: string; minutes: number; remind: number | null; repeat: string; place: string };
 
@@ -27,6 +27,8 @@ export default function CalendarPanel(props: { token: string; lang: Lang; startA
   const { token, lang, onClose, onNote } = props;
   const t = STRINGS[lang];
   const c = t.calP;
+  const dur = (m: number) => (m < 60 || m % 60 ? fill(t.minShort, m) : fill(t.hourShort, m / 60)); // "45 min", "2 h" in the language
+  const weekdays = Array.from({ length: 7 }, (_, i) => fmt(addDays("2024-01-01", i), { weekday: "short" })); // 2024-01-01 was a Monday
   const [now, setNow] = useState(() => new Date());
   const today = isoDay(now);
   const [view, setView] = useState<CalView>(() => readPrefs().calView);
@@ -201,7 +203,7 @@ export default function CalendarPanel(props: { token: string; lang: Lang; startA
     if (m === 0) return c.remindStart;
     if (ev.all_day && m > 0 && m < 1440) return fill(c.dayBeforeAt, `${pad(Math.floor((1440 - m) / 60))}:${pad((1440 - m) % 60)}`); // 900 = 09:00 the day before
     if (m === 1440) return c.dayBefore;
-    return fill(c.remindAt, m < 60 || m % 60 ? `${m} min` : `${m / 60} h`);
+    return fill(c.remindAt, dur(m));
   };
   const dayWord = (d: string) =>
     d === today ? t.today : d === addDays(today, 1) ? t.tomorrow : fmt(d, { weekday: "long" });
@@ -277,7 +279,7 @@ export default function CalendarPanel(props: { token: string; lang: Lang; startA
           <span>{t.calLength}</span>
           <select value={form.minutes} onChange={(e) => setForm({ ...form, minutes: Number(e.target.value) })}>
             {[15, 30, 45, 60, 90, 120, 180].map((m) => (
-              <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} h`}</option>
+              <option key={m} value={m}>{dur(m)}</option>
             ))}
             <option value={0}>{t.calAllDay}</option>
           </select>
@@ -289,7 +291,7 @@ export default function CalendarPanel(props: { token: string; lang: Lang; startA
           <select value={form.remind ?? -1} onChange={(e) => setForm({ ...form, remind: Number(e.target.value) < 0 ? null : Number(e.target.value) })}>
             <option value={-1}>{t.calNoRemind}</option>
             {[5, 15, 30, 60, 1440].map((m) => (
-              <option key={m} value={m}>{m === 1440 ? t.calDayBefore : `${t.calRemind} ${m < 60 ? `${m} min` : `${m / 60} h`}`}</option>
+              <option key={m} value={m}>{m === 1440 ? t.calDayBefore : `${t.calRemind} ${dur(m)}`}</option>
             ))}
           </select>
         </label>
@@ -357,7 +359,7 @@ export default function CalendarPanel(props: { token: string; lang: Lang; startA
   const month = (
     <div className="cal-month" onKeyDown={arrows}>
       <div className="cal-wd" aria-hidden="true">
-        {WEEKDAYS.map((w) => <span key={w}>{w}</span>)}
+        {weekdays.map((w) => <span key={w}>{w}</span>)}
       </div>
       <div className="cal-cells">
         {Array.from({ length: 42 }, (_, i) => {
