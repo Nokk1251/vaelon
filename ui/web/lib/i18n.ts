@@ -104,6 +104,15 @@ const EN = {
   calAllOfThem: "All of them", calExport: "Export .ics", calExported: "Saved", calEarlier: "Earlier", calLater: "Later",
   calSay: "Or just say it: \"put the dentist on Friday at 10\", \"what do I have tomorrow?\" - Vaelon reminds you before each appointment.",
   today: "Today", tomorrow: "Tomorrow",
+  // the calendar page
+  calP: {
+    month: "Month", week: "Week", list: "List", view: "Calendar view", newEvent: "New event", addOnDay: "Add on this day",
+    nothing: "Nothing planned.", nothingList: "Nothing planned in these two weeks.", more: "+{n} more", event1: "1 event",
+    events: "{n} events", allDay: "All day", cancel: "Cancel", prev: { month: "Previous month", week: "Previous week",
+      list: "Earlier" }, next: { month: "Next month", week: "Next week", list: "Later" },
+    clickToAdd: "Click an empty time to add an event there", remindAt: "{n} before", remindStart: "when it starts",
+    dayBefore: "a day before", dayBeforeAt: "the day before at {n}", tip: "Tip: double-click a day to add an event on it; the arrow keys move between days.",
+  },
   // bills and invoices
   // the sections (navigation rail on the desktop, bottom bar on the phone)
   nav: { home: "Home", chat: "Chat", pay: "Paying", get: "Getting paid", plan: "Planning", calendar: "Calendar",

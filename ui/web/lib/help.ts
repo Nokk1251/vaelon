@@ -100,7 +100,7 @@ Amounts are kept in euro by default; the budget can use another currency.`,
   - *"Topics: WW1, WW2, the Cold War; 1 hour a day"* then spreads the topics over the days left, with a mock exam on the last day;
   - *"Mum's birthday is on 12 March"* repeats every year, with a reminder the day before;
   - *"I forgot Peter's birthday"* sets next year's reminder and offers to write an apology.
-- **▦ Calendar**: the next two weeks, add or cancel, export to .ics (Google / Outlook can import it).
+- **The Calendar page** (menu > Calendar, or + > Event): a month, a week with the hours, or a list of the next two weeks. Click a day to see it on the side, double-click a day or click an empty hour to add an event there, the arrow keys move between days. Cancel one date of a repeating event or all of them; export to .ics (Google / Outlook can import it).
 - Reminders arrive as system notifications (Windows or Mac) while Vaelon is running (the companion counts too).`,
   },
   {

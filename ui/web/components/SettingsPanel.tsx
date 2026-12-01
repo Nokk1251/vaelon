@@ -141,7 +141,7 @@ export default function SettingsPanel(props: { token: string; lang: Lang; onClos
     setPrefs(next);
     writePrefs(next);
   };
-  const flip = (k: Flag) => keep({ ...prefs, [k]: !prefs[k] });
+  const flip = (k: Flag) => keep({ ...readPrefs(), [k]: !prefs[k] });
 
   const saved = useRef<Settings | null>(null);
 
@@ -251,7 +251,7 @@ export default function SettingsPanel(props: { token: string; lang: Lang; onClos
               <h3>{t.setLook}</h3>
               <label className="field-line">
                 <span>{t.lookHome}</span>
-                <select value={prefs.homeStyle} onChange={(e) => keep({ ...prefs, homeStyle: e.target.value as HomeStyle })}>
+                <select value={prefs.homeStyle} onChange={(e) => keep({ ...readPrefs(), homeStyle: e.target.value as HomeStyle })}>
                   {HOME_STYLES.map((h) => <option key={h} value={h}>{t.homeStyles[h]}</option>)}
                 </select>
               </label>

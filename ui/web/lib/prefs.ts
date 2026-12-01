@@ -8,13 +8,16 @@ export type Prefs = {
   homeStyle: HomeStyle; // what the Home page puts first
   suggestions: boolean; // example questions under the message box (Home and an empty chat)
   menuHover: boolean; // the menu stays hidden until the mouse comes near the left edge (desktop)
+  calView: CalView; // the calendar page shows a month, a week or a list
 };
 export type HomeStyle = "today" | "assistant" | "brief" | "money";
 export const HOME_STYLES: HomeStyle[] = ["today", "assistant", "brief", "money"];
+export type CalView = "month" | "week" | "list";
+export const CAL_VIEWS: CalView[] = ["month", "week", "list"];
 
 const KEY = "vaelon_prefs";
 export const DEFAULT_PREFS: Prefs = { glitchVisual: true, glitchVoice: true, avatarDot: true, homeStyle: "today", suggestions: true,
-  menuHover: true };
+  menuHover: true, calView: "month" };
 
 export function readPrefs(): Prefs {
   try {
@@ -26,6 +29,7 @@ export function readPrefs(): Prefs {
       homeStyle: HOME_STYLES.includes(raw.homeStyle as HomeStyle) ? (raw.homeStyle as HomeStyle) : DEFAULT_PREFS.homeStyle,
       suggestions: raw.suggestions !== false,
       menuHover: raw.menuHover !== false,
+      calView: CAL_VIEWS.includes(raw.calView as CalView) ? (raw.calView as CalView) : DEFAULT_PREFS.calView,
     };
   } catch {
     return { ...DEFAULT_PREFS };

@@ -579,7 +579,7 @@ export default function VaelonShell() {
       setSpeed(!speedOn());
       note(speedOn() ? t.speedOnNote : t.speedOffNote);
     } else if (c === "/chats") setChatsPanel(true);
-    else if (["/calendar", "/agenda"].includes(c)) setCalendarPanel(true);
+    else if (["/calendar", "/agenda"].includes(c)) openCalendar();
     else if (["/bills", "/invoices"].includes(c)) openMoney(c === "/bills" ? "due" : "invoices");
     else if (["/budget", "/money"].includes(c)) openMoney("budget");
     else if (c === "/cashflow") openMoney("cashflow");
@@ -946,10 +946,19 @@ export default function VaelonShell() {
     }
     const s = (Object.keys(SECTIONS) as Section[]).find((k) => (SECTIONS[k] as readonly MoneyTab[]).includes(tab)) ?? "pay";
     setSection(s);
+    setCalendarPanel(false);
     setBillsPanel(tab);
     setStartAdd(add);
     if (add) setAddTick((n) => n + 1); // a new page even when this section is already open, so the form opens
     setSheet(null);
+  }
+  /** The calendar page (owner only); `add` opens it with the new-event form open (the + sheet). */
+  function openCalendar(add = false) {
+    setBillsPanel(null);
+    setSheet(null);
+    setStartAdd(add);
+    if (add) setAddTick((n) => n + 1); // a new page even when the calendar is already open, so the form opens
+    setCalendarPanel(true);
   }
   const openSection = (s: Section) => openMoney(SECTIONS[s].find((id) => tabAllowed(id, perms)) ?? SECTIONS[s][0]);
   function setView(v: "home" | "chat") {
@@ -962,6 +971,7 @@ export default function VaelonShell() {
     if (focus) setTimeout(() => inputRef.current?.focus(), 0);
   };
   const atHome = view === "home" && !!token;
+  const pageOpen = !!token && (!!billsPanel || calendarPanel); // a full page covers Home and the chat
   const anyPanel = !!(billsPanel || calendarPanel || settingsPanel || chatsPanel || voicePanel || menu || help);
   /** Close every side panel and sheet (a menu choice replaces what is open). */
   const closePanels = () => {
@@ -988,12 +998,12 @@ export default function VaelonShell() {
     ...(tabAllowed("receipts", perms) && may("budget.write") ? [{ key: "rec", label: t.addSheet.receipt, cat: "taxes & fees", onPick: () => openMoney("receipts") }] : []),
     ...(tabAllowed("invoices", perms) && may("invoices.write") ? [{ key: "inv", label: t.addSheet.invoice, cat: "invoice", onPick: () => openMoney("invoices") }] : []),
     ...(tabAllowed("quotes", perms) && may("quotes.write") ? [{ key: "quo", label: t.addSheet.quote, cat: "subscriptions", onPick: () => openMoney("quotes") }] : []),
-    ...(owner ? [{ key: "ev", label: t.addSheet.event, cat: "event", onPick: () => { setSheet(null); setCalendarPanel(true); } }] : []),
+    ...(owner ? [{ key: "ev", label: t.addSheet.event, cat: "event", onPick: () => openCalendar(true) }] : []),
   ];
   const moreItems: PickItem[] = [
     { key: "chat", label: t.nav.chat, icon: "wave", onPick: () => toChat() },
     ...(sectionOpen("plan") ? [{ key: "plan", label: t.nav.plan, icon: "chart", onPick: () => openSection("plan") }] : []),
-    ...(owner ? [{ key: "cal", label: t.nav.calendar, icon: "calendar", onPick: () => { setSheet(null); setCalendarPanel(true); } }] : []),
+    ...(owner ? [{ key: "cal", label: t.nav.calendar, icon: "calendar", onPick: () => openCalendar() }] : []),
     ...(sectionOpen("biz") ? [{ key: "biz", label: t.nav.biz, icon: "briefcase", onPick: () => openSection("biz") }] : []),
     ...(owner ? [{ key: "chats", label: t.chats, icon: "chats", onPick: () => { setSheet(null); setChatsPanel(true); } }] : []),
     { key: "ex", label: t.nav.examples, icon: "examples", onPick: () => { setSheet(null); setMenu("examples"); } },
@@ -1003,7 +1013,7 @@ export default function VaelonShell() {
   ];
 
   return (
-    <main ref={shellRef} className={`shell ${fx.body} mode-${mode} ${split ? "split" : ""} ${conv ? "conv" : ""} ${noDot ? "no-dot" : ""} ${atHome ? "at-home" : ""} ${billsPanel && token ? "covered" : ""} ${menuHover ? "rail-hover" : ""} ${railOpen ? "rail-open" : ""}`}>
+    <main ref={shellRef} className={`shell ${fx.body} mode-${mode} ${split ? "split" : ""} ${conv ? "conv" : ""} ${noDot ? "no-dot" : ""} ${atHome ? "at-home" : ""} ${pageOpen ? "covered" : ""} ${menuHover ? "rail-hover" : ""} ${railOpen ? "rail-open" : ""}`}>
       <div ref={stageRef} className="stage" />
       <div className="sky" />
       <div className={`tear ${fx.overlay ? "on " + fx.overlay : ""}`} />
@@ -1084,7 +1094,7 @@ export default function VaelonShell() {
           {navItem("chat", "wave", t.nav.chat, view === "chat" && !anyPanel, () => toChat())}
           {(Object.keys(SECTIONS) as Section[]).filter(sectionOpen).map((s) =>
             navItem(s, SECTION_ICON[s], t.nav[s], !!billsPanel && section === s, () => openSection(s)))}
-          {owner && navItem("cal", "calendar", t.nav.calendar, calendarPanel, () => setCalendarPanel(true), `${t.calendar}  /calendar`)}
+          {owner && navItem("cal", "calendar", t.nav.calendar, calendarPanel, () => openCalendar(), `${t.calendar}  /calendar`)}
           <span className="grow" />
           {owner && navItem("chats", "chats", t.chats, chatsPanel, () => setChatsPanel(true), `${t.chats}  /chats`)}
           {navItem("ex", "examples", t.nav.examples, !!menu, () => setMenu("examples"), `${t.menuShort}  /menu`)}
@@ -1106,7 +1116,7 @@ export default function VaelonShell() {
         </nav>
       )}
 
-      {atHome && !billsPanel && (
+      {atHome && !pageOpen && (
         <HomePage
           key={`${person ?? "?"}|${company?.workspace?.id ?? ""}`}
           ready={company !== null}
@@ -1124,7 +1134,7 @@ export default function VaelonShell() {
           onAsk={(text) => void send(text)}
           onChat={() => toChat()}
           onMoney={openMoney}
-          onCalendar={() => setCalendarPanel(true)}
+          onCalendar={() => openCalendar()}
         />
       )}
 
@@ -1171,7 +1181,7 @@ export default function VaelonShell() {
 
       {token && (
         <>
-          <section className="stream" ref={logRef} aria-live="polite" inert={!!billsPanel}>
+          <section className="stream" ref={logRef} aria-live="polite" inert={pageOpen}>
             {lines.length === 0 && !busy && (
               <div className="welcome">
                 <h2>{greeting(t)}</h2>
@@ -1252,7 +1262,7 @@ export default function VaelonShell() {
           )}
 
           {clips.length > 0 && (
-            <div className="clips" title={t.attachHint} inert={!!billsPanel}>
+            <div className="clips" title={t.attachHint} inert={pageOpen}>
               {clips.map((c) => (
                 <span key={c.path} className="clip">
                   📎 {short(c.name, 28)}
@@ -1265,7 +1275,7 @@ export default function VaelonShell() {
           )}
           <form
             className={`command ${dropping ? "dropping" : ""}`}
-            inert={!!billsPanel}
+            inert={pageOpen}
             onSubmit={(e) => {
               e.preventDefault();
               void send();
@@ -1391,7 +1401,7 @@ export default function VaelonShell() {
           title={t.nav[section]} onCompany={setCompany} onClose={() => { setBillsPanel(null); setHomeTick((n) => n + 1); }} onNote={note} />
       )}
       {calendarPanel && token && (
-        <CalendarPanel token={token} lang={lang} onClose={() => { setCalendarPanel(false); setHomeTick((n) => n + 1); }} onNote={note} />
+        <CalendarPanel key={`cal-${addTick}`} token={token} lang={lang} startAdding={startAdd} onClose={() => { setCalendarPanel(false); setHomeTick((n) => n + 1); }} onNote={note} />
       )}
       {chatsPanel && token && (
         <ChatsPanel
