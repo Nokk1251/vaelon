@@ -13,7 +13,7 @@ import FileCard from "./FileCard";
 import MenuPanel, { type MenuTab } from "./MenuPanel";
 import { STRINGS, type Strings } from "@/lib/i18n";
 import VoicePanel from "./VoicePanel";
-import SettingsPanel from "./SettingsPanel";
+import SettingsPanel, { type Section as SettingsSection } from "./SettingsPanel";
 import HelpPanel from "./HelpPanel";
 import Icon, { Mark } from "./Icon";
 import ChatsPanel from "./ChatsPanel";
@@ -185,7 +185,9 @@ export default function VaelonShell() {
   const [view, setViewState] = useState<"home" | "chat">("home"); // the home page or the conversation (#chat)
   const [sheet, setSheet] = useState<"add" | "more" | null>(null); // the + sheet, or "More" on the phone
   const [homeTick, setHomeTick] = useState(0);
-  const [startAdd, setStartAdd] = useState(false); // the money page opens with its "new" form open (the + sheet)
+  const [startAdd, setStartAdd] = useState(false);
+  const [setStart, setSetStart] = useState<SettingsSection | undefined>(); // the section /keys opens Settings on
+  const [setTick, setSetTick] = useState(0); // the money page opens with its "new" form open (the + sheet)
   const [addTick, setAddTick] = useState(0); // the home page reads its numbers again when this changes
   useEffect(() => {
     const read = () => setViewState(window.location.hash === "#chat" ? "chat" : "home");
@@ -567,7 +569,8 @@ export default function VaelonShell() {
     if (["/help", "/guide", "/feedback"].includes(c)) setHelp(c === "/feedback" ? "feedback" : "start");
     else if (["/menu", "/examples"].includes(c)) setMenu("examples");
     else if (c === "/memory") setMenu("memory");
-    else if (["/keys", "/settings", "/setup"].includes(c)) setSettingsPanel(true);
+    else if (c === "/keys") openSettings("keys");
+    else if (["/settings", "/setup"].includes(c)) openSettings();
     else if (c === "/about") setMenu("about");
     else if (c === "/talk") void toggleConv();
     else if (c === "/talk here") void toggleConv(true);
@@ -952,6 +955,7 @@ export default function VaelonShell() {
     const s = (Object.keys(SECTIONS) as Section[]).find((k) => (SECTIONS[k] as readonly MoneyTab[]).includes(tab)) ?? "pay";
     setSection(s);
     setCalendarPanel(false);
+    setSettingsPanel(false);
     setBillsPanel(tab);
     setStartAdd(add);
     if (add) setAddTick((n) => n + 1); // a new page even when this section is already open, so the form opens
@@ -960,10 +964,20 @@ export default function VaelonShell() {
   /** The calendar page (owner only); `add` opens it with the new-event form open (the + sheet). */
   function openCalendar(add = false) {
     setBillsPanel(null);
+    setSettingsPanel(false);
     setSheet(null);
     setStartAdd(add);
     if (add) setAddTick((n) => n + 1); // a new page even when the calendar is already open, so the form opens
     setCalendarPanel(true);
+  }
+  /** The Settings page (owner only); it replaces a money or calendar page that is open. */
+  function openSettings(start?: SettingsSection) {
+    setSetStart(start);
+    if (start) setSetTick((n) => n + 1); // a new page on that section even when Settings is already open
+    setBillsPanel(null);
+    setCalendarPanel(false);
+    setSheet(null);
+    setSettingsPanel(true);
   }
   const openSection = (s: Section) => openMoney(SECTIONS[s].find((id) => tabAllowed(id, perms)) ?? SECTIONS[s][0]);
   function setView(v: "home" | "chat") {
@@ -976,7 +990,7 @@ export default function VaelonShell() {
     if (focus) setTimeout(() => inputRef.current?.focus(), 0);
   };
   const atHome = view === "home" && !!token;
-  const pageOpen = !!token && (!!billsPanel || calendarPanel); // a full page covers Home and the chat
+  const pageOpen = !!token && (!!billsPanel || calendarPanel || settingsPanel); // a full page covers Home and the chat
   const anyPanel = !!(billsPanel || calendarPanel || settingsPanel || chatsPanel || voicePanel || menu || help);
   /** Close every side panel and sheet (a menu choice replaces what is open). */
   const closePanels = () => {
@@ -1014,7 +1028,7 @@ export default function VaelonShell() {
     { key: "ex", label: t.nav.examples, icon: "examples", onPick: () => { setSheet(null); setMenu("examples"); } },
     ...(owner ? [{ key: "voice", label: t.nav.voice, icon: "voice", onPick: () => { setSheet(null); setVoiceFx(true); setVoicePanel(true); } }] : []),
     { key: "help", label: t.help, icon: "help", onPick: () => { setSheet(null); setHelp("start"); } },
-    ...(owner ? [{ key: "set", label: t.settings, icon: "settings", onPick: () => { setSheet(null); setSettingsPanel(true); } }] : []),
+    ...(owner ? [{ key: "set", label: t.settings, icon: "settings", onPick: () => openSettings() }] : []),
   ];
 
   return (
@@ -1105,7 +1119,7 @@ export default function VaelonShell() {
           {navItem("ex", "examples", t.nav.examples, !!menu, () => setMenu("examples"), `${t.menuShort}  /menu`)}
           {owner && navItem("voice", "voice", t.nav.voice, voicePanel, () => { setVoiceFx(true); setVoicePanel(true); }, `${t.voiceDesigner}  /voice`)}
           {navItem("help", "help", t.help, !!help, () => setHelp("start"), `${t.help}  /help`)}
-          {owner && navItem("set", "settings", t.settings, settingsPanel, () => setSettingsPanel(true), `${t.settings}  /settings`)}
+          {owner && navItem("set", "settings", t.settings, settingsPanel, () => openSettings(), `${t.settings}  /settings`)}
         </nav>
       )}
 
@@ -1421,8 +1435,8 @@ export default function VaelonShell() {
           }}
         />
       )}
-      {settingsPanel && token && (
-        <SettingsPanel token={token} lang={lang} onClose={() => setSettingsPanel(false)} onNote={note} />
+      {settingsPanel && token && owner && (
+        <SettingsPanel key={`set-${setTick}`} token={token} lang={lang} start={setStart} onClose={() => { setSettingsPanel(false); setHomeTick((n) => n + 1); }} onNote={note} />
       )}
       {setup && token && (
         <SetupWizard
