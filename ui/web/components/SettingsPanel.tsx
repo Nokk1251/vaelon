@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePage } from "@/lib/usePage";
+import Icon from "./Icon";
 import { VaelonApi, type KeyRow, type ModelPreset, type Settings, type SettingsChange } from "@/lib/vaelonApi";
 import { STRINGS, type Lang, type Strings } from "@/lib/i18n";
 import GetOllama from "./GetOllama";
@@ -11,6 +13,16 @@ import ProfilePicker from "./ProfilePicker";
 import { HOME_STYLES, readPrefs, writePrefs, type HomeStyle, type Prefs } from "@/lib/prefs";
 
 type Flag = { [K in keyof Prefs]: Prefs[K] extends boolean ? K : never }[keyof Prefs];
+
+/** The sections of the Settings page, in the order of the side list (#68): each shows only its own options. */
+const SECTIONS = ["you", "look", "brain", "voice", "comms", "memory", "keys", "tools", "updates"] as const;
+export type Section = (typeof SECTIONS)[number];
+const SECTION_ICON: Record<Section, string> = { you: "smile", look: "sun", brain: "examples", voice: "voice", comms: "chats",
+  memory: "book", keys: "lock", tools: "box", updates: "repeat" };
+/** The Help section behind each page's "?" (the details live there, the screens stay short). */
+const SECTION_HELP: Partial<Record<Section, string>> = { brain: "models", voice: "voice", comms: "comms",
+  memory: "memory", tools: "mcp", updates: "updates" };
+const LAST = "vaelon_settings_section"; // the section open last time (a convenience; nothing private)
 
 /** A small "?" that opens the Help page at one section (the screens stay short, the details live there). */
 export function HelpLink({ section, t }: { section: string; t: Strings }) {
@@ -127,7 +139,8 @@ export function BrainCards(props: { presets: ModelPreset[]; current: string | nu
   );
 }
 
-export default function SettingsPanel(props: { token: string; lang: Lang; onClose: () => void; onNote: (s: string) => void }) {
+export default function SettingsPanel(props: { token: string; lang: Lang; start?: Section; onClose: () => void;
+  onNote: (s: string) => void }) {
   const { token, lang, onClose, onNote } = props;
   const t = STRINGS[lang];
   const [s, setS] = useState<Settings | null>(null);
@@ -162,11 +175,34 @@ export default function SettingsPanel(props: { token: string; lang: Lang; onClos
       .catch((e: unknown) => setErr(e instanceof Error ? e.message : "error"));
   }, [token, take]);
 
+  const heading = useRef<HTMLHeadingElement>(null);
+  usePage(heading, onClose);
+  const [sec, setSec] = useState<Section>(() => {
+    if (props.start) return props.start;
+    try {
+      const v = sessionStorage.getItem(LAST) as Section | null;
+      return v && SECTIONS.includes(v) ? v : "you";
+    } catch {
+      return "you";
+    }
+  });
+  const navRef = useRef<HTMLElement>(null);
+  const loaded = !!s;
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+    // on a phone the sections are a row that scrolls sideways: keep the chosen one in view - sideways only, inside the
+    // row (scrollIntoView also moved the whole page up to the row after every save)
+    const nav = navRef.current;
+    const b = nav?.querySelector<HTMLElement>("button.on");
+    if (nav && b) nav.scrollLeft += b.getBoundingClientRect().left - nav.getBoundingClientRect().left - 8;
+  }, [sec, loaded]);
+  const open = (v: Section) => {
+    setSec(v);
+    try {
+      sessionStorage.setItem(LAST, v);
+    } catch {
+      /* private mode: the page still works */
+    }
+  };
 
   const change = async (changes: SettingsChange, done?: string) => {
     setBusy(true);
@@ -210,26 +246,50 @@ export default function SettingsPanel(props: { token: string; lang: Lang; onClos
     void change({ provider }, p?.cloud ? `${t.nowCloud} ${provider}.` : t.nowLocal);
   };
 
+  const sp = t.setPage;
+  // where web search and stock prices come from: shown under Keys, next to the keys that change it
+  const keysData = s && (
+    <>
+      <h3>{t.setData}</h3>
+      <div className="row">
+        <code>{t.setSearch}</code>
+        <p>{s.search_sources.join(" → ")}</p>
+      </div>
+      <div className="row">
+        <code>{t.setStocks}</code>
+        <p>{s.stock_sources.join(" → ")}</p>
+      </div>
+    </>
+  );
   return (
-    <div className="panel-wrap" onClick={onClose}>
-      <aside className="panel settings" role="dialog" aria-label={t.settings} onClick={(e) => e.stopPropagation()}>
-        <div className="panel-head">
-          <span className="panel-title">{t.settings}</span>
-          {s && (
-            <span className="panel-sub">
-              {t.model} {s.model} ({s.local ? t.local : t.cloud}) · v{s.version}
-            </span>
-          )}
-          <button className="x" onClick={onClose} aria-label={t.close}>
-            ✕
+    <div className="mpage-wrap">
+      <section className="mpage set" role="region" aria-labelledby="mpage-title">
+        <header className="mpage-head">
+          <button type="button" className="mpage-back" onClick={onClose}>
+            <Icon name="back" size={18} /> {t.nav.back}
           </button>
-        </div>
-        <div className="panel-body">
-          {err && <p className="muted">{t.settingsFail}: {err}</p>}
-          {!s && !err && <p className="muted scan">{t.loading}</p>}
-          {s && (
-            <>
-              <h3>{t.setYou}</h3>
+          <h1 id="mpage-title" ref={heading} tabIndex={-1}>{t.settings}</h1>
+          {s && <p>{t.model} {s.model} ({s.local ? t.local : t.cloud}) · v{s.version}</p>}
+        </header>
+        {err && <p className="muted">{t.settingsFail}: {err}</p>}
+        {!s && !err && <p className="muted scan">{t.loading}</p>}
+        {s && (
+          <div className="set-layout">
+            <nav ref={navRef} className="set-nav" aria-label={sp.sections}>
+              {SECTIONS.map((v) => (
+                <button key={v} type="button" className={sec === v ? "on" : ""} aria-current={sec === v ? "true" : undefined}
+                  onClick={() => open(v)}>
+                  <Icon name={SECTION_ICON[v]} size={17} />
+                  <span>{sp.name[v]}</span>
+                </button>
+              ))}
+            </nav>
+            <div className="panel-body set-body">
+              <h2 className="set-title">{sp.name[sec]} {SECTION_HELP[sec] && <HelpLink section={SECTION_HELP[sec]!} t={t} />}</h2>
+              <p className="set-intro">{sp.intro[sec]}</p>
+              {sec === "you" && (
+              <>
+              <h3>{t.setName}</h3>
               <form
                 className="keyform"
                 onSubmit={(e) => {
@@ -248,7 +308,10 @@ export default function SettingsPanel(props: { token: string; lang: Lang; onClos
               <ProfilePicker profiles={s.profiles} busy={busy}
                 onChange={(names) => void change({ profiles: names }, names.length ? t.profilesSaved : t.profilesNone)} />
 
-              <h3>{t.setLook}</h3>
+              </>
+              )}
+              {sec === "look" && (
+              <>
               <label className="field-line">
                 <span>{t.lookHome}</span>
                 <select value={prefs.homeStyle} onChange={(e) => keep({ ...readPrefs(), homeStyle: e.target.value as HomeStyle })}>
@@ -276,7 +339,10 @@ export default function SettingsPanel(props: { token: string; lang: Lang; onClos
                 <span>{t.lookDot}</span>
               </label>
 
-              <h3>{t.setBrain} <HelpLink section="models" t={t} /></h3>
+              </>
+              )}
+              <div hidden={sec !== "brain"}>
+              <h3>{t.setBrain}</h3>
               <p className="muted">{s.local ? t.brainLocal : t.brainCloud}</p>
               <BrainCards presets={s.presets} current={s.preset} t={t} busy={busy} onPick={pick} />
               {s.ollama_used && s.ollama && !s.ollama.reachable && (
@@ -309,19 +375,31 @@ export default function SettingsPanel(props: { token: string; lang: Lang; onClos
                 </button>
               </div>
 
+              </div>
+              {sec === "brain" && (
+              <>
               <h3>{t.setKeysModels}</h3>
               <p className="muted">{t.keysSafe}</p>
               {providerKeys.map((k) => (
                 <KeyField key={k.name} token={token} row={k} t={t} onKeys={onKeys} />
               ))}
-
+              </>
+              )}
+              {sec === "keys" && (
+              <>
               <h3>{t.setKeysExtra}</h3>
+              <p className="muted">{t.keysSafe}</p>
               {otherKeys.map((k) => (
                 <KeyField key={k.name} token={token} row={k} t={t} onKeys={onKeys} />
               ))}
 
-              <h3>{t.setComms} <HelpLink section="comms" t={t} /></h3>
+              {keysData}
+              </>
+              )}
+              {sec === "comms" && (
+              <>
               <p className="muted">{t.commsNote}</p>
+              <p className="muted small">{t.keysSafe}</p>
               <div className="row">
                 <span className={`risk ${s.comms.email_ready ? "safe" : ""}`}>{s.comms.email_ready ? t.ready : t.notYet}</span>
                 <code>{t.commsEmail}</code>
@@ -352,7 +430,10 @@ export default function SettingsPanel(props: { token: string; lang: Lang; onClos
                 <p>{s.comms.contacts} · {t.contactsHint}</p>
               </div>
 
-              <h3>{t.setVoice} <HelpLink section="voice" t={t} /></h3>
+              </>
+              )}
+              {sec === "voice" && (
+              <>
               <label className="field">
                 <span>{t.engine}</span>
                 <select value={s.tts_engine} disabled={busy} onChange={(e) => void change({ tts_engine: e.target.value })}>
@@ -386,7 +467,11 @@ export default function SettingsPanel(props: { token: string; lang: Lang; onClos
               </form>
               <p className="muted small">{t.voiceCloudNote}</p>
 
-              <h3>{t.setLearning} <HelpLink section="memory" t={t} /></h3>
+              </>
+              )}
+              {sec === "memory" && (
+              <>
+              <h3>{t.setLearning}</h3>
               <label className="check">
                 <input type="checkbox" checked={s.auto_learn} disabled={busy} onChange={(e) => void change({ auto_learn: e.target.checked })} />
                 <span>{t.setLearnHint}</span>
@@ -394,26 +479,25 @@ export default function SettingsPanel(props: { token: string; lang: Lang; onClos
 
               <h3>{t.setLibrary} <HelpLink section="folders" t={t} /></h3>
               <LibraryFolders token={token} t={t} />
-
-              <h3>{t.setUpdates} <HelpLink section="updates" t={t} /></h3>
-              <UpdateCheck token={token} t={t} on={!!s.update_check} busy={busy}
-                onToggle={(on) => void change({ update_check: on })} />
-
-              <h3>{t.setData}</h3>
-              <div className="row">
-                <code>{t.setSearch}</code>
-                <p>{s.search_sources.join(" → ")}</p>
-              </div>
-              <div className="row">
-                <code>{t.setStocks}</code>
-                <p>{s.stock_sources.join(" → ")}</p>
-              </div>
               <div className="row">
                 <code>{t.setFiles}</code>
                 <p className="url">{s.output_dir}</p>
               </div>
 
-              <h3>{t.setMcp} <HelpLink section="mcp" t={t} /></h3>
+              </>
+              )}
+              {sec === "updates" && (
+              <>
+              <UpdateCheck token={token} t={t} on={!!s.update_check} busy={busy}
+                onToggle={(on) => void change({ update_check: on })} />
+              <div className="row">
+                <code>{sp.version}</code>
+                <p>Vaelon {s.version}</p>
+              </div>
+              </>
+              )}
+              {sec === "tools" && (
+              <>
               {s.mcp.length ? (
                 s.mcp.map((m) => (
                   <div key={m.name} className="row">
@@ -431,10 +515,12 @@ export default function SettingsPanel(props: { token: string; lang: Lang; onClos
               )}
               <p className="muted small">{t.mcpHint}</p>
               <pre className="cmd">vaelon mcp add files -- npx -y @modelcontextprotocol/server-filesystem C:\Users\you\Documents</pre>
-            </>
-          )}
-        </div>
-      </aside>
+              </>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

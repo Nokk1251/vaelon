@@ -40,7 +40,7 @@ Without a model Vaelon still answers simple things at once (time, weather, price
 *"what bills do I have"*), but conversations, files, documents and research need one.
 
 Then: ☰ shows everything Vaelon can do, with examples, and **?** (or `/help`) opens the Help page - every part
-explained, plus Feedback. Vaelon answers in the language you write in. Optional: Settings > **Profiles** (Business,
+explained, plus Feedback. Vaelon answers in the language you write in. Optional: Settings > You > **Profiles** (Business,
 Learning, Coding, Creator, Everyday life).
 
 **Voice:** the installed app speaks with your computer's own voice. For a missing language add one in Windows Settings >
@@ -59,7 +59,7 @@ The private neural voices (Piper) are added with `vaelon voice-setup` when Vaelo
 3. Start it: `vaelon app` (desktop window) or `vaelon chat` (terminal). Build the apps yourself: see the README.
 
 ## Faster and smarter (optional, free keys)
-In the app: Settings > the key box. In a terminal (source install):
+In the app: Settings > Assistant and model (keys for cloud models) or Keys and sources (other keys). In a terminal (source install):
 ```
 vaelon key set            # pick GROQ_API_KEY from the list, paste the key at the hidden prompt
 vaelon provider groq
@@ -94,7 +94,7 @@ Open Settings (⚙) > **Phone and email** - everything is stored encrypted, neve
 - Calls and SMS: a Twilio account (twilio.com) gives you the account SID, the auth token and a phone number.
   A trial account can only call and text numbers you verified there.
 - Contacts: just say "save Mum's number +15550100123". They are kept encrypted (`contacts.enc`).
-- Telegram: `VAELON_TELEGRAM_TOKEN` from @BotFather (Settings > keys), then `vaelon telegram`.
+- Telegram: `VAELON_TELEGRAM_TOKEN` from @BotFather (Settings > Keys and sources), then `vaelon telegram`.
 Vaelon shows you every email, SMS and call before it goes and waits for your yes.
 
 If you edit the code yourself: `vaelon integrity sign`. If something breaks: `vaelon doctor`.

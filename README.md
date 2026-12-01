@@ -112,7 +112,7 @@ docx, xlsx, pptx, txt, csv ...). Vaelon looks at the picture or reads the docume
 - Vaelon never invents the content of a file or picture it was not shown - it asks for it.
 
 ## Ask your folder
-Settings > **Your folders**: add a folder (inside the folders Vaelon may use) and ask about what is in it - "When does
+Settings > **Memory and folders**: add a folder (inside the folders Vaelon may use) and ask about what is in it - "When does
 the lease end?", "What do my notes say about X?". Vaelon reads the PDF, Word, Excel, PowerPoint, text and Markdown
 files into an encrypted index on this computer and answers from the best passages, naming the file - or says plainly
 that the documents do not contain it. Search is by words (no model download). Document text is treated as outside
@@ -241,7 +241,7 @@ investing research, books, games, science, computers, cyber-defence, legal hacki
 history, writing, learning...). Investing tools give data, not personal advice.
 
 ## Profiles (optional)
-Settings > Profiles (also in the first-run setup): **Business**, **Learning**, **Coding**, **Creator**, **Everyday
+Settings > You > Profiles (also in the first-run setup): **Business**, **Learning**, **Coding**, **Creator**, **Everyday
 life** - pick none, one or several. A profile keeps a few of its tools always ready (they work without the usual
 words), adds one line about how you like to be helped and puts its examples first in the menu. Nothing is switched off
 and no right is granted.

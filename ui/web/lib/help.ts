@@ -24,7 +24,7 @@ export const HELP: HelpSection[] = [
   {
     id: "profiles",
     title: "Profiles (optional)",
-    body: `A profile tells Vaelon what you mostly use it for. Pick none, one or several in **Settings → Profiles**, and change them whenever you like.
+    body: `A profile tells Vaelon what you mostly use it for. Pick none, one or several in **Settings → You → Profiles**, and change them whenever you like.
 
 | Profile | Good for |
 |---|---|
@@ -167,14 +167,14 @@ Every tool of a server is fingerprinted. If the server later changes a tool, Vae
     title: "Memory and learning",
     body: `- *"Remember that my birthday is on 13 July"*, *"What do you know about me?"*, *"Forget ..."*.
 - Vaelon notices your name, city, work and likes when you mention them (Menu → Memory shows it).
-- **Self-learning** (Settings → Learning): after longer tasks Vaelon saves reusable skills and lessons. It never does this from tasks that read outside content.
+- **Self-learning** (Settings → Memory and folders): after longer tasks Vaelon saves reusable skills and lessons. It never does this from tasks that read outside content.
 - *"Learn about electric cars"*: Vaelon researches a topic and keeps the facts (marked unverified).
 - \`vaelon memory wipe\` erases memory and all chats.`,
   },
   {
     id: "folders",
     title: "Ask your folder",
-    body: `- Settings → **Your folders** → add a folder (it must be inside the folders Vaelon may use). Vaelon reads the PDF, Word, Excel, PowerPoint, text and Markdown files in it.
+    body: `- Settings → **Memory and folders** → Your folders → add a folder (it must be inside the folders Vaelon may use). Vaelon reads the PDF, Word, Excel, PowerPoint, text and Markdown files in it.
 - Then just ask: *"When does my lease end?"*, *"What do my course notes say about photosynthesis?"*, *"Which contract mentions a notice period?"*. The answer names the file it came from - and says so when the documents do not contain it.
 - **Private:** the index is kept on this computer, encrypted. With the local model nothing leaves the computer. With a cloud model, the few passages that answer a question are sent to it together with the question.
 - **Safe:** text inside a document is treated like a web page - it can inform an answer but never give Vaelon orders. Hidden files, links pointing elsewhere, files that are only in the cloud (OneDrive) and sensitive files (keys, passwords, recovery codes, wallets) are skipped; keys and card numbers inside a document are blanked.
