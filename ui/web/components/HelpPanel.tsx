@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { HELP } from "@/lib/help";
+import { helpFor } from "@/lib/help";
 import { STRINGS, type Lang } from "@/lib/i18n";
 import { VaelonApi, type MadeFile } from "@/lib/vaelonApi";
 import FileCard from "./FileCard";
@@ -14,6 +14,7 @@ export default function HelpPanel(props: { token: string; lang: Lang; section?: 
   onNote: (s: string) => void }) {
   const { token, lang, section, owner, onClose, onNote } = props;
   const t = STRINGS[lang];
+  const HELP = useMemo(() => helpFor(lang), [lang]); // the Help text in the interface language
   const [open, setOpen] = useState(section && HELP.some((h) => h.id === section) ? section : "start");
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<(typeof KINDS)[number]>("idea");
@@ -41,7 +42,7 @@ export default function HelpPanel(props: { token: string; lang: Lang; section?: 
   const ql = q.trim().toLowerCase();
   const found = useMemo(
     () => (ql ? HELP.filter((h) => (h.title + " " + h.body).toLowerCase().includes(ql)) : []),
-    [ql],
+    [ql, HELP], // search in the language shown
   );
   const shown = ql ? found : HELP.filter((h) => h.id === open);
 

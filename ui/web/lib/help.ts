@@ -1,11 +1,20 @@
 // The Help page: everything explained in one place, so the screens themselves can stay short.
-// Markdown, rendered by components/Rich (no raw HTML). Keep it true to what the code does.
+// Markdown, rendered by components/Rich (no raw HTML). Keep it true to what the code does - in every language:
+// a change here belongs in help.bg.ts and help.de.ts too (TypeScript makes sure no section is missing).
+import type { Lang } from "./i18n";
+import { HELP_BG } from "./help.bg";
+import { HELP_DE } from "./help.de";
 
-export type HelpSection = { id: string; title: string; body: string };
+/** The sections, in the order of the Help page's list. The ids are what "?" links and /help <id> open. */
+export const HELP_IDS = ["start", "profiles", "voice", "models", "files", "money", "calendar", "company", "comms", "mcp",
+  "safety", "memory", "folders", "updates", "trouble"] as const;
+export type HelpId = (typeof HELP_IDS)[number];
+/** One language's Help: every section, no more, no less. */
+export type HelpBook = Record<HelpId, { title: string; body: string }>;
+export type HelpSection = { id: HelpId; title: string; body: string };
 
-export const HELP: HelpSection[] = [
-  {
-    id: "start",
+const HELP_EN: HelpBook = {
+  start: {
     title: "Getting started",
     body: `Vaelon is an assistant that runs on **your** computer. Type what you want in the command box, or talk to it.
 
@@ -19,10 +28,9 @@ export const HELP: HelpSection[] = [
 
 **Starting Vaelon**: Windows - Start menu > Vaelon. Mac - Applications > Vaelon (or Spotlight). The first time on a Mac, macOS asks you to allow it: System Settings > Privacy & Security > **Open Anyway**.
 
-**A model is needed** for conversations, files and research: install the free Ollama app (Settings has a **Get Ollama** button), then pick a model there - the list says what each one is good for, how much memory it needs and whether it fits this computer - and press **Download the model**, or add a cloud key in Settings. See *Where the thinking happens*.`,
+**A model is needed** for conversations, files and research: install the free Ollama app (Settings has a **Get Ollama (free)** button), then pick a model there - the list says what each one is good for, how much memory it needs and whether it fits this computer - and press **Download the model**, or add a cloud key in Settings. See *Where the thinking happens*.`,
   },
-  {
-    id: "profiles",
+  profiles: {
     title: "Profiles (optional)",
     body: `A profile tells Vaelon what you mostly use it for. Pick none, one or several in **Settings → You → Profiles**, and change them whenever you like.
 
@@ -41,8 +49,7 @@ A profile only does three things:
 
 Nothing is switched off: every other tool still works. A profile never gives extra rights.`,
   },
-  {
-    id: "voice",
+  voice: {
     title: "Voice: talking to Vaelon",
     body: `- **Microphone button**: say one request.
 - **Hands-free** (\`/talk\`): a conversation. Talk, listen, interrupt it by speaking. Say *"stop"* to end.
@@ -53,24 +60,21 @@ Nothing is switched off: every other tool still works. A profile never gives ext
 
 The installed app speaks with your computer's own voice. If a language has no voice, add one: Windows Settings > Time & language > Speech; Mac: System Settings > Accessibility > Spoken Content > System voice > Manage voices. (With a source install, \`vaelon voice-setup\` adds the private neural voices.)`,
   },
-  {
-    id: "models",
+  models: {
     title: "Where the thinking happens: models and keys",
     body: `- **Local** (Ollama): everything stays on this PC. It is slower on a weak computer.
 - **Cloud** (Groq, Gemini, OpenRouter, Mistral...): much faster. **Your text is sent to that company.** It needs your own API key; most have a free tier.
 
 Keys are entered **only** in Settings (or with \`vaelon key set NAME\` in a terminal), never in the chat. A key goes straight into the encrypted vault on this computer. It is never shown again and is only ever sent to its own service. Rotate a key after 90 days (Settings marks old keys).`,
   },
-  {
-    id: "files",
+  files: {
     title: "Files, documents and attachments",
     body: `- *"Write a report about ... and save it as PDF"*, *"Make an Excel table ..."*, *"Create a 6-slide presentation ..."*: Vaelon makes the file and shows a card with **Open** and **Show in folder**.
 - Created files go to **Documents/Vaelon** (in company mode: *Documents/Vaelon/Companies/<company>*). Nothing is ever overwritten.
 - **Paperclip**: attach a document or a picture. *"What is in this picture?"*, *"Summarise this PDF"*, *"Add this bill"*.
 - Vaelon asks before it deletes, moves or overwrites anything outside its own folder.`,
   },
-  {
-    id: "money",
+  money: {
     title: "Money: Paying, Getting paid, Planning, Business",
     body: `The **Home** page shows what needs you today and how the month looks. The money lives in four sections: **Paying** (bills, receipts, budget), **Getting paid** (invoices, quotes, recurring, reminders), **Planning** (cash flow, deals) and **Business** (your details, company mode). The **+** button adds anything. Open them from the menu or with \`/budget\`, \`/cashflow\`, \`/bills\`, \`/deals\`, \`/quotes\`, \`/recurring\`, \`/overdue\`, \`/receipts\`. **Vaelon never pays anything and never connects to a bank.** "Paid" only marks a bill.
 
@@ -91,8 +95,7 @@ Keys are entered **only** in Settings (or with \`vaelon key set NAME\` in a term
 
 Amounts are kept in euro by default; the budget can use another currency.`,
   },
-  {
-    id: "calendar",
+  calendar: {
     title: "Calendar, reminders and life events",
     body: `- *"Add to my calendar: dentist on Friday at 10"*, *"What do I have tomorrow?"*, *"Remind me in 20 minutes to call mum"*, *"Every day at 08:00 give me a morning briefing"*.
 - Vaelon thinks one step ahead:
@@ -103,8 +106,7 @@ Amounts are kept in euro by default; the budget can use another currency.`,
 - **The Calendar page** (menu > Calendar, or + > Event): a month, a week with the hours, or a list of the next two weeks. Click a day to see it on the side, double-click a day or click an empty hour to add an event there, the arrow keys move between days. Cancel one date of a repeating event or all of them; export to .ics (Google / Outlook can import it).
 - Reminders arrive as system notifications (Windows or Mac) while Vaelon is running (the companion counts too).`,
   },
-  {
-    id: "company",
+  company: {
     title: "Company mode: people, roles, journal",
     body: `Off by default. It is for working with colleagues on this computer, or for keeping the books of more than one company.
 
@@ -132,8 +134,7 @@ Amounts are kept in euro by default; the budget can use another currency.`,
 
 Honest limit: on **one computer account** (Windows or Mac) this protects against mistakes and curious colleagues, not against someone who can use that account directly. For real separation give everyone their own account.`,
   },
-  {
-    id: "comms",
+  comms: {
     title: "Email and phone",
     body: `Set them up in **Settings → Phone and email**. Vaelon **asks you before every email, SMS or call**.
 
@@ -141,8 +142,7 @@ Honest limit: on **one computer account** (Windows or Mac) this protects against
 - **Phone / SMS** go through Twilio, which gives you the number Vaelon calls from. It is paid per message or minute. A trial account reaches only numbers you verified there.
 - **Contacts**: *"Save Mum's number +1 555 0100"*. They are kept encrypted. Then *"Call Mum"* or *"Email Mum that I'll be late"*.`,
   },
-  {
-    id: "mcp",
+  mcp: {
     title: "Connected tools (MCP) and accounting programs",
     body: `MCP servers are outside programs that give Vaelon new tools, for example a filesystem, GitHub, or accounting. They run with your user rights, so they are added **only in a terminal**, where you see exactly what will run:
 
@@ -152,8 +152,7 @@ Every tool of a server is fingerprinted. If the server later changes a tool, Vae
 
 **Accounting**: Xero and QuickBooks Online have official MCP servers (see *docs/ACCOUNTING.md*). For other programs, use the Excel export.`,
   },
-  {
-    id: "safety",
+  safety: {
     title: "Safety and privacy",
     body: `- **Approval cards**: anything that changes or sends something (deleting files, running commands, mail, calls) waits for your **Allow**. The model cannot approve for you.
 - **Outside content**: after Vaelon reads a web page, an email or a file from elsewhere, the task is marked and every action needs your approval, even ones you normally allow.
@@ -162,8 +161,7 @@ Every tool of a server is fingerprinted. If the server later changes a tool, Vae
 - Vaelon's own source files carry an integrity signature (the installers themselves are not code-signed). From a source install, \`vaelon doctor\` checks the setup and \`vaelon integrity verify\` checks the code.
 - On a Mac, macOS may ask once after an update whether Vaelon may use its Keychain item: choose **Always Allow**. If you deny it, nothing is lost - Vaelon just cannot open its vault until you allow it.`,
   },
-  {
-    id: "memory",
+  memory: {
     title: "Memory and learning",
     body: `- *"Remember that my birthday is on 13 July"*, *"What do you know about me?"*, *"Forget ..."*.
 - Vaelon notices your name, city, work and likes when you mention them (Menu → Memory shows it).
@@ -171,8 +169,7 @@ Every tool of a server is fingerprinted. If the server later changes a tool, Vae
 - *"Learn about electric cars"*: Vaelon researches a topic and keeps the facts (marked unverified).
 - \`vaelon memory wipe\` erases memory and all chats.`,
   },
-  {
-    id: "folders",
+  folders: {
     title: "Ask your folder",
     body: `- Settings → **Memory and folders** → Your folders → add a folder (it must be inside the folders Vaelon may use). Vaelon reads the PDF, Word, Excel, PowerPoint, text and Markdown files in it.
 - Then just ask: *"When does my lease end?"*, *"What do my course notes say about photosynthesis?"*, *"Which contract mentions a notice period?"*. The answer names the file it came from - and says so when the documents do not contain it.
@@ -183,8 +180,7 @@ Every tool of a server is fingerprinted. If the server later changes a tool, Vae
 - Search is by words for now, so use words that appear in the documents.
 - From a source install: \`vaelon library add <folder>\`, \`vaelon library ask "question"\`.`,
   },
-  {
-    id: "updates",
+  updates: {
     title: "Updates",
     body: `- **Off until you turn it on.** Settings → Updates → *Check once a day* (also across restarts). Or press **Check now** (at most once a minute).
 - The check asks GitHub, where Vaelon is published, for the newest version number. Nothing about you is sent. GitHub sees your IP address, as any website does.
@@ -192,12 +188,11 @@ Every tool of a server is fingerprinted. If the server later changes a tool, Vae
 - To update: download the installer there and run it over your version. Your data, keys, chats and settings stay. Compare the file's SHA-256 with the one listed on that page.
 - From a source install: \`vaelon update\` checks once.`,
   },
-  {
-    id: "trouble",
+  trouble: {
     title: "When something does not work",
     body: `- **Slow answers** with the local model: that is the computer's speed (the model runs on the CPU). A cloud model in Settings is much faster.
 - **"Core offline"**: close Vaelon and start it again (from a source install: \`vaelon app\`).
-- **Ollama is not answering**: install it with **Get Ollama** in Settings and start it (on a Mac it shows a llama in the menu bar).
+- **Ollama is not answering**: install it with **Get Ollama (free)** in Settings and start it (on a Mac it shows a llama in the menu bar).
 - **The local model is missing**: press **Download the model** in Settings (or run \`ollama pull <model>\` in a terminal).
 - **The moving swarm is missing** (a still glow instead): the graphics could not be used just then - often very
   little free memory or a graphics driver reset. Vaelon tries again every few seconds by itself; closing other programs
@@ -207,4 +202,12 @@ Every tool of a server is fingerprinted. If the server later changes a tool, Vae
 - **Web search finds nothing**: the free search engines limit how often they answer. Wait a minute, or add a Tavily or Brave key in Settings.
 - From a source install, \`vaelon doctor\` checks everything and tells you what to fix.`,
   },
-];
+};
+
+const BOOKS: Record<Lang, HelpBook> = { en: HELP_EN, bg: HELP_BG, de: HELP_DE };
+
+/** The Help page in a language, in the usual order. */
+export function helpFor(lang: Lang): HelpSection[] {
+  const book = BOOKS[lang];
+  return HELP_IDS.map((id) => ({ id, ...book[id] }));
+}
