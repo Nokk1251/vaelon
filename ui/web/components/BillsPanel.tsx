@@ -53,7 +53,7 @@ const PROFILE: [string, "text" | "area"][] = [
 /** Bills to pay, paid bills, the invoices you issue, your business details. Vaelon never pays anything:
  *  "Paid" only marks a bill in the list. Everything is stored encrypted on this computer. */
 export default function BillsPanel(props: { token: string; lang: Lang; tab?: MoneyTab; perms?: string[] | null;
-  only?: MoneyTab[]; title?: string; startAdding?: boolean; onCompany?: (s: CompanyState) => void; onClose: () => void; onNote: (s: string) => void }) {
+  only?: MoneyTab[]; title?: string; startAdding?: boolean; onOpen?: (tab: MoneyTab) => void; onCompany?: (s: CompanyState) => void; onClose: () => void; onNote: (s: string) => void }) {
   const { token, lang, onClose, onNote } = props;
   const t = STRINGS[lang];
   // a section (Paying, Getting paid ...) shows only its own tabs; a link to another tab still opens it
@@ -263,7 +263,12 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
           )}
 
           {tab === "budget" && <BudgetTab token={token} t={t} onNote={onNote} startAdding={!!props.startAdding && props.tab === "budget"} />}
-          {tab === "cashflow" && <CashFlowTab token={token} t={t} onNote={onNote} />}
+          {tab === "cashflow" && <CashFlowTab token={token} t={t} onNote={onNote}
+            onOpen={(x) => {
+              if (!allowed(x)) return props.onOpen?.(x); // another section: the shell opens it (and checks the role)
+              setTab(x); // a tab of this page; the pressed card disappears, so the keyboard goes to the title
+              heading.current?.focus();
+            }} />}
           {tab === "company" && <CompanyTab token={token} t={t} onNote={onNote} onState={(s) => props.onCompany?.(s)} />}
           {tab === "deals" && <DealsTab token={token} t={t} onNote={onNote} onFile={(f) => { setMade(f); void load(); }} />}
           {tab === "quotes" && (

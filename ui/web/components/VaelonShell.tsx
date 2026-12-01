@@ -1398,7 +1398,7 @@ export default function VaelonShell() {
       {billsPanel && token && (
         <BillsPanel key={`${section}-${addTick}`} token={token} lang={lang} tab={billsPanel} perms={perms} only={[...SECTIONS[section]]}
           startAdding={startAdd}
-          title={t.nav[section]} onCompany={setCompany} onClose={() => { setBillsPanel(null); setHomeTick((n) => n + 1); }} onNote={note} />
+          title={t.nav[section]} onOpen={(tab) => openMoney(tab)} onCompany={setCompany} onClose={() => { setBillsPanel(null); setHomeTick((n) => n + 1); }} onNote={note} />
       )}
       {calendarPanel && token && (
         <CalendarPanel key={`cal-${addTick}`} token={token} lang={lang} startAdding={startAdd} onClose={() => { setCalendarPanel(false); setHomeTick((n) => n + 1); }} onNote={note} />

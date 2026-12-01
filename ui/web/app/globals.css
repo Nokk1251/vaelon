@@ -714,15 +714,73 @@ code.grow { font-size: 12.5px; word-break: break-all; }
   .tag, .toast { animation: none !important; }
 }
 
-/* Money > Cash flow */
-.cashflow .btn.on { border-color: var(--ember); color: var(--ember); }
-.cf-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 8px 0; }
-.cf-table th { text-align: left; font-weight: 600; color: var(--muted, #9a9a9a); padding: 4px 6px; }
-.cf-table td { padding: 4px 6px; border-top: 1px solid rgba(255, 255, 255, 0.06); position: relative; white-space: nowrap; }
-.cf-table tr.neg td { background: rgba(255, 70, 70, 0.07); }
-.cf-bar { position: absolute; left: 0; bottom: 2px; height: 3px; border-radius: 2px; opacity: 0.7; }
-.cf-bar.in { background: #4cc38a; }
-.cf-bar.out { background: #e5604d; }
+/* Planning > Cash flow (#67): the range, three figures, the balance, the weeks, and cards that open their lists */
+.cashflow { display: flex; flex-direction: column; gap: 14px; margin-top: 6px; }
+.cf-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.cf-range { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); }
+.cf-range button { border: 0; background: none; color: var(--text-2); padding: 7px 15px; border-radius: 999px; font: 600 13px var(--font);
+  cursor: pointer; }
+.cf-range button:hover { color: var(--text); }
+.cf-range button.on { background: var(--accent); color: var(--accent-ink); }
+.cf-range button:focus-visible, .cf-look:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cf-alert { margin: 0; padding: 12px 16px; border-radius: 16px; background: var(--danger-soft); color: var(--danger); font-size: 13.5px;
+  border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); }
+.cf-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.cf-kpi { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 16px 18px; border-radius: 20px; background: var(--surface);
+  border: 1px solid var(--border); }
+.cf-kpi span { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); }
+.cf-kpi b { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cf-kpi small { font-size: 12px; color: var(--text-3); }
+.cf-kpi.in b { color: var(--ok); }
+.cf-kpi.out b { color: var(--danger); }
+.cf-balance { display: flex; align-items: center; justify-content: space-between; gap: 12px 18px; flex-wrap: wrap; padding: 14px 16px;
+  border-radius: 20px; background: var(--surface); border: 1px solid var(--border); }
+.cf-balance-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 260px; }
+.cf-balance-t b { font-size: 14px; font-weight: 650; }
+.cf-balance-t small { font-size: 12.5px; color: var(--text-3); }
+.cf-balance-f { display: flex; align-items: center; gap: 8px; flex: 1 1 340px; }
+.cf-balance-f input { flex: 1; min-width: 0; padding: 11px 13px; border-radius: 14px; border: 1px solid var(--border-2);
+  background: var(--surface-2); color: var(--text); font: 14px var(--font); }
+.cf-balance-f input:focus { outline: none; border-color: var(--accent-line); }
+.cf-balance-f .btn { border-radius: 999px; flex: none; }
+.cf-weeks { padding: 6px 10px; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); overflow-x: auto; }
+.cf-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.cf-table th { text-align: left; font-size: 11.5px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3);
+  padding: 8px 8px; }
+.cf-table td { padding: 8px 8px 10px; border-top: 1px solid var(--border); position: relative; white-space: nowrap; }
+.cf-table tr.neg td { background: var(--danger-soft); }
+.cf-bar { position: absolute; left: 8px; bottom: 3px; max-width: calc(100% - 16px); height: 3px; border-radius: 2px; opacity: 0.8; }
+.cf-bar.in { background: var(--ok); }
+.cf-bar.out { background: var(--danger); }
+.cf-looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 10px; }
+.cf-look { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; padding: 14px 16px 12px; border-radius: 20px;
+  background: var(--surface); border: 1px solid var(--border); color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  box-shadow: inset 3px 0 0 var(--tone, var(--text-3)); transition: background 0.12s, border-color 0.12s; }
+.cf-look:hover:not(:disabled) { background: var(--surface-2); border-color: var(--border-2); }
+.cf-look:disabled { cursor: default; }
+.cf-look.in { --tone: var(--ok); }
+.cf-look.out { --tone: var(--danger); }
+.cf-look.undated { --tone: var(--warn); }
+.cf-look.deals { --tone: var(--text-3); }
+.cf-look-t { font-size: 13px; font-weight: 650; color: var(--text-2); }
+.cf-look b { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cf-look.in b { color: var(--ok); }
+.cf-look.out b { color: var(--danger); }
+.cf-look.deals b { color: var(--text-2); }
+.cf-look small { font-size: 12px; color: var(--text-3); }
+.cf-deals { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; font-size: 12.5px; color: var(--text-2); }
+.cf-deals em { font-style: normal; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.cf-look-go { display: inline-flex; align-items: center; gap: 2px; margin-top: 8px; font-size: 12.5px; font-weight: 600; color: var(--accent); }
+@media (max-width: 720px) {
+  .cf-kpis { grid-template-columns: minmax(0, 1fr); }
+  .cf-kpi { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 10px; padding: 12px 16px; }
+  .cf-kpi span { flex: 1 1 100%; }
+  .cf-kpi b { font-size: 20px; }
+  .cf-balance-f { flex-wrap: wrap; }
+  .cf-balance-f input { flex: 1 1 100%; }
+  .cf-range { width: 100%; }
+  .cf-range button { flex: 1; }
+}
 
 /* Settings > Look and sound: answers without the dot */
 .shell.no-dot .msg.vaelon { padding-left: 0; }
