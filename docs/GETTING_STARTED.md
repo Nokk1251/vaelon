@@ -120,7 +120,8 @@ Press the gear button. Paste a key into its box and press Save: it is sealed in 
 again. Then pick the provider card. The first time you start Vaelon, a short setup asks the same things.
 
 ## Calendar
-Press the calendar button or say "add a meeting on Friday at 10" / "what do I have tomorrow?". Vaelon reminds you before each appointment.
+Open Calendar in the menu (a month, a week with the hours, or a list) or say "add a meeting on Friday at 10" / "what do I have tomorrow?".
+In the month, double-click a day to add an event; in the week, click an empty hour. Vaelon reminds you before each appointment.
 "Export .ics" gives you a file for Google Calendar or Outlook; "import this .ics" (attach the file) brings theirs in.
 
 ## Bills and invoices

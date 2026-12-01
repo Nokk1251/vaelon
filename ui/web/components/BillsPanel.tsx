@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePage } from "@/lib/usePage";
 import { VaelonApi, readNumber, type Bill, type BillsOverview, type CompanyState, type Invoice, type MadeFile } from "@/lib/vaelonApi";
 import { STRINGS, type Lang } from "@/lib/i18n";
 import FileCard from "./FileCard";
@@ -92,30 +93,13 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
     void load();
   }, [load]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      // a sheet, panel, sign-in or wizard above the page takes its own Esc; an open form closes before the page
-      if (document.querySelector(".panel-wrap, .bsheet-wrap, .signin-wrap, .wizard-wrap")) return;
-      if (document.querySelector(".mpage .calform")) {
-        setAdding(false);
-        window.dispatchEvent(new CustomEvent("vaelon-close-forms"));
-        return;
-      }
-      onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    heading.current?.focus();
-    return () => {
-      if (before?.isConnected && before !== document.body) before.focus();
-      else document.querySelector<HTMLElement>(".rail .nav.on, .tabbar .nav.on")?.focus();
-    };
-  }, []);
+  usePage(heading, () => {
+    // an open form closes before the page
+    if (document.querySelector(".mpage .calform")) {
+      setAdding(false);
+      window.dispatchEvent(new CustomEvent("vaelon-close-forms"));
+    } else onClose();
+  });
 
   const act = async (body: Record<string, unknown>, okNote: string) => {
     setBusy(true);

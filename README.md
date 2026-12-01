@@ -270,7 +270,8 @@ with a four-step setup that can be skipped.
   servers. Those stay in the terminal / config file.
 
 ## Calendar
-Calendar in the menu (or `/calendar`) shows the next two weeks; add an appointment there or just say it: "add a dentist
+Calendar in the menu (or `/calendar`) shows a month, a week with the hours, or a list of the next two weeks.
+Double-click a day or click an empty hour to add an appointment there, or just say it: "add a dentist
 appointment on Friday at 10", "put lunch with Ana on 20.11 at 13:00 for 90 minutes", "what do I have tomorrow?". Events can
 have a place, notes, a reminder (15 minutes before by default) and a repeat (daily, weekly, monthly, yearly); one
 date of a repeating event can be skipped. Overlaps are pointed out. Vaelon reminds you with a system notification
