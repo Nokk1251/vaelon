@@ -541,10 +541,20 @@ code.grow { font-size: 12.5px; word-break: break-all; }
 .calrow { display: flex; gap: 8px; }
 .calrow > * { flex: 1; }
 .calrow > .btn { flex: 0 0 auto; }
-.calrow > .narrow { flex: 0 0 96px; min-width: 0; }
-.calrow > .tiny { flex: 0 0 64px; min-width: 0; }
+.calrow > .narrow { flex: 0 0 116px; min-width: 0; }
+.calrow > .tiny { flex: 0 0 92px; min-width: 0; }
 .calrow > .lang { flex: 0 0 118px; min-width: 0; }
 .calrow.wrap { flex-wrap: wrap; align-items: center; }
+/* a row with a check box: everything centred on one line, the box at the height of its text, the label as wide as its words */
+.calrow:has(> label > input[type="checkbox"]) { flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.calrow > label:has(> input[type="checkbox"]) { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 8px; margin: 0;
+  color: var(--text-2); cursor: pointer; }
+.calrow > label > input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 0;
+  accent-color: var(--accent); cursor: pointer; }
+.calrow.rcptpack > input[type="month"] { flex: 0 1 240px; }
+.calrow:has(> label > input[type="checkbox"]) > span:not(.grow) { flex: 0 0 auto; color: var(--text-2); }
+.calrow:has(> label > input[type="checkbox"]) > .btn:last-child { margin-left: auto; }
+.calrow > .limit { flex-basis: 150px; } /* Paying > Budget: room for "Limit (EUR)" */
 .calnav { display: flex; gap: 6px; align-items: center; margin: 16px 0 6px; }
 
 /* money: bills, invoices, budget, deals */
@@ -845,6 +855,9 @@ code.grow { font-size: 12.5px; word-break: break-all; }
   .mpage .calrow { flex-wrap: wrap; }
   .mpage .calrow > * { flex: 1 1 130px; min-width: 0; }
   .mpage .calrow > .btn { flex: 1 1 100%; }
+  /* a text field with a long hint takes the whole line on a phone, so the hint is never cut */
+  .mpage .calrow > input:is(:not([type]), [type="text"], [type="email"], [type="tel"], [type="url"]):not([inputmode]):not(.narrow):not(.tiny),
+  .mpage .calrow > textarea { flex: 1 1 100%; }
   /* a row on a phone: icon | name | amount on top, the date and the buttons under them */
   .mpage .billrow:has(> .cat-ic) { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 4px; }
   .mpage .billrow:has(> .cat-ic) > .cat-ic { grid-row: span 2; align-self: start; }

@@ -189,7 +189,7 @@ export default function BudgetTab(props: { token: string; t: Strings; onNote: (s
           <option value="total">{t.budgetTotal}</option>
           {data.categories.filter((c) => c !== "other").map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
-        <input aria-label={t.budgetLimitAmount} placeholder={`${t.budgetLimitAmount} (${cur})`} inputMode="decimal" className="narrow"
+        <input aria-label={t.budgetLimitAmount} placeholder={`${t.budgetLimitShort} (${cur})`} title={t.budgetLimitAmount} inputMode="decimal" className="narrow limit"
           value={limit.amount} onChange={(e) => setLimit({ ...limit, amount: e.target.value })} />
         <button type="submit" className="btn ghost" disabled={busy || !limit.amount.trim()}>{t.budgetSetLimit}</button>
       </form>
