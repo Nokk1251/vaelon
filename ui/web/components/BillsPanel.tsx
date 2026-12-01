@@ -76,6 +76,15 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
   const [inv, setInv] = useState({ vat: "", days: 14, currency: "", lang: "en" as "en" | "bg" });
   const [me, setMe] = useState<Record<string, string>>({});
   const [meDirty, setMeDirty] = useState(false);
+  // the same flag for load(): read through a ref, so a change never starts a new load. (It did: Save cleared the flag, the
+  // new load fetched the OLD details before the save had finished and wrote them over the form - they seemed to vanish.)
+  const dirty = useRef(false);
+  const shownFor = useRef<string | null>(null); // the company whose data the panel shows
+  const markDirty = (v: boolean) => {
+    dirty.current = v;
+    setMeDirty(v);
+  };
+  const [meSaved, setMeSaved] = useState(false); // "saved, used on your next invoice" until the next edit
 
   const api = useCallback(() => new VaelonApi(token), [token]);
   const load = useCallback(async () => {
@@ -83,11 +92,11 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
     try {
       const o = await api().bills();
       setData(o);
-      setMe((cur) => (meDirty ? cur : { ...o.me, next: o.next }));
+      setMe((cur) => (dirty.current ? cur : { ...o.me, next: o.next }));
     } catch {
       onNote(t.billsFail);
     }
-  }, [api, meDirty, onNote, t.billsFail, mayReadBills]);
+  }, [api, onNote, t.billsFail, mayReadBills]);
 
   useEffect(() => {
     void load();
@@ -140,8 +149,12 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
     if (me.vat_rate !== undefined && me.vat_rate !== "") fields.vat_rate = me.vat_rate;
     if (me.currency) fields.currency = me.currency;
     if (me.next && data && me.next !== data.next) fields.next = me.next;
-    setMeDirty(false);
-    await act({ action: "profile", fields }, t.bizSaved);
+    const ok = await act({ action: "profile", fields }, t.bizSaved); // its reload keeps the form while it is still "dirty"
+    if (ok) {
+      markDirty(false); // a failed save keeps the edits and the Save button
+      void load(); // the form shows what was saved: the core tidies some values (VAT "20,5" -> 20.5, the invoice number)
+    }
+    setMeSaved(ok);
   };
 
   const dueText = (b: { due: string; overdue: boolean }) => {
@@ -269,7 +282,19 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
               setTab(x); // a tab of this page; the pressed card disappears, so the keyboard goes to the title
               heading.current?.focus();
             }} />}
-          {tab === "company" && <CompanyTab token={token} t={t} onNote={onNote} onState={(s) => props.onCompany?.(s)} />}
+          {tab === "company" && (
+            <CompanyTab token={token} t={t} onNote={onNote} onState={(s) => {
+              props.onCompany?.(s);
+              const now = s.enabled ? s.workspace.id : "personal";
+              if (shownFor.current !== null && shownFor.current !== now) {
+                // another company is open now (or company mode went off): the form must never carry the old one's details over
+                markDirty(false);
+                setMeSaved(false);
+                void load();
+              }
+              shownFor.current = now;
+            }} />
+          )}
           {tab === "deals" && <DealsTab token={token} t={t} onNote={onNote} onFile={(f) => { setMade(f); void load(); }} />}
           {tab === "quotes" && (
             <QuotesTab token={token} t={t} onNote={onNote} onFile={(f) => { setMade(f); void load(); }} onBusiness={() => setTab("business")} />
@@ -415,15 +440,40 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
           )}
 
           {data && tab === "business" && (
+            <>
+            <div className="biz-top">
+              <div className="biz-why">
+                <h3>{t.biz.whyTitle}</h3>
+                <p>{t.biz.why}</p>
+                {props.onOpen && (
+                  <div className="biz-used">
+                    <span>{t.biz.usedOn}</span>
+                    {(["invoices", "quotes", "recurring"] as const).filter((x) => tabAllowed(x, props.perms)).map((x) => (
+                      <button key={x} type="button" className="btn ghost" disabled={meDirty} title={meDirty ? t.biz.saveFirst : undefined}
+                        onClick={() => props.onOpen?.(x)}>{t.billTabs[x]}</button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="biz-preview" role="group" aria-label={t.biz.preview}>
+                <small>{t.biz.preview}</small>
+                <b className={me.name ? "" : "empty"}>{me.name || t.biz.yourName}</b>
+                {me.address && <span>{me.address}</span>}
+                {(me.company_id || me.vat_id) && (
+                  <span>{[me.company_id && `${t.biz.companyNo} ${me.company_id}`, me.vat_id && `${t.biz.vatNo} ${me.vat_id}`].filter(Boolean).join(" · ")}</span>
+                )}
+                {(me.email || me.phone) && <span>{[me.email, me.phone].filter(Boolean).join(" · ")}</span>}
+                {me.bank && <span className="biz-bank">{me.bank}</span>}
+              </div>
+            </div>
             <form className="calform" onSubmit={(e) => { e.preventDefault(); void saveMe(); }}>
-              <p className="muted small">{t.bizNote}</p>
               {PROFILE.map(([k, kind]) => (
                 <label key={k} className="bizfield">
                   <span>{t.bizField[k as keyof typeof t.bizField]}</span>
                   {kind === "area" ? (
-                    <textarea rows={2} maxLength={300} value={me[k] ?? ""} onChange={(e) => { setMeDirty(true); setMe({ ...me, [k]: e.target.value }); }} />
+                    <textarea rows={2} maxLength={300} value={me[k] ?? ""} onChange={(e) => { markDirty(true); setMe({ ...me, [k]: e.target.value }); }} />
                   ) : (
-                    <input maxLength={200} value={me[k] ?? ""} autoComplete="off" onChange={(e) => { setMeDirty(true); setMe({ ...me, [k]: e.target.value }); }} />
+                    <input maxLength={200} value={me[k] ?? ""} autoComplete="off" onChange={(e) => { markDirty(true); setMe({ ...me, [k]: e.target.value }); }} />
                   )}
                 </label>
               ))}
@@ -431,24 +481,35 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
                 <label className="bizfield">
                   <span>{t.bizField.vat_rate}</span>
                   <input inputMode="decimal" value={me.vat_rate ?? ""} placeholder={me.vat_id ? "20" : "0"}
-                    onChange={(e) => { setMeDirty(true); setMe({ ...me, vat_rate: e.target.value }); }} />
+                    onChange={(e) => { markDirty(true); setMe({ ...me, vat_rate: e.target.value }); }} />
                 </label>
                 <label className="bizfield">
                   <span>{t.bizField.currency}</span>
-                  <select value={me.currency || "EUR"} onChange={(e) => { setMeDirty(true); setMe({ ...me, currency: e.target.value }); }}>
+                  <select value={me.currency || "EUR"} onChange={(e) => { markDirty(true); setMe({ ...me, currency: e.target.value }); }}>
                     {data.currencies.map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </label>
                 <label className="bizfield">
                   <span>{t.bizField.next}</span>
-                  <input inputMode="numeric" value={me.next ?? ""} onChange={(e) => { setMeDirty(true); setMe({ ...me, next: e.target.value }); }} />
+                  <input inputMode="numeric" value={me.next ?? ""} onChange={(e) => { markDirty(true); setMe({ ...me, next: e.target.value }); }} />
                 </label>
               </div>
               <div className="calrow">
+                <span className="biz-saved" role="status">{meSaved && !meDirty ? `✓ ${t.biz.savedLine}` : ""}</span>
                 <span className="grow" />
                 <button type="submit" className="btn" disabled={busy || !meDirty}>{t.save}</button>
               </div>
             </form>
+            {allowed("company") && (
+              <button type="button" className="biz-company" onClick={() => setTab("company")}>
+                <span>
+                  <b>{t.biz.companyTitle}</b>
+                  <small>{t.biz.companyText}</small>
+                </span>
+                <Icon name="next" />
+              </button>
+            )}
+            </>
           )}
         </div>
       </section>

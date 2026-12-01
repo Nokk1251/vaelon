@@ -174,7 +174,11 @@ every year. "Load demo data" fills everything with made-up entries to try it; "r
 
 ## Company mode (optional)
 Business > Company > Turn on: your name and a PIN. Add a company, add people with a role and a PIN, tick which companies
-each may open. "Lock" hands Vaelon over; the next person signs in with their PIN. The journal shows who changed what.
+each may open. Business > Company shows these steps and ticks them off. "Lock" (top right) hands Vaelon over; the next
+person picks their name and signs in with their PIN. The journal shows who changed what.
+
+Business > My business holds the details printed on your invoices, quotes and recurring invoices, with a preview of how
+they will look.
 
 ## Conversations
 The ❏ button lists your conversations. `/new` starts a fresh one; the old ones stay in the list.

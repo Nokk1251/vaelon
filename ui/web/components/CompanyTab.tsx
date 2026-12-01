@@ -20,12 +20,12 @@ export default function CompanyTab(props: { token: string; t: Strings; onNote: (
   const load = useCallback(async () => {
     try {
       const s = await api().company();
-      setState(s);
-      onState(s);
       if (s.enabled && s.perms.includes("users.manage")) {
         const r = await api().companyAct({ action: "people" });
         if (r.ok && r.people) setPeople(r.people);
       }
+      setState(s); // after the people, so the checklist never shows "add people" for a moment
+      onState(s);
       if (s.enabled && s.perms.includes("journal.read")) setJournal(await api().journal());
     } catch {
       onNote(t.companyFail);
@@ -53,15 +53,45 @@ export default function CompanyTab(props: { token: string; t: Strings; onNote: (
 
   if (!state) return <p className="muted scan">{t.loading}</p>;
 
+  const roleRows = (
+    <table className="co-roles">
+      <tbody>
+        {(["owner", "accountant", "sales", "member", "viewer"] as const).map((r) => (
+          <tr key={r}><th scope="row">{t.roles[r]}</th><td>{t.co.may[r]}</td></tr>
+        ))}
+      </tbody>
+    </table>
+  );
+  const step = (n: number, title: string, text: string, done?: boolean) => (
+    <li className={done ? "done" : ""}>
+      <i aria-hidden="true">{done ? "✓" : n}</i>
+      <span><b>{title}</b>{done && <span className="sr-only"> ({t.co.done})</span>}<small>{text}</small></span>
+    </li>
+  );
+
   if (!state.enabled)
     return (
+      <>
+      <div className="co-guide">
+        <h3 className="co-guide-t">{t.co.title}</h3>
+        <p className="small">{t.companyIntro}</p>
+        <ol className="co-steps" role="list">
+          {step(1, t.co.step1, t.co.step1Text)}
+          {step(2, t.co.step2, t.co.step2Text)}
+          {step(3, t.co.step3, t.co.step3Text)}
+        </ol>
+        <details className="co-more">
+          <summary>{t.co.rolesTitle}</summary>
+          {roleRows}
+          <p className="muted small">{t.co.onlyOwner}</p>
+        </details>
+      </div>
       <form className="calform" onSubmit={(e) => {
         e.preventDefault();
         if (on.pin !== on.pin2) return onNote(t.companyPinsDiffer);
         void act({ action: "enable", name: on.name, pin: on.pin }, t.companyOnNote).then((ok) => ok && setOn({ name: "", pin: "", pin2: "" }));
       }}>
-        <p className="small">{t.companyIntro}</p>
-        <p className="muted small">{t.companyLimit}</p>
+        <b>{t.co.step1}</b>
         <input aria-label={t.companyYourName} placeholder={t.companyYourName} maxLength={60} value={on.name}
           onChange={(e) => setOn({ ...on, name: e.target.value })} />
         <div className="calrow">
@@ -71,14 +101,31 @@ export default function CompanyTab(props: { token: string; t: Strings; onNote: (
             placeholder={t.companyPin2} value={on.pin2} onChange={(e) => setOn({ ...on, pin2: e.target.value.replace(/\D/g, "") })} />
           <button type="submit" className="btn" disabled={busy || on.pin.length < 4 || !on.name.trim()}>{t.companyTurnOn}</button>
         </div>
+        <p className="muted small">{t.companyLimit}</p>
       </form>
+      </>
     );
 
   const manage = state.perms.includes("users.manage");
   const roleName = (r: string) => t.roles[r as keyof typeof t.roles] ?? r;
   const companies = state.workspaces;
+  const hasCompany = companies.some((w) => w.id !== "personal");
+  const hasPerson = people.some((p) => p.role !== "owner");
   return (
     <>
+      {manage && (!hasCompany || !hasPerson) ? (
+        <div className="co-guide">
+          <h3 className="co-guide-t">{t.co.next}</h3>
+          <ol className="co-steps" role="list">
+            {step(1, t.co.step1, t.co.step1Done, true)}
+            {step(2, t.co.step2, t.co.step2Text, hasCompany)}
+            {step(3, t.co.step3, t.co.step3Text, hasPerson)}
+            {step(4, t.co.step4, t.co.step4Text)}
+          </ol>
+        </div>
+      ) : (
+        <p className="co-tip small"><b>{t.co.step4}:</b> {t.co.step4Text}</p>
+      )}
       <p className="billtotal">
         {t.companySignedIn}: <b>{state.user?.name}</b> ({roleName(state.user?.role ?? "")}) · {t.companyOpen}: <b>{state.workspace.name}</b>
       </p>
@@ -133,7 +180,7 @@ export default function CompanyTab(props: { token: string; t: Strings; onNote: (
                 {state.roles.filter((r) => r !== "owner").map((r) => <option key={r} value={r}>{roleName(r)}</option>)}
               </select>
               <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={8} className="narrow"
-                aria-label={t.companyPin} placeholder={t.companyPin} value={person.pin}
+                aria-label={t.companyPin} placeholder={t.companyPinShort} title={t.companyPin} value={person.pin}
                 onChange={(e) => setPerson({ ...person, pin: e.target.value.replace(/\D/g, "") })} />
             </div>
             <div className="calrow wrap">
@@ -149,7 +196,12 @@ export default function CompanyTab(props: { token: string; t: Strings; onNote: (
                 {t.companyAddPerson}
               </button>
             </div>
-            <p className="muted small">{t.companyRolesHelp}</p>
+            <p className="muted small co-role-may">{t.roles[person.role as keyof typeof t.roles]}: {t.co.may[person.role as keyof typeof t.co.may]}</p>
+            <details className="co-more">
+              <summary>{t.co.rolesTitle}</summary>
+              {roleRows}
+              <p className="muted small">{t.co.onlyOwner}</p>
+            </details>
           </form>
           <label className="check">
             <input type="checkbox" checked={state.lock_on_start} disabled={busy}
@@ -182,7 +234,7 @@ export default function CompanyTab(props: { token: string; t: Strings; onNote: (
           void act({ action: "disable", pin: off }, t.companyOffNote).then(() => setOff(""));
         }}>
           <input type="password" inputMode="numeric" autoComplete="off" maxLength={8} className="narrow" aria-label={t.companyPin}
-            placeholder={t.companyPin} value={off} onChange={(e) => setOff(e.target.value.replace(/\D/g, ""))} />
+            placeholder={t.companyPinShort} title={t.companyPin} value={off} onChange={(e) => setOff(e.target.value.replace(/\D/g, ""))} />
           <button type="submit" className="btn ghost" disabled={busy || off.length < 4}>{t.companyTurnOff}</button>
         </form>
       )}

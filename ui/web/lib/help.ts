@@ -106,7 +106,14 @@ Amounts are kept in euro by default; the budget can use another currency.`,
   {
     id: "company",
     title: "Company mode: people, roles, journal",
-    body: `Off by default. Turn it on in **Business > Company** (your name and a 4-8 digit PIN). You become the owner.
+    body: `Off by default. It is for working with colleagues on this computer, or for keeping the books of more than one company.
+
+**Step by step** (Business > Company shows the same steps and ticks them off):
+1. **Turn it on**: your name and a 4-8 digit PIN. You become the owner.
+2. **Add a company**: each one gets its own bills, invoices, budget, deals, journal and folder.
+3. **Add people**: a name, a role, their own PIN, and the companies they work in.
+4. **A colleague signs in**: press **Lock** at the top right, next to the company name; Vaelon asks who is there; they pick their name and type their PIN. Lock again when they are done.
+
 
 - **Companies**: each one has its own bills, invoices, budget, deals, journal and file folder. Your personal space stays yours.
 - **People and roles**:
@@ -116,7 +123,7 @@ Amounts are kept in euro by default; the budget can use another currency.`,
 | Owner | everything |
 | Accountant | bills, invoices, quotes, recurring invoices, payment reminders (and sending them), budget, bank import, Excel, journal; sees deals |
 | Sales | deals and quotes; sees invoices (accepting a quote, which makes the invoice, is for the owner or accountant) |
-| Member | records expenses and income |
+| Member | records, changes and deletes expenses and income, adds receipts, sets the cash-flow balance; sees bills |
 | Viewer | only looks (bills, invoices, quotes, budget, deals) |
 
 - **Lock**: the button next to the company name. A locked Vaelon answers nothing until someone signs in with their PIN. Five wrong PINs lock sign-in for 1 minute, then 2, 4, 8... up to an hour.
