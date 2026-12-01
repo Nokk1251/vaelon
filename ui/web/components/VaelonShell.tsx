@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createSwarm, TASK_COLORS, type SwarmApi, type SwarmMode } from "@/lib/swarm";
 import { GlitchDirector, type CssFx } from "@/lib/glitchDirector";
 import { triggerVoiceGlitch, setVoiceFx, setVoiceGlitch, voiceLevel } from "@/lib/voiceFx";
-import { watchPrefs } from "@/lib/prefs";
+import { watchPrefs, type HomeStyle } from "@/lib/prefs";
 import { recordCommand, listenLoop, isGhost, isEcho, isStop, isBackchannel, ENDPOINT_MS, type MicHandle, type LoopHandle } from "@/lib/mic";
 import { EarlyText, Stopwatch, setSpeed, speedOn, warmUp } from "@/lib/speed";
 import { Speaker } from "@/lib/speech";
@@ -106,6 +106,58 @@ export default function VaelonShell() {
 
   const [fx, setFx] = useState<CssFx>({ body: "", overlay: "" });
   const [noDot, setNoDot] = useState(false); // Settings > Look and sound: no dot in front of Vaelon's answers
+  const [homeStyle, setHomeStyle] = useState<HomeStyle>("today"); // Settings > Look and sound: what Home puts first
+  const [suggest, setSuggest] = useState(true); // example questions under the message box
+  const [menuHover, setMenuHover] = useState(true); // the menu hides until the mouse comes near the left edge
+  const [railOpen, setRailOpen] = useState(false);
+  const railShut = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const railByEdge = useRef(false); // opened by the mouse at the edge (closes when it moves away), not by the button
+  useEffect(() => {
+    // the menu follows the MOUSE position, not enter/leave events: the menu slides in under the pointer, and a quick
+    // move from the edge into it arrives before it is there - events alone then closed it again
+    if (!menuHover) return;
+    const move = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" || window.innerWidth <= 720) return;
+      if (e.clientX <= 16) {
+        if (railShut.current) clearTimeout(railShut.current);
+        railShut.current = null;
+        railByEdge.current = true;
+        setRailOpen(true);
+      } else if (railByEdge.current) {
+        if (e.clientX <= 270) {
+          if (railShut.current) clearTimeout(railShut.current); // over the menu (it is 240 px wide)
+          railShut.current = null;
+        } else if (!railShut.current) {
+          railShut.current = setTimeout(() => {
+            railShut.current = null;
+            railByEdge.current = false;
+            setRailOpen(false);
+          }, 280);
+        }
+      }
+    };
+    window.addEventListener("pointermove", move);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      if (railShut.current) clearTimeout(railShut.current);
+      railShut.current = null;
+      railByEdge.current = false;
+      setRailOpen(false);
+    };
+  }, [menuHover]);
+  useEffect(() => {
+    if (!railOpen) railByEdge.current = false;
+  }, [railOpen]);
+  useEffect(() => {
+    if (!railOpen) return;
+    // a click or tap anywhere else closes the open menu (touch screens have no "mouse leaves")
+    const away = (e: PointerEvent) => {
+      const el = e.target as Element | null;
+      if (!el?.closest(".rail") && !el?.closest(".menu-btn")) setRailOpen(false);
+    };
+    window.addEventListener("pointerdown", away);
+    return () => window.removeEventListener("pointerdown", away);
+  }, [railOpen]);
   const [online, setOnline] = useState<boolean | null>(null);
   const [token, setToken] = useState("");
   const tokenRef = useRef("");
@@ -204,6 +256,9 @@ export default function VaelonShell() {
       else d.stop(); // stop() also clears any effect that is showing right now
       setVoiceGlitch(p.glitchVoice);
       setNoDot(!p.avatarDot);
+      setHomeStyle(p.homeStyle);
+      setSuggest(p.suggestions);
+      setMenuHover(p.menuHover);
     });
     return () => {
       unwatch();
@@ -365,6 +420,21 @@ export default function VaelonShell() {
       })),
     );
   }, []);
+
+  /** Open an earlier conversation from the Home page and show it. */
+  const openChat = async (id: string) => {
+    const gen = genRef.current; // a lock or another person meanwhile: drop the answer
+    try {
+      const r = await new VaelonApi(tokenRef.current).chatAction("open", id);
+      if (gen !== genRef.current) return;
+      if (r.ok) {
+        showChat(r.messages);
+        setView("chat");
+      } else note(r.error === "wait for the running tasks to finish first" ? tRef.current.chatBusy : r.error || tRef.current.chatsFail);
+    } catch {
+      note(tRef.current.chatsFail);
+    }
+  };
 
   const newChat = async () => {
     try {
@@ -889,8 +959,20 @@ export default function VaelonShell() {
   };
   const atHome = view === "home" && !!token;
   const anyPanel = !!(billsPanel || calendarPanel || settingsPanel || chatsPanel || voicePanel || menu || help);
+  /** Close every side panel and sheet (a menu choice replaces what is open). */
+  const closePanels = () => {
+    setBillsPanel(null);
+    setCalendarPanel(false);
+    setSettingsPanel(false);
+    setChatsPanel(false);
+    setVoicePanel(false);
+    setMenu(null);
+    setHelp(null);
+    setSheet(null);
+  };
   const navItem = (key: string, icon: string, label: string, on: boolean, run: () => void, tip = label) => (
-    <button key={key} type="button" className={`nav ${on ? "on" : ""}`} data-tip={tip} aria-label={label} onClick={run}>
+    <button key={key} type="button" className={`nav ${on ? "on" : ""}`} data-tip={tip} aria-label={label}
+      onClick={() => { setRailOpen(false); closePanels(); run(); }}>
       <Icon name={icon} />
       <span className="nav-label">{label}</span>
     </button>
@@ -917,7 +999,7 @@ export default function VaelonShell() {
   ];
 
   return (
-    <main ref={shellRef} className={`shell ${fx.body} mode-${mode} ${split ? "split" : ""} ${conv ? "conv" : ""} ${noDot ? "no-dot" : ""} ${atHome ? "at-home" : ""}`}>
+    <main ref={shellRef} className={`shell ${fx.body} mode-${mode} ${split ? "split" : ""} ${conv ? "conv" : ""} ${noDot ? "no-dot" : ""} ${atHome ? "at-home" : ""} ${menuHover ? "rail-hover" : ""} ${railOpen ? "rail-open" : ""}`}>
       <div ref={stageRef} className="stage" />
       <div className="sky" />
       <div className={`tear ${fx.overlay ? "on " + fx.overlay : ""}`} />
@@ -931,6 +1013,11 @@ export default function VaelonShell() {
       </div>
 
       <header className="topbar">
+        {token && menuHover && (
+          <button type="button" className="menu-btn" aria-label={t.menu} aria-expanded={railOpen} aria-controls="vaelon-menu" onClick={() => { railByEdge.current = false; setRailOpen((o) => !o); }}>
+            <Icon name="menu" />
+          </button>
+        )}
         <div className="brand">
           <Mark size={26} />
           <span className="brand-name">Vaelon</span>
@@ -976,8 +1063,16 @@ export default function VaelonShell() {
       )}
 
       {token && (
-        <nav className="rail" aria-label={t.menu}>
-          <button type="button" className="nav add" data-tip={t.nav.add} aria-label={t.nav.add} onClick={() => setSheet("add")}>
+        <div className="rail-edge" aria-hidden />
+      )}
+      {token && (
+        <nav id="vaelon-menu" className="rail" aria-label={t.menu}
+          onKeyDown={(e) => {
+            if (e.key !== "Escape") return;
+            setRailOpen(false);
+            document.querySelector<HTMLElement>(".menu-btn")?.focus();
+          }}>
+          <button type="button" className="nav add" data-tip={t.nav.add} aria-label={t.nav.add} onClick={() => { setRailOpen(false); setSheet("add"); }}>
             <Icon name="plus" />
             <span className="nav-label">{t.nav.add}</span>
           </button>
@@ -1017,6 +1112,9 @@ export default function VaelonShell() {
           owner={owner}
           hello={greeting(t)}
           refresh={homeTick}
+          look={homeStyle}
+          suggest={suggest}
+          onOpenChat={(id) => void openChat(id)}
           working={tasks.length}
           asking={!!pending?.state?.approval}
           onAsk={(text) => void send(text)}
@@ -1074,7 +1172,7 @@ export default function VaelonShell() {
               <div className="welcome">
                 <h2>{greeting(t)}</h2>
                 <p>{t.hint}</p>
-                <div className="suggest">
+                {suggest && <div className="suggest">
                   {t.suggestions.map((s) => (
                     <button key={s} type="button" onClick={() => {
                       setInput(s);
@@ -1083,7 +1181,7 @@ export default function VaelonShell() {
                       {s}
                     </button>
                   ))}
-                </div>
+                </div>}
               </div>
             )}
             {lines.map((l) =>
@@ -1293,7 +1391,7 @@ export default function VaelonShell() {
         <ChatsPanel
           token={token}
           lang={lang}
-          onClose={() => setChatsPanel(false)}
+          onClose={() => { setChatsPanel(false); setHomeTick((n) => n + 1); }}
           onNote={note}
           onShow={(messages, fresh) => {
             setView("chat");

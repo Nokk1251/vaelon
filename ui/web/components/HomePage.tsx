@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { VaelonApi, type BillsOverview, type BudgetMonth, type CalEvent, type PayReminder } from "@/lib/vaelonApi";
+import { useEffect, useState, type ReactNode } from "react";
+import { VaelonApi, type BillsOverview, type BudgetMonth, type CalEvent, type ChatRow, type PayReminder } from "@/lib/vaelonApi";
 import type { Strings } from "@/lib/i18n";
+import type { HomeStyle } from "@/lib/prefs";
 import { category } from "@/lib/categories";
 import Icon from "./Icon";
+import MiniOrb from "./MiniOrb";
 import { money, tabAllowed, type MoneyTab } from "./BillsPanel";
 
 const DAY = 86_400_000;
@@ -12,7 +14,13 @@ const dayDiff = (a: string, b: string) => Math.round((Date.parse(a.slice(0, 10))
 const pad = (n: number) => String(n).padStart(2, "0");
 /** Today as YYYY-MM-DD in the LOCAL time zone (toISOString would give the UTC day). */
 const localDay = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const fill = (s: string, n: number) => s.replace("{n}", String(n));
+const fill = (s: string, n: number | string) => s.replace("{n}", String(n));
+/** Amounts in several currencies: "45.20 EUR + 10.00 USD". */
+const sum = (items: { amount: number; currency: string }[]) => {
+  const by: Record<string, number> = {};
+  for (const i of items) by[i.currency] = (by[i.currency] || 0) + i.amount;
+  return Object.entries(by).map(([c, v]) => money(v, c)).join(" + ");
+};
 
 /** A round icon in the colour of its category. */
 export function CatIcon({ name, size = 44 }: { name: string; size?: number }) {
@@ -25,15 +33,18 @@ export function CatIcon({ name, size = 44 }: { name: string; size?: number }) {
 }
 
 type Need = { key: string; cat: string; title: string; when: string; late: boolean; amount: string; plus?: boolean; open: () => void };
+type Ev = { ev: CalEvent; label: string };
 
-/** The home page: what needs you today, how this month's money looks, the budgets and what happened lately.
- *  It only reads. Every change happens in the sections (or by asking Vaelon), so nothing here can move money. */
+/** The home page. Four looks (Settings > Look and sound): the assistant and today (default), the assistant first,
+ *  Vaelon briefs you, or the money overview. It only READS: every change happens in the sections or by asking Vaelon,
+ *  so nothing here can move money or send anything. */
 export default function HomePage(props: {
   token: string; t: Strings; perms: string[] | null; owner: boolean; ready: boolean; hello: string; refresh: number;
-  working: number; asking: boolean;
+  look: HomeStyle; suggest: boolean; working: number; asking: boolean;
   onAsk: (text: string) => void; onChat: () => void; onMoney: (tab: MoneyTab) => void; onCalendar: () => void;
+  onOpenChat: (id: string) => void;
 }) {
-  const { token, t, perms, owner } = props;
+  const { token, t, perms, owner, look } = props;
   const h = t.homeP;
   const mayBudget = tabAllowed("budget", perms);
   const mayBills = tabAllowed("due", perms);
@@ -41,11 +52,14 @@ export default function HomePage(props: {
   const [month, setMonth] = useState<BudgetMonth | null>(null);
   const [bills, setBills] = useState<BillsOverview | null>(null);
   const [drafts, setDrafts] = useState<PayReminder[]>([]);
-  const [next, setNext] = useState<{ ev: CalEvent; label: string } | null>(null);
-  const [ask, setAsk] = useState("");
+  const [events, setEvents] = useState<Ev[] | null>(null); // null = not known (loading or failed)
+  const [chats, setChats] = useState<ChatRow[]>([]);
 
   useEffect(() => {
-    if (!owner) setNext(null); // the calendar is the owner's alone
+    if (!owner) {
+      setEvents(null); // the calendar and the conversations are the owner's alone
+      setChats([]);
+    }
     if (!props.ready) return; // who is here is not known yet: ask for nothing
     const api = new VaelonApi(token);
     let live = true;
@@ -54,82 +68,277 @@ export default function HomePage(props: {
     if (mayInvoices) api.payReminders().then((r) => live && setDrafts(r.drafts)).catch(() => undefined);
     if (owner) {
       api.calendar("", 7).then((c) => {
-        const now = Date.now();
+        const now = Date.now(), today = localDay(), next: Ev[] = [];
         for (const d of c.days)
-          for (const ev of d.events)
-            if (ev.all_day ? dayDiff(ev.start, localDay()) >= 0 : Date.parse(ev.start) >= now) {
-              if (live) setNext({ ev, label: d.label });
-              return;
-            }
-        if (live) setNext(null);
+          for (const ev of d.events) {
+            if (ev.start.slice(0, 10) !== d.date) continue; // an overnight / multi-day one: only on the day it starts
+            if (next.length < 3 && (ev.all_day ? dayDiff(ev.start, today) >= 0 : Date.parse(ev.start) >= now)) next.push({ ev, label: d.label });
+          }
+        if (live) setEvents(next);
       }).catch(() => undefined);
     }
     return () => {
       live = false;
     };
   }, [token, mayBudget, mayBills, mayInvoices, owner, props.ready, props.refresh]);
+  useEffect(() => {
+    if (!owner || !props.ready || look !== "today") return;
+    let live = true;
+    new VaelonApi(token).chats().then((c) => live && setChats(c.filter((x) => x.count > 0).slice(0, 3))).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [token, owner, look, props.ready, props.refresh]);
+  const [draft, setDraft] = useState(""); // what is typed in the message box (a suggestion fills it, never sends it)
+
+  // ---------- what the four looks share ----------
+  const today = bills?.today ?? localDay();
+  const lateBills = mayBills && bills ? bills.unpaid.filter((b) => b.overdue) : [];
+  const soonBills = mayBills && bills
+    ? bills.unpaid.filter((b) => !b.overdue && b.due && Number.isFinite(dayDiff(b.due, today)) && dayDiff(b.due, today) <= 7) : [];
+  const lateInvoices = mayInvoices && bills ? bills.invoices.filter((v) => v.status === "unpaid" && v.overdue) : [];
+  const ready = (id: string) => drafts.some((r) => r.invoice === id);
+  /** A sum of bills; "~" in front when one of them is only an estimate (the next bill of a series). */
+  const about = (list: { amount: number; currency: string; estimate: boolean }[]) => (list.some((b) => b.estimate) ? "~" : "") + sum(list);
+  const late = (n: number) => (n === 1 ? h.dayLate : fill(h.daysLate, n));
+  const names = (list: { vendor: string }[]) => list.slice(0, 2).map((b) => b.vendor).join(", ") + (list.length > 2 ? ` +${list.length - 2}` : "");
+  const when = (e: Ev) => (e.ev.all_day ? e.label : `${e.label} · ${e.ev.start.slice(11, 16)}`);
+  const limit = month?.total_limit ?? 0;
+  const budgetLine = mayBudget && month
+    ? limit
+      ? month.spent > limit
+        ? { text: fill(h.budgetOver, money(month.spent - limit, month.currency)), cls: "bad" }
+        : { text: fill(h.budgetLeft, money(limit - month.spent, month.currency)), cls: month.spent > limit * 0.85 ? "warn" : "good" }
+      : { text: fill(h.spentSoFar, money(month.spent, month.currency)), cls: "" }
+    : null;
 
   // what needs you: late or soon bills, clients who are late, the next appointment
   const needs: Need[] = [];
-  if (bills) {
-    const today = bills.today;
-    if (mayBills)
-      for (const b of [...bills.unpaid].sort((x, y) => x.due.localeCompare(y.due))) {
-        if (!b.due) continue; // no due date: nothing to remind of
-        const d = dayDiff(b.due, today);
-        if (!Number.isFinite(d) || (!b.overdue && d > 7)) continue;
-        needs.push({
-          key: "b" + b.id, cat: b.category || "other", title: b.vendor, late: b.overdue,
-          when: b.overdue ? fill(h.daysLate, -d) : d === 0 ? h.today : d === 1 ? h.tomorrow : fill(h.inDays, d),
-          amount: money(b.amount, b.currency), open: () => props.onMoney("due"),
-        });
-      }
-    if (mayInvoices)
-      for (const v of bills.invoices.filter((x) => x.status === "unpaid" && x.overdue)) {
-        const ready = drafts.some((r) => r.invoice === v.id);
-        needs.push({
-          key: "i" + v.id, cat: "invoice", title: h.owes.replace("{who}", v.client), late: true, plus: true,
-          when: fill(h.daysLate, -dayDiff(v.due, today)) + (ready ? ` · ${h.reminderReady}` : ""),
-          amount: money(v.total, v.currency), open: () => props.onMoney(ready ? "reminders" : "invoices"),
-        });
-      }
+  for (const b of [...lateBills, ...soonBills].sort((x, y) => x.due.localeCompare(y.due))) {
+    const d = dayDiff(b.due, today);
+    needs.push({
+      key: "b" + b.id, cat: b.category || "other", title: b.vendor, late: b.overdue,
+      when: b.overdue ? late(-d) : d === 0 ? h.today : d === 1 ? h.tomorrow : fill(h.inDays, d),
+      amount: money(b.amount, b.currency), open: () => props.onMoney("due"),
+    });
   }
-  if (owner && next) {
-    const time = next.ev.all_day ? next.label : `${next.label} · ${next.ev.start.slice(11, 16)}`;
-    needs.push({ key: "e" + next.ev.id, cat: "event", title: next.ev.title, when: time, late: false, amount: "", open: props.onCalendar });
+  for (const v of lateInvoices)
+    needs.push({
+      key: "i" + v.id, cat: "invoice", title: h.owes.replace("{who}", v.client), late: true, plus: true,
+      when: late(-dayDiff(v.due, today)) + (ready(v.id) ? ` · ${h.reminderReady}` : ""),
+      amount: money(v.total, v.currency), open: () => props.onMoney(ready(v.id) ? "reminders" : "invoices"),
+    });
+  if (owner && events?.[0]) needs.push({ key: "e" + events[0].ev.id + events[0].ev.start, cat: "event", title: events[0].ev.title, when: when(events[0]), late: false, amount: "", open: props.onCalendar });
+
+  const askBox = <AskBox t={t} value={draft} onChange={setDraft} onAsk={props.onAsk} onChat={props.onChat} big={look !== "money"} />;
+  const chips = props.suggest ? (
+    <div className={`home-chips ${look === "today" ? "left" : ""}`}>
+      {t.suggestions.filter((s) => owner || !/calendar|remind/i.test(s)).map((s) => (
+        <button type="button" key={s} onClick={() => {
+          setDraft(s);
+          setTimeout(() => document.querySelector<HTMLInputElement>(".home-ask input")?.focus(), 0);
+        }}>{s}</button>
+      ))}
+    </div>
+  ) : null;
+  const working = (props.working > 0 || props.asking) && (
+    <button type="button" className={`working ${props.asking ? "ask" : ""}`} onClick={props.onChat}>
+      <i /> {props.asking ? h.approval : `${h.working} · ${props.working}`}
+    </button>
+  );
+  const date = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  const hello = props.hello.replace(/\.$/, "");
+
+  // ---------- 1. the assistant first: the swarm, the question, a thin strip of "today" ----------
+  if (look === "assistant")
+    return (
+      <section className="home centred" aria-label={t.nav.home}>
+        <div className="home-in">
+          {working && <div className="working-row">{working}</div>}
+          <MiniOrb size={190} />
+          <h1>{hello}.</h1>
+          <p className="home-sub">{h.whatCanI}</p>
+          {askBox}
+          {chips}
+          {needs.length + (budgetLine ? 1 : 0) > 0 && (
+            <div className="home-pills">
+              {needs.slice(0, 4).map((n) => (
+                <button type="button" key={n.key} className="pill-x" onClick={n.open}>
+                  <CatIcon name={n.cat} size={30} />
+                  <span>{n.title} <small className={n.late ? "bad" : ""}>· {n.when}</small></span>
+                </button>
+              ))}
+              {budgetLine && (
+                <button type="button" className="pill-x" onClick={() => props.onMoney("budget")}>
+                  <CatIcon name="income" size={30} />
+                  <span>{h.budgets} <small className={budgetLine.cls}>· {budgetLine.text}</small></span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+    );
+
+  // ---------- 3. Vaelon briefs you: a few sentences in its own words, with buttons to act on them ----------
+  if (look === "brief") {
+    const said: ReactNode[] = [];
+    if (owner && events)
+      said.push(events[0] ? (
+        <p key="cal">{h.briefNext} <b>{events[0].ev.title}</b>, <span className="home-hl">{when(events[0])}</span>.
+          {events[1] && <> {h.briefThen} <b>{events[1].ev.title}</b>, {when(events[1])}.</>}</p>
+      ) : <p key="cal">{h.briefFree}</p>);
+    if (mayBills && bills)
+      said.push(lateBills.length || soonBills.length ? (
+        <p key="bills">
+          {lateBills.length > 0 && <><span className="home-hl bad">{fill(lateBills.length === 1 ? h.briefLate1 : h.briefLateN, lateBills.length)}</span> ({about(lateBills)}). </>}
+          {soonBills.length > 0 && <>{fill(soonBills.length === 1 ? h.briefSoon1 : h.briefSoonN, soonBills.length)} ({about(soonBills)}).</>}
+        </p>
+      ) : <p key="bills">{h.briefNoBills}</p>);
+    if (lateInvoices.length)
+      said.push(lateInvoices.length === 1 ? (
+        <p key="inv"><b>{lateInvoices[0].client}</b> {h.briefOwes} <span className="home-hl good">{money(lateInvoices[0].total, lateInvoices[0].currency)}</span>
+          {ready(lateInvoices[0].id) ? ` ${h.briefReminder}` : "."}</p>
+      ) : <p key="inv">{fill(h.briefOwesN, new Set(lateInvoices.map((v) => v.client)).size)} <span className="home-hl good">{sum(lateInvoices.map((v) => ({ amount: v.total, currency: v.currency })))}</span>.</p>);
+    if (budgetLine) said.push(<p key="bud">{budgetLine.text}.</p>);
+    return (
+      <section className="home" aria-label={t.nav.home}>
+        <div className="home-in brief-in">
+          <div className="hello">
+            <div>
+              <div className="hello-date">{date}</div>
+              <h1>{hello}.</h1>
+            </div>
+            {working}
+          </div>
+          <div className="brief-say">
+            <MiniOrb size={56} />
+            <div className="brief-bubble">{said.length ? said : <p>{h.whatCanI}</p>}</div>
+          </div>
+          <div className="brief-acts">
+            {lateBills.length > 0 && <button type="button" onClick={() => props.onMoney("due")}>{h.actLate}</button>}
+            {lateInvoices.some((v) => ready(v.id)) && <button type="button" onClick={() => props.onMoney("reminders")}>{h.actReminder}</button>}
+            {owner && <button type="button" onClick={props.onCalendar}>{h.actCalendar}</button>}
+            {mayBudget && <button type="button" onClick={() => props.onMoney("budget")}>{h.actBudget}</button>}
+          </div>
+          {askBox}
+          {chips}
+        </div>
+      </section>
+    );
   }
 
+  // ---------- 2. the assistant and today: the question on the left, today's calendar and money on the right ----------
+  if (look === "today")
+    return (
+      <section className="home" aria-label={t.nav.home}>
+        <div className="home-in wide">
+          <div className="today-grid">
+            <div>
+              <div className="hello">
+                <div className="hello-orb">
+                  <MiniOrb size={110} />
+                  <div>
+                    <div className="hello-date">{date}</div>
+                    <h1>{hello}.</h1>
+                    <p className="home-sub left">{h.whatCanI}</p>
+                  </div>
+                </div>
+                {working}
+              </div>
+              {askBox}
+              {chips}
+              {owner && chats.length > 0 && (
+                <div className="home-convs">
+                  <div className="label-x">{h.pickUp}</div>
+                  {chats.map((c) => (
+                    <button type="button" key={c.id} className="home-conv" onClick={() => props.onOpenChat(c.id)}>
+                      <span className="cat-ic plain"><Icon name="chats" size={18} /></span>
+                      <span className="row-t">
+                        <b>{c.title || t.chatUntitled}</b>
+                        <small>{new Date(c.updated * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · {c.count === 1 ? h.message1 : fill(h.messages, c.count)}</small>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <aside className="today-col" aria-label={h.todayTitle}>
+              <div className="label-x">{h.todayTitle}</div>
+              {owner && (
+                <div className="tcard">
+                  <h3>{t.nav.calendar} <button type="button" onClick={props.onCalendar}>{h.open}</button></h3>
+                  {events?.length === 0 && <p className="tmuted">{h.briefFree}</p>}
+                  {events === null && <p className="tmuted">{h.calUnknown}</p>}
+                  {events?.map((e) => (
+                    <div className="tli" key={e.ev.id + e.ev.start}>
+                      <CatIcon name="event" size={36} />
+                      <span className="row-t"><b>{e.ev.title}</b><small>{when(e)}</small></span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {(mayBills || mayInvoices || mayBudget) && (
+                <div className="tcard">
+                  <h3>{h.money} {mayBills && <button type="button" onClick={() => props.onMoney("due")}>{h.open}</button>}</h3>
+                  {lateBills.length > 0 && (
+                    <button type="button" className="tli" onClick={() => props.onMoney("due")}>
+                      <CatIcon name={lateBills[0].category || "other"} size={36} />
+                      <span className="row-t"><b>{fill(lateBills.length === 1 ? h.briefLate1 : h.briefLateN, lateBills.length)}</b><small>{names(lateBills)}</small></span>
+                      <span className="row-amt bad">{about(lateBills)}</span>
+                    </button>
+                  )}
+                  {soonBills.length > 0 && (
+                    <button type="button" className="tli" onClick={() => props.onMoney("due")}>
+                      <CatIcon name={soonBills[0].category || "other"} size={36} />
+                      <span className="row-t"><b>{fill(soonBills.length === 1 ? h.briefSoon1 : h.briefSoonN, soonBills.length)}</b><small>{names(soonBills)}</small></span>
+                      <span className="row-amt">{about(soonBills)}</span>
+                    </button>
+                  )}
+                  {lateInvoices.length > 0 && (
+                    <button type="button" className="tli" onClick={() => props.onMoney(lateInvoices.some((v) => ready(v.id)) ? "reminders" : "invoices")}>
+                      <CatIcon name="invoice" size={36} />
+                      <span className="row-t">
+                        <b>{lateInvoices.length === 1 ? h.owes.replace("{who}", lateInvoices[0].client) : fill(h.briefOwesN, new Set(lateInvoices.map((v) => v.client)).size)}</b>
+                        <small>{lateInvoices.some((v) => ready(v.id)) ? h.reminderReady : h.late}</small>
+                      </span>
+                      <span className="row-amt plus">{sum(lateInvoices.map((v) => ({ amount: v.total, currency: v.currency })))}</span>
+                    </button>
+                  )}
+                  {month && budgetLine && (
+                    <button type="button" className="tli col" onClick={() => props.onMoney("budget")}>
+                      <span className="tli-row">
+                        <CatIcon name="income" size={36} />
+                        <span className="row-t"><b>{h.budgets}</b><small className={budgetLine.cls}>{budgetLine.text}</small></span>
+                      </span>
+                      {limit > 0 && (
+                        <span className="track"><span className={`fill ${month.spent > limit ? "over" : month.spent > limit * 0.85 ? "near" : ""}`}
+                          style={{ width: `${Math.min(100, (month.spent / limit) * 100)}%`, ["--c" as string]: "var(--ok)" }} /></span>
+                      )}
+                    </button>
+                  )}
+                  {!lateBills.length && !soonBills.length && !lateInvoices.length && !month && <p className="tmuted">{h.nothingNeeds}</p>}
+                </div>
+              )}
+            </aside>
+          </div>
+        </div>
+      </section>
+    );
+
+  // ---------- 4. the money overview ----------
   return (
     <section className="home" aria-label={t.nav.home}>
       <div className="home-in">
         <div className="hello">
           <div>
-            <div className="hello-date">{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</div>
-            <h1>{props.hello.replace(/\.$/, "")}</h1>
+            <div className="hello-date">{date}</div>
+            <h1>{hello}</h1>
           </div>
-          {(props.working > 0 || props.asking) && (
-            <button type="button" className={`working ${props.asking ? "ask" : ""}`} onClick={props.onChat}>
-              <i /> {props.asking ? h.approval : `${h.working} · ${props.working}`}
-            </button>
-          )}
+          {working}
         </div>
-
-        <form
-          className="home-ask"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const text = ask.trim();
-            if (!text) return props.onChat();
-            props.onAsk(text);
-            setAsk("");
-          }}
-        >
-          <Icon name="examples" />
-          <input value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={h.ask} aria-label={h.ask} />
-          <button type="submit" className="go" aria-label={t.send}>
-            <Icon name="send" size={18} />
-          </button>
-        </form>
+        {askBox}
+        {chips}
 
         {mayBudget && month && <MonthCard t={t} m={month} onOpen={() => props.onMoney("budget")} />}
 
@@ -210,6 +419,29 @@ export default function HomePage(props: {
         {!mayBudget && !mayBills && !mayInvoices && <p className="home-empty">{h.noMoney}</p>}
       </div>
     </section>
+  );
+}
+
+/** The message box of the Home page: Enter sends to the chat; an empty Enter just opens the chat. */
+function AskBox({ t, value: ask, onChange: setAsk, onAsk, onChat, big }: { t: Strings; value: string; onChange: (s: string) => void;
+  onAsk: (s: string) => void; onChat: () => void; big: boolean }) {
+  return (
+    <form
+      className={`home-ask ${big ? "big" : ""}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const text = ask.trim();
+        if (!text) return onChat();
+        onAsk(text);
+        setAsk("");
+      }}
+    >
+      <Icon name="examples" />
+      <input value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={t.homeP.ask} aria-label={t.homeP.ask} />
+      <button type="submit" className="go" aria-label={t.send}>
+        <Icon name="send" size={18} />
+      </button>
+    </form>
   );
 }
 

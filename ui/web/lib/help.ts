@@ -9,7 +9,9 @@ export const HELP: HelpSection[] = [
     title: "Getting started",
     body: `Vaelon is an assistant that runs on **your** computer. Type what you want in the command box, or talk to it.
 
-- **☰ Menu**: example requests you can click, every tool, skill and command.
+- **Home**: Vaelon opens on Home: ask anything in its message box, see today's calendar and money. Settings > Look and sound picks its look (*Assistant and today*, *Assistant first*, *Vaelon briefs you* or *Money overview*) and can hide the example questions.
+- **The menu** (Home, Chat, Paying, Getting paid, Planning, Calendar, Business...) slides out when the mouse reaches the left edge of the window, or with the menu button at the top left. Settings > Look and sound can keep it always visible. On a phone it is the bar at the bottom.
+- **Examples**: example requests you can click, every tool, skill and command.
 - **Slash commands**: type \`/help\`, \`/new\`, \`/chats\`, \`/calendar\`, \`/budget\`, \`/settings\`... in the command box.
 - **Several tasks at once**: send a new request while one is running. Up to four run at the same time. Click a task's label to see its steps or stop it.
 - **Undo**: say *"undo"* to take back the last change Vaelon made (a file, a bill, a contact...).
