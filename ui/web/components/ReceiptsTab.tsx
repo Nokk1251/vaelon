@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { VaelonApi, type MadeFile, type ReceiptPreview, type ReceiptsOverview } from "@/lib/vaelonApi";
 import type { Strings } from "@/lib/i18n";
 import { money } from "./BillsPanel";
+import { monthName } from "@/lib/locale";
 
 type Draft = ReceiptPreview & { refused?: string; edit: { shop: string; amount: string; currency: string; date: string; vat: string; category: string;
   number: string } };
@@ -178,7 +179,7 @@ export default function ReceiptsTab(props: { token: string; t: Strings; onNote: 
         <span className="small">{t.rcptKept}</span>
         <input type="month" aria-label={t.rcptMonth} value={month} max={thisMonth()} onChange={(e) => e.target.value && setMonth(e.target.value)} />
       </div>
-      {data.receipts.length === 0 ? <p className="muted">{t.rcptNone.replace("{m}", data.label)}</p> : data.receipts.map((r) => (
+      {data.receipts.length === 0 ? <p className="muted">{t.rcptNone.replace("{m}", monthName(data.month))}</p> : data.receipts.map((r) => (
         <div key={r.id} className="billrow">
           <span className="billwho"><b>{r.shop}</b> <em>· {r.category}</em></span>
           <span className="billsum">{money(r.amount, r.currency)}</span>

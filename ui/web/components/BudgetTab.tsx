@@ -6,6 +6,7 @@ import type { Strings } from "@/lib/i18n";
 import { money } from "./BillsPanel";
 import CatIcon from "./CatIcon";
 import Icon from "./Icon";
+import { monthName } from "@/lib/locale";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const thisMonth = () => {
@@ -104,7 +105,7 @@ export default function BudgetTab(props: { token: string; t: Strings; onNote: (s
     <>
       <div className="calnav">
         <button type="button" className="btn ghost" onClick={() => setMonth(shift(month, -1))} aria-label={t.calEarlier}>‹</button>
-        <button type="button" className="btn ghost" onClick={() => setMonth(thisMonth())}>{data.label}</button>
+        <button type="button" className="btn ghost" onClick={() => setMonth(thisMonth())}>{monthName(data.month)}</button>
         <button type="button" className="btn ghost" onClick={() => setMonth(shift(month, 1))} aria-label={t.calLater}>›</button>
         <span className="grow" />
         <select aria-label={t.budgetCurrency} value={cur} disabled={busy} title={t.budgetCurrency}

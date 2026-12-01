@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { VaelonApi, type ChatMessage, type ChatRow } from "@/lib/vaelonApi";
 import { STRINGS, type Lang } from "@/lib/i18n";
+import { locale } from "@/lib/locale";
 
 function when(ts: number, t: (typeof STRINGS)["en"]): string {
   const min = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
   if (min < 1) return t.chatNow;
-  if (min < 60) return `${min} ${t.chatMin}`;
-  if (min < 60 * 24) return `${Math.round(min / 60)} ${t.chatHours}`;
-  return new Date(ts * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  if (min < 60) return t.chatMin.replace("{n}", String(min));
+  if (min < 60 * 24) return t.chatHours.replace("{n}", String(Math.round(min / 60)));
+  return new Date(ts * 1000).toLocaleDateString(locale(), { day: "numeric", month: "short" });
 }
 
 /** Your conversations: start a new one, go back to an old one, rename or delete. Stored encrypted on this PC. */

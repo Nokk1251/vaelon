@@ -11,7 +11,8 @@ import { EarlyText, Stopwatch, speedOn, warmUp } from "@/lib/speed";
 import { Speaker, speakable } from "@/lib/speech";
 import { startLive, type LiveHandle } from "@/lib/live";
 import { API_BASE, VaelonApi, type JobState } from "@/lib/vaelonApi";
-import { STRINGS } from "@/lib/i18n";
+import { STRINGS, resolveLang } from "@/lib/i18n";
+import { watchPrefs } from "@/lib/prefs";
 
 const TOKEN_KEY = "vaelon_api_token";
 const LIVE_KEY = "vaelon_live_on";
@@ -20,7 +21,14 @@ type Phase = "start" | "listen" | "hear" | "think" | "see" | "speak" | "muted" |
 type Desk = { pywebview?: { api?: { mini?: (on: boolean) => Promise<boolean> } } };
 
 export default function MiniShell() {
-  const t = STRINGS.en;
+  // English first (as the prerendered page), then the chosen language once drawn; it also follows a change made in the
+  // main window (watchPrefs hears the other window's storage event)
+  const [t, setT] = useState(STRINGS.en);
+  useEffect(() => watchPrefs((p) => {
+    const l = resolveLang(p.lang);
+    setT(STRINGS[l]);
+    document.documentElement.lang = l;
+  }), []);
   const orbRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLElement>(null);
   const swarmRef = useRef<SwarmApi | null>(null);

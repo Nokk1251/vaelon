@@ -11,7 +11,8 @@ import { Speaker } from "@/lib/speech";
 import { API_BASE, VaelonApi, apiReachable, type Attachment, type ChatMessage, type JobState, type MadeFile, type Settings } from "@/lib/vaelonApi";
 import FileCard from "./FileCard";
 import MenuPanel, { type MenuTab } from "./MenuPanel";
-import { STRINGS, type Strings } from "@/lib/i18n";
+import { STRINGS, resolveLang, type Lang, type Strings } from "@/lib/i18n";
+import { setLocale } from "@/lib/locale";
 import VoicePanel from "./VoicePanel";
 import SettingsPanel, { type Section as SettingsSection } from "./SettingsPanel";
 import HelpPanel from "./HelpPanel";
@@ -168,8 +169,12 @@ export default function VaelonShell() {
   const [voiceOn, setVoiceOn] = useState(false);
   const [ttsMode, setTtsMode] = useState<"NEURAL" | "BROWSER">("BROWSER");
   const [mode, setMode] = useState<SwarmMode>("idle");
-  const lang = "en" as const;
+  const [lang, setLang] = useState<Lang>("en"); // Settings > Look and sound > Interface language
   const t = STRINGS[lang];
+  setLocale(t.locale); // before the children draw: money() and the date helpers follow the language
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
   const tRef = useRef<Strings>(t);
   tRef.current = t;
   const [thinkIdx, setThinkIdx] = useState(0);
@@ -261,6 +266,7 @@ export default function VaelonShell() {
       setVoiceGlitch(p.glitchVoice);
       setNoDot(!p.avatarDot);
       setHomeStyle(p.homeStyle);
+      setLang(resolveLang(p.lang));
       setSuggest(p.suggestions);
       setMenuHover(p.menuHover);
     });
@@ -1252,7 +1258,7 @@ export default function VaelonShell() {
                 </div>
               ))}
             {solo && !solo.state?.partial && (
-              <p className="msg vaelon thinking" aria-label="Vaelon is thinking">
+              <p className="msg vaelon thinking" aria-label={t.thinkingLabel}>
                 <span />
                 <span />
                 <span />

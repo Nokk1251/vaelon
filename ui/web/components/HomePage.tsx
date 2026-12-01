@@ -9,6 +9,7 @@ import CatIcon from "./CatIcon";
 import Icon from "./Icon";
 import MiniOrb from "./MiniOrb";
 import { money, tabAllowed, type MoneyTab } from "./BillsPanel";
+import { locale, monthName } from "@/lib/locale";
 
 const DAY = 86_400_000;
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(a.slice(0, 10)) - Date.parse(b.slice(0, 10))) / DAY);
@@ -24,7 +25,7 @@ const sum = (items: { amount: number; currency: string }[]) => {
 };
 
 type Need = { key: string; cat: string; title: string; when: string; late: boolean; amount: string; plus?: boolean; open: () => void };
-type Ev = { ev: CalEvent; label: string };
+type Ev = { ev: CalEvent; day: string };
 
 /** The home page. Four looks (Settings > Look and sound): the assistant and today (default), the assistant first,
  *  Vaelon briefs you, or the money overview. It only READS: every change happens in the sections or by asking Vaelon,
@@ -63,7 +64,7 @@ export default function HomePage(props: {
         for (const d of c.days)
           for (const ev of d.events) {
             if (ev.start.slice(0, 10) !== d.date) continue; // an overnight / multi-day one: only on the day it starts
-            if (next.length < 3 && (ev.all_day ? dayDiff(ev.start, today) >= 0 : Date.parse(ev.start) >= now)) next.push({ ev, label: d.label });
+            if (next.length < 3 && (ev.all_day ? dayDiff(ev.start, today) >= 0 : Date.parse(ev.start) >= now)) next.push({ ev, day: d.date });
           }
         if (live) setEvents(next);
       }).catch(() => undefined);
@@ -93,7 +94,15 @@ export default function HomePage(props: {
   const about = (list: { amount: number; currency: string; estimate: boolean }[]) => (list.some((b) => b.estimate) ? "~" : "") + sum(list);
   const late = (n: number) => (n === 1 ? h.dayLate : fill(h.daysLate, n));
   const names = (list: { vendor: string }[]) => list.slice(0, 2).map((b) => b.vendor).join(", ") + (list.length > 2 ? ` +${list.length - 2}` : "");
-  const when = (e: Ev) => (e.ev.all_day ? e.label : `${e.label} · ${e.ev.start.slice(11, 16)}`);
+  const dayName = (iso: string) => {
+    const now = localDay();
+    if (iso === now) return t.today;
+    const d = new Date(`${now}T12:00`);
+    d.setDate(d.getDate() + 1);
+    if (iso === localDay(d)) return t.tomorrow;
+    return new Date(`${iso}T12:00`).toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
+  };
+  const when = (e: Ev) => (e.ev.all_day ? dayName(e.day) : `${dayName(e.day)} · ${e.ev.start.slice(11, 16)}`);
   const limit = month?.total_limit ?? 0;
   const budgetLine = mayBudget && month
     ? limit
@@ -137,7 +146,7 @@ export default function HomePage(props: {
       <i /> {props.asking ? h.approval : `${h.working} · ${props.working}`}
     </button>
   );
-  const date = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  const date = new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
   const hello = props.hello.replace(/\.$/, "");
 
   // ---------- 1. the assistant first: the swarm, the question, a thin strip of "today" ----------
@@ -247,7 +256,7 @@ export default function HomePage(props: {
                       <span className="cat-ic plain"><Icon name="chats" size={18} /></span>
                       <span className="row-t">
                         <b>{c.title || t.chatUntitled}</b>
-                        <small>{new Date(c.updated * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · {c.count === 1 ? h.message1 : fill(h.messages, c.count)}</small>
+                        <small>{new Date(c.updated * 1000).toLocaleDateString(locale(), { day: "numeric", month: "short" })} · {c.count === 1 ? h.message1 : fill(h.messages, c.count)}</small>
                       </span>
                     </button>
                   ))}
@@ -459,7 +468,7 @@ function MonthCard({ t, m, onOpen }: { t: Strings; m: BudgetMonth; onOpen: () =>
   return (
     <button type="button" className="month" onClick={onOpen}>
       <span className="month-top">
-        <span>{m.label}</span>
+        <span>{monthName(m.month)}</span>
         {status && <span className={`tagx ${status[0]}`}>{status[1]}</span>}
       </span>
       <span className="month-big">{money(limit ? limit - m.spent : m.spent, m.currency)}</span>

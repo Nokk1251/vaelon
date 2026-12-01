@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { VaelonApi, readNumber, type MadeFile, type Quote, type QuotesOverview } from "@/lib/vaelonApi";
 import type { Strings } from "@/lib/i18n";
 import { money } from "./BillsPanel";
+import { locale } from "@/lib/locale";
+import { LANG_NAMES } from "@/lib/i18n";
 
 type Line = { desc: string; qty: string; price: string };
 const sums = (t: Record<string, number>) =>
@@ -11,7 +13,7 @@ const sums = (t: Record<string, number>) =>
     .sort()
     .map(([cur, c]) => money(c, cur))
     .join(" + ") || money(0, "EUR");
-const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(locale(), { day: "numeric", month: "short" });
 
 /** Getting paid > Quotes (issue #43): offers to clients with their own Q-000001 numbers. Sent / declined mark the state;
  *  "Accept" makes the invoice with the same lines (asked here first) and moves a linked deal to won. */
@@ -24,7 +26,7 @@ export default function QuotesTab(props: { token: string; t: Strings; onNote: (s
   const [asking, setAsking] = useState<{ id: string; what: "accept" | "delete" } | null>(null);
   const [client, setClient] = useState({ name: "", address: "" });
   const [lines, setLines] = useState<Line[]>([{ desc: "", qty: "1", price: "" }]);
-  const [form, setForm] = useState({ vat: "", days: 30, deal: "", lang: "en" as "en" | "bg" });
+  const [form, setForm] = useState({ vat: "", days: 30, deal: "", lang: (t.locale.startsWith("bg") ? "bg" : "en") as "en" | "bg" });
 
   const load = useCallback(async () => {
     try {
@@ -180,8 +182,8 @@ export default function QuotesTab(props: { token: string; t: Strings; onNote: (s
               {[7, 14, 30, 60, 90].map((d) => <option key={d} value={d}>{t.quoteValidDays.replace("{n}", String(d))}</option>)}
             </select>
             <select aria-label={t.invLang} value={form.lang} className="lang" onChange={(e) => setForm({ ...form, lang: e.target.value as "en" | "bg" })}>
-              <option value="en">English</option>
-              <option value="bg">Bulgarian</option>
+              <option value="en">{LANG_NAMES.en}</option>
+              <option value="bg">{LANG_NAMES.bg}</option>
             </select>
           </div>
           <div className="calrow">

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePage } from "@/lib/usePage";
 import Icon from "./Icon";
 import { VaelonApi, type KeyRow, type ModelPreset, type Settings, type SettingsChange } from "@/lib/vaelonApi";
-import { STRINGS, type Lang, type Strings } from "@/lib/i18n";
+import { LANGS, LANG_NAMES, STRINGS, type Lang, type Strings } from "@/lib/i18n";
 import GetOllama from "./GetOllama";
 import ModelPicker from "./ModelPicker";
 import UpdateCheck from "./UpdateCheck";
@@ -312,6 +312,14 @@ export default function SettingsPanel(props: { token: string; lang: Lang; start?
               )}
               {sec === "look" && (
               <>
+              <label className="field-line">
+                <span>{t.lookLang}</span>
+                <select value={prefs.lang} onChange={(e) => keep({ ...readPrefs(), lang: e.target.value as Lang | "auto" })}>
+                  <option value="auto">{t.lookLangAuto}</option>
+                  {LANGS.map((l) => <option key={l} value={l} lang={l}>{LANG_NAMES[l]}</option>)}
+                </select>
+              </label>
+              <p className="muted small">{t.lookLangNote}</p>
               <label className="field-line">
                 <span>{t.lookHome}</span>
                 <select value={prefs.homeStyle} onChange={(e) => keep({ ...readPrefs(), homeStyle: e.target.value as HomeStyle })}>
