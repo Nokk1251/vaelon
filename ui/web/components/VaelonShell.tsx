@@ -184,7 +184,9 @@ export default function VaelonShell() {
   const [section, setSection] = useState<Section>("pay"); // the section the money panel shows
   const [view, setViewState] = useState<"home" | "chat">("home"); // the home page or the conversation (#chat)
   const [sheet, setSheet] = useState<"add" | "more" | null>(null); // the + sheet, or "More" on the phone
-  const [homeTick, setHomeTick] = useState(0); // the home page reads its numbers again when this changes
+  const [homeTick, setHomeTick] = useState(0);
+  const [startAdd, setStartAdd] = useState(false); // the money page opens with its "new" form open (the + sheet)
+  const [addTick, setAddTick] = useState(0); // the home page reads its numbers again when this changes
   useEffect(() => {
     const read = () => setViewState(window.location.hash === "#chat" ? "chat" : "home");
     read();
@@ -937,7 +939,7 @@ export default function VaelonShell() {
   const perms = company?.enabled ? company.perms : null;
   const sectionOpen = (s: Section) => SECTIONS[s].some((id) => tabAllowed(id, perms));
   /** Open the money panel on a tab, inside the section that holds it (Paying, Getting paid ...). */
-  function openMoney(tab: MoneyTab) {
+  function openMoney(tab: MoneyTab, add = false) {
     if (!tabAllowed(tab, perms)) {
       setSheet(null);
       return note(t.nav.notAllowed);
@@ -945,6 +947,8 @@ export default function VaelonShell() {
     const s = (Object.keys(SECTIONS) as Section[]).find((k) => (SECTIONS[k] as readonly MoneyTab[]).includes(tab)) ?? "pay";
     setSection(s);
     setBillsPanel(tab);
+    setStartAdd(add);
+    if (add) setAddTick((n) => n + 1); // a new page even when this section is already open, so the form opens
     setSheet(null);
   }
   const openSection = (s: Section) => openMoney(SECTIONS[s].find((id) => tabAllowed(id, perms)) ?? SECTIONS[s][0]);
@@ -979,8 +983,8 @@ export default function VaelonShell() {
   );
   const may = (p: string) => !perms || perms.includes(p);
   const addItems: PickItem[] = [
-    ...(tabAllowed("due", perms) && may("bills.write") ? [{ key: "bill", label: t.addSheet.bill, cat: "electricity", onPick: () => openMoney("due") }] : []),
-    ...(tabAllowed("budget", perms) && may("budget.write") ? [{ key: "exp", label: t.addSheet.expense, cat: "groceries", onPick: () => openMoney("budget") }] : []),
+    ...(tabAllowed("due", perms) && may("bills.write") ? [{ key: "bill", label: t.addSheet.bill, cat: "electricity", onPick: () => openMoney("due", true) }] : []),
+    ...(tabAllowed("budget", perms) && may("budget.write") ? [{ key: "exp", label: t.addSheet.expense, cat: "groceries", onPick: () => openMoney("budget", true) }] : []),
     ...(tabAllowed("receipts", perms) && may("budget.write") ? [{ key: "rec", label: t.addSheet.receipt, cat: "taxes & fees", onPick: () => openMoney("receipts") }] : []),
     ...(tabAllowed("invoices", perms) && may("invoices.write") ? [{ key: "inv", label: t.addSheet.invoice, cat: "invoice", onPick: () => openMoney("invoices") }] : []),
     ...(tabAllowed("quotes", perms) && may("quotes.write") ? [{ key: "quo", label: t.addSheet.quote, cat: "subscriptions", onPick: () => openMoney("quotes") }] : []),
@@ -999,7 +1003,7 @@ export default function VaelonShell() {
   ];
 
   return (
-    <main ref={shellRef} className={`shell ${fx.body} mode-${mode} ${split ? "split" : ""} ${conv ? "conv" : ""} ${noDot ? "no-dot" : ""} ${atHome ? "at-home" : ""} ${menuHover ? "rail-hover" : ""} ${railOpen ? "rail-open" : ""}`}>
+    <main ref={shellRef} className={`shell ${fx.body} mode-${mode} ${split ? "split" : ""} ${conv ? "conv" : ""} ${noDot ? "no-dot" : ""} ${atHome ? "at-home" : ""} ${billsPanel && token ? "covered" : ""} ${menuHover ? "rail-hover" : ""} ${railOpen ? "rail-open" : ""}`}>
       <div ref={stageRef} className="stage" />
       <div className="sky" />
       <div className={`tear ${fx.overlay ? "on " + fx.overlay : ""}`} />
@@ -1102,7 +1106,7 @@ export default function VaelonShell() {
         </nav>
       )}
 
-      {atHome && (
+      {atHome && !billsPanel && (
         <HomePage
           key={`${person ?? "?"}|${company?.workspace?.id ?? ""}`}
           ready={company !== null}
@@ -1167,7 +1171,7 @@ export default function VaelonShell() {
 
       {token && (
         <>
-          <section className="stream" ref={logRef} aria-live="polite">
+          <section className="stream" ref={logRef} aria-live="polite" inert={!!billsPanel}>
             {lines.length === 0 && !busy && (
               <div className="welcome">
                 <h2>{greeting(t)}</h2>
@@ -1248,7 +1252,7 @@ export default function VaelonShell() {
           )}
 
           {clips.length > 0 && (
-            <div className="clips" title={t.attachHint}>
+            <div className="clips" title={t.attachHint} inert={!!billsPanel}>
               {clips.map((c) => (
                 <span key={c.path} className="clip">
                   📎 {short(c.name, 28)}
@@ -1261,6 +1265,7 @@ export default function VaelonShell() {
           )}
           <form
             className={`command ${dropping ? "dropping" : ""}`}
+            inert={!!billsPanel}
             onSubmit={(e) => {
               e.preventDefault();
               void send();
@@ -1381,7 +1386,8 @@ export default function VaelonShell() {
       )}
       {token && company?.locked && <SignIn token={token} t={t} state={company} onDone={setCompany} />}
       {billsPanel && token && (
-        <BillsPanel key={section} token={token} lang={lang} tab={billsPanel} perms={perms} only={[...SECTIONS[section]]}
+        <BillsPanel key={`${section}-${addTick}`} token={token} lang={lang} tab={billsPanel} perms={perms} only={[...SECTIONS[section]]}
+          startAdding={startAdd}
           title={t.nav[section]} onCompany={setCompany} onClose={() => { setBillsPanel(null); setHomeTick((n) => n + 1); }} onNote={note} />
       )}
       {calendarPanel && token && (

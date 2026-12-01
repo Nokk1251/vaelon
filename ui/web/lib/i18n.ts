@@ -107,7 +107,8 @@ const EN = {
   // bills and invoices
   // the sections (navigation rail on the desktop, bottom bar on the phone)
   nav: { home: "Home", chat: "Chat", pay: "Paying", get: "Getting paid", plan: "Planning", calendar: "Calendar",
-    biz: "Business", more: "More", add: "New", voice: "Voice", examples: "Examples", bar: "Sections",
+    biz: "Business", more: "More", add: "New", voice: "Voice", examples: "Examples", bar: "Sections", back: "Back",
+    newBill: "New bill", newExpense: "New entry", hideForm: "Hide the form",
     notAllowed: "Your role cannot open that part." },
   // the home page
   homeP: {

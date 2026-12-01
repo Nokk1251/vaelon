@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { VaelonApi, type BudgetMonth } from "@/lib/vaelonApi";
 import type { Strings } from "@/lib/i18n";
 import { money } from "./BillsPanel";
+import CatIcon from "./CatIcon";
+import Icon from "./Icon";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const thisMonth = () => {
@@ -22,11 +24,17 @@ const today = () => {
 
 /** One month of the budget: income, spending per category against its limit, the entries. Paid bills count as
  *  spending by themselves. Nothing here moves money - it is a record you keep. */
-export default function BudgetTab(props: { token: string; t: Strings; onNote: (s: string) => void }) {
+export default function BudgetTab(props: { token: string; t: Strings; onNote: (s: string) => void; startAdding?: boolean }) {
   const { token, t, onNote } = props;
   const [month, setMonth] = useState(thisMonth());
   const [data, setData] = useState<BudgetMonth | null>(null);
   const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(!!props.startAdding); // the entry form only when asked for
+  useEffect(() => {
+    const shut = () => setAdding(false); // Esc on the page closes the form first
+    window.addEventListener("vaelon-close-forms", shut);
+    return () => window.removeEventListener("vaelon-close-forms", shut);
+  }, []);
   const [entry, setEntry] = useState({ kind: "expense" as "expense" | "income", amount: "", currency: "", category: "", note: "", date: today() });
   const [limit, setLimit] = useState({ category: "total", amount: "" });
   const [statement, setStatement] = useState<{ path: string; name: string; text: string } | null>(null); // previewed, not imported yet
@@ -110,6 +118,7 @@ export default function BudgetTab(props: { token: string; t: Strings; onNote: (s
       </p>
       {data.total_limit ? (
         <div className="budrow">
+          <CatIcon name="total" size={34} />
           <span className="budcat">{t.budgetTotal}</span>
           {bar(data.spent, data.total_limit)}
           <span className="budsum">{m(data.spent)} / {m(data.total_limit)}</span>
@@ -118,7 +127,12 @@ export default function BudgetTab(props: { token: string; t: Strings; onNote: (s
         </div>
       ) : null}
 
-      <form className="calform" onSubmit={(e) => {
+      <div className="mpage-tools">
+        <button type="button" className={`btn ${adding ? "ghost" : ""}`} onClick={() => setAdding((a) => !a)} aria-expanded={adding}>
+          {adding ? t.nav.hideForm : <><Icon name="plus" size={16} /> {t.nav.newExpense}</>}
+        </button>
+      </div>
+      {adding && <form className="calform" onSubmit={(e) => {
         e.preventDefault();
         if (!entry.amount.trim()) return;
         void act({ action: "add", ...entry, currency: entry.currency || cur }, entry.kind === "income" ? t.budgetIncomeAdded : t.budgetExpenseAdded)
@@ -149,11 +163,12 @@ export default function BudgetTab(props: { token: string; t: Strings; onNote: (s
           )}
           <button type="submit" className="btn" disabled={busy || !entry.amount.trim()}>{t.calAdd}</button>
         </div>
-      </form>
-      <p className="muted small">{t.budgetSay}</p>
+      </form>}
+      {adding && <p className="muted small">{t.budgetSay}</p>}
 
       {data.rows.map((r) => (
         <div key={r.category} className="budrow">
+          <CatIcon name={r.category} size={34} />
           <span className="budcat">{r.category}</span>
           {bar(r.spent, r.limit)}
           <span className="budsum">{m(r.spent)}{r.limit ? ` / ${m(r.limit)}` : ""}</span>
@@ -204,6 +219,7 @@ export default function BudgetTab(props: { token: string; t: Strings; onNote: (s
       {data.entries.length === 0 && data.bills.length === 0 && <p className="muted">{t.budgetNone}</p>}
       {data.entries.map((e) => (
         <div key={e.id} className={`billrow ${e.kind === "income" ? "income" : ""}`}>
+          <CatIcon name={e.kind === "income" ? "income" : e.category} size={38} />
           <span className="billwhen left">{e.date.slice(8)}.{e.date.slice(5, 7)}</span>
           <span className="billwho">
             {e.note || e.category}
@@ -216,6 +232,7 @@ export default function BudgetTab(props: { token: string; t: Strings; onNote: (s
       ))}
       {data.bills.map((b) => (
         <div key={b.id} className="billrow frombill" title={t.budgetFromBill}>
+          <CatIcon name={b.category || "other"} size={38} />
           <span className="billwhen left">{b.date.slice(8)}.{b.date.slice(5, 7)}</span>
           <span className="billwho">{b.vendor}<em> · {t.budgetBill}</em></span>
           <span className="billsum">-{money(b.amount, b.currency)}</span>
