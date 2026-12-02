@@ -687,7 +687,7 @@ def make_handler(service: Service, token: str, port: int):
                 from . import company
 
                 agent = service.agent()
-                lang = "bg" if "lang=bg" in self.path else "en"
+                lang = parse_qs(self.path.partition("?")[2]).get("lang", ["en"])[0]  # en | bg | de (anything else: en)
                 owner = not company.enabled() or (company.user() or {}).get("role") == "owner"
                 return self._send(200, catalog.build(getattr(agent, "memory", None) if owner else None, lang, personal=owner))
             if route == "/voice":
@@ -1017,6 +1017,9 @@ def make_handler(service: Service, token: str, port: int):
 
 def serve(cfg, port: int | None = None, service: Service | None = None):
     port = cfg.api_port if port is None else port
+    from . import texts
+
+    texts.set_lang(getattr(cfg, "ui_lang", "en"))  # notifications in the app's language until it says otherwise
     token = get_token()
     from . import tts
     from .security import audit, integrity

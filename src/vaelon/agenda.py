@@ -264,7 +264,7 @@ def minutes_of(text: str) -> tuple[int, bool]:
 
 def fire_due(now: datetime | None = None, toast: bool = True) -> list[str]:
     """Announce every occurrence whose reminder time has come (once each). Called by the reminder thread."""
-    from . import reminders
+    from . import reminders, texts
 
     now = now or datetime.now()
     fired = []
@@ -278,14 +278,15 @@ def fire_due(now: datetime | None = None, toast: bool = True) -> list[str]:
                 if s - lead <= now <= s + timedelta(minutes=1) and (not e.get("alerted") or iso(s) > e["alerted"]):
                     e["alerted"], changed = iso(s), True
                     if e.get("all_day"):  # a birthday, an exam day: "tomorrow", never "at 00:00"
-                        when = "today" if s.date() <= now.date() else "tomorrow" if (s.date() - now.date()).days == 1 else f"on {s:%d.%m}"
+                        when = (texts.tr("day.today") if s.date() <= now.date() else texts.tr("day.tomorrow")
+                                if (s.date() - now.date()).days == 1 else texts.tr("day.on", d=f"{s:%d.%m}"))
                     else:
-                        when = "now" if e["remind"] == 0 else f"at {s:%H:%M}"
+                        when = texts.tr("time.now") if e["remind"] == 0 else texts.tr("time.at", t=f"{s:%H:%M}")
                     fired.append(f"{e['title']} {when}" + (f" - {e['place']}" if e.get("place") else ""))
         if changed:
             _store(items)
     for text in fired:
-        reminders.notify("Vaelon - calendar", text, "reminder", toast)
+        reminders.notify(texts.tr("title.calendar"), text, "reminder", toast)
     return fired
 
 

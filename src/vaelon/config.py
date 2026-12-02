@@ -97,6 +97,7 @@ class Config:
     vision_cloud_model: str = ""  # cloud model that looks at pictures; empty = the known one for your provider
     output_dir: str = ""  # where created files go; empty = ~/Documents/Vaelon
     update_check: bool = False  # ask GitHub once a day whether a newer Vaelon exists (off until the user turns it on)
+    ui_lang: str = "en"  # the app's interface language (en | bg | de): notifications use it; answers follow the user
     setup_done: bool = False  # the first-run setup in the app was finished (or skipped)
     profiles: list = field(default_factory=list)  # optional focus: business, learning, coding, creator, life (focus.py)
 

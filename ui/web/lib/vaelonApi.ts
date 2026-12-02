@@ -73,7 +73,7 @@ export type Profile = { name: string; title: string; blurb: string; on: boolean 
 export type FeedbackAnswer = { ok: boolean; error?: string | null; path?: string; mailto?: string };
 export type SettingsChange = Partial<{ address_as: string; provider: string; model: string; tts_engine: string;
   stt_engine: string; auto_learn: boolean; elevenlabs_monthly_chars: number; setup_done: true; mail_provider: string;
-  smtp_host: string; smtp_port: number; imap_host: string; profiles: string[]; update_check: boolean }>;
+  smtp_host: string; smtp_port: number; imap_host: string; profiles: string[]; update_check: boolean; ui_lang: string }>;
 /** Cash flow (issue #42): amounts in cents of `currency`; balance null = the user has not given one. */
 export type CashFlow = { currency: string; days: number; today: string; balance: number | null; balance_on: string;
   weeks: { from: string; to: string; in: number; out: number; net: number; balance: number }[];
@@ -453,7 +453,7 @@ export class VaelonApi {
   }
 
   catalog(lang = "en"): Promise<Catalog> {
-    return this.req("GET", `/catalog?lang=${lang === "bg" ? "bg" : "en"}`);
+    return this.req("GET", `/catalog?lang=${lang === "bg" || lang === "de" ? lang : "en"}`);
   }
 
   voice(): Promise<{ voice: VoiceProfile; presets: Record<string, Omit<VoiceProfile, "preset">>;

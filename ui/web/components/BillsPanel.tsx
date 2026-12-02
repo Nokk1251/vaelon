@@ -178,7 +178,7 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
       <span className="billwho">
         {b.vendor}
         {cat(b) && <em> · {catName(t, b.category)}</em>}
-        {b.repeat && <i title={b.repeat}> ↻</i>}
+        {b.repeat && <i title={(t.recEvery as Record<string, string>)[b.repeat] ?? b.repeat}> ↻</i>}
       </span>
       <span className="billsum">
         {b.estimate && <i title={t.billEstimate}>~</i>}
