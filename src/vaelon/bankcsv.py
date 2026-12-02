@@ -257,8 +257,27 @@ def _tag(eid: str, ref: str, keep_source: bool = False) -> None:
     BU._change(go)
 
 
-def summary_text(s: dict, bg: bool, applied: bool) -> str:
+def summary_text(s: dict, bg: bool, applied: bool, de: bool = False) -> str:
     money = (lambda t: B.totals_text(t, bg))
+    if de and not bg:  # the app's interface in German (#69)
+        lines = [f"Kontoauszug {s['from']} - {s['to']}: {s['found']} Buchungen."]
+        lines.append(f"• Ausgaben: {s['expenses']} ({money(s['spent'])})")
+        lines.append(f"• Einnahmen: {s['income']} ({money(s['received'])})")
+        if s["bills"]:
+            lines.append("• bezahlte Rechnungen: " + ", ".join(f"{b['vendor']} {B.money(b['amount'], b['currency'])}" for b in s["bills"]))
+        if s["invoices"]:
+            lines.append("• bezahlte Ausgangsrechnungen: " + ", ".join(f"Nr. {i['number']} {i['client']}" for i in s["invoices"]))
+        if s.get("receipts"):
+            lines.append("• schon aus einem Beleg gespeichert (nicht doppelt): "
+                         + ", ".join(f"{r['note']} {B.money(r['amount'], r['currency'])}" for r in s["receipts"]))
+        if s["skipped"]:
+            lines.append(f"• schon importiert (übersprungen): {s['skipped']}")
+        if s.get("other"):
+            lines.append("• in einer anderen Währung (nicht importiert): " + money(s["other"]))
+        if s.get("unread"):
+            lines.append(f"• Zeilen, die ich nicht lesen konnte: {s['unread']}")
+        lines.append("Im Budget gespeichert. „Undo“ nimmt alles auf einmal zurück." if applied else "Importieren?")
+        return "\n".join(lines)
     if bg:
         lines = [f"Извлечение {s['from']} - {s['to']}: {s['found']} движения."]
         lines.append(f"• разходи: {s['expenses']} ({money(s['spent'])})")
@@ -298,7 +317,7 @@ def summary_text(s: dict, bg: bool, applied: bool) -> str:
     return "\n".join(lines)
 
 
-def import_file(path: Path, apply: bool, bg: bool) -> tuple[dict, str]:
+def import_file(path: Path, apply: bool, bg: bool, de: bool = False) -> tuple[dict, str]:
     """Read (and with apply=True record) a statement file, with ONE undo for everything it changed."""
     from .security import undo
 
@@ -325,5 +344,5 @@ def import_file(path: Path, apply: bool, bg: bool) -> tuple[dict, str]:
         undo.push(f"import {Path(path).name}", back)
         journal.add("bank statement imported", f"{Path(path).name}: {s['added']} entries, {len(s['bills'])} bills, "
                     f"{len(s['invoices'])} invoices, {len(s['receipts'])} tied to receipts")
-    return s, summary_text(s, bg, apply)
+    return s, summary_text(s, bg, apply, de)
 

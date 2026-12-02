@@ -385,6 +385,26 @@ ERRORS: dict[str, tuple[str, str]] = {
         "файлът с папките не може да се прочете в момента - нищо не е променено",
         "die Bibliotheksdatei kann gerade nicht gelesen werden - nichts wurde geändert"),
     "at most {n} folders": ("най-много {n} папки", "höchstens {n} Ordner"),
+    # why one file of a library folder was skipped (Settings > Memory and folders, "skipped" list)
+    "hidden or a link": ("скрит файл или връзка", "versteckt oder eine Verknüpfung"),
+    "only in the cloud (not downloaded to this computer)": ("само в облака (не е свален на този компютър)",
+                                                            "nur in der Cloud (nicht auf diesen Computer geladen)"),
+    "sensitive name": ("чувствително име", "sensibler Name"),
+    "not read - at most {n} documents per folder": ("не са прочетени - най-много {n} документа в папка",
+                                                    "nicht gelesen - höchstens {n} Dokumente pro Ordner"),
+    "could not be read ({kind}: {why})": ("не може да се прочете ({kind}: {why})", "konnte nicht gelesen werden ({kind}: {why})"),
+    "holds a private key": ("съдържа частен ключ", "enthält einen privaten Schlüssel"),
+    "looks like a wallet seed or recovery phrase": ("прилича на фраза за портфейл или за възстановяване",
+                                                    "sieht aus wie eine Wallet- oder Wiederherstellungsphrase"),
+    "the library is full": ("библиотеката е пълна", "die Bibliothek ist voll"),
+    "cannot tell where the file really is": ("не може да се разбере къде е файлът всъщност",
+                                             "es lässt sich nicht feststellen, wo die Datei wirklich liegt"),
+    "a network file": ("файл в мрежата", "eine Netzwerkdatei"),
+    "not a regular file": ("не е обикновен файл", "keine normale Datei"),
+    "a hard link (the same file under another name elsewhere)": ("твърда връзка (същият файл под друго име на друго място)",
+                                                                 "ein harter Link (dieselbe Datei unter anderem Namen woanders)"),
+    "too big": ("твърде голям", "zu groß"),
+    "points outside the folder": ("сочи извън папката", "zeigt aus dem Ordner hinaus"),
     "overlaps a folder already in the library: {path}": ("припокрива се с папка, която вече е добавена: {path}",
                                                          "überschneidet sich mit einem Ordner, der schon in der Bibliothek ist: {path}"),
     # paths (files attached in the app, receipts, quotes)
@@ -433,9 +453,6 @@ VALUES: dict[str, dict[str, tuple[str, str]]] = {
               "close date": ("датата на приключване", "das Abschlussdatum"), "due date": ("падежа", "das Fälligkeitsdatum"),
               "date": ("датата", "das Datum")},
 }
-_EN_MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
-              "November", "December")
-
 
 def _part(name: str, value: str, i: int) -> str:
     """One changing part of a message: a known word translated, an English month name replaced, else as it is."""
@@ -443,8 +460,9 @@ def _part(name: str, value: str, i: int) -> str:
     if known:
         return known[i]
     if name == "month":
-        for n, en in enumerate(_EN_MONTHS):
-            value = re.sub(rf"\b{en}\b", texts.month_name(n + 1, ("bg", "de")[i]), value)
+        value = texts.months(value, ("bg", "de")[i])
+    if name == "why":  # an English reason inside the message: translated too when it is known
+        value = translate(value, ("bg", "de")[i])
     return value
 
 _EXACT: dict[str, tuple[str, str]] = {}

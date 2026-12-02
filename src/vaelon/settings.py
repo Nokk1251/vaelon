@@ -14,7 +14,7 @@ import time
 
 import requests
 
-from . import __feedback__, __version__, config, providers
+from . import __feedback__, __version__, config, providers, texts
 from .security import audit
 
 SHAPES = {"GROQ_API_KEY": "gsk_", "ELEVENLABS_API_KEY": "sk_", "OPENROUTER_API_KEY": "sk-or-",
@@ -143,14 +143,11 @@ def warnings() -> list[str]:
         from .server import INTEGRITY
 
         if not INTEGRITY.get("ok", True):
-            out.append("Vaelon's code was changed outside approved updates: " + "; ".join(INTEGRITY.get("problems", [])[:3])
-                       + ". If you did not change it, reinstall Vaelon (from a source install, check with: vaelon integrity verify)")
+            out.append(texts.tr("warn.integrity", problems="; ".join(INTEGRITY.get("problems", [])[:3])))
     except Exception:
         pass
     if config.ALERTS:
-        out.append("These security settings were changed in config.json by something other than Vaelon, so the last "
-                   "trusted values are used: " + ", ".join(config.ALERTS) + ". Nothing else to do - if YOU changed them on purpose, "
-                   "confirm them from a source install with: vaelon config confirm")
+        out.append(texts.tr("warn.config", fields=", ".join(config.ALERTS)))
     return out
 
 
@@ -245,8 +242,6 @@ def apply(cfg, changes: dict) -> tuple[list[str], str | None]:
             except ValueError as e:
                 return [], str(e)
         elif field == "ui_lang":
-            from . import texts
-
             if value not in texts.LANGS:
                 return [], "unknown interface language"
             if value != cfg.ui_lang:  # the app sends it at every start: no save, no journal line when nothing changes
@@ -269,8 +264,6 @@ def apply(cfg, changes: dict) -> tuple[list[str], str | None]:
             setattr(cfg, field, value)
     cfg.save()
     if any(f == "ui_lang" for f, _ in todo):
-        from . import texts
-
         texts.set_lang(cfg.ui_lang)  # the reminder thread speaks this language from now on
     if any(f == "provider" for f, _ in todo) and not any(f == "model" for f, _ in todo) and not cfg.is_local:
         try:

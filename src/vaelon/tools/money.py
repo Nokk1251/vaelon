@@ -1163,4 +1163,4 @@ def accountant_pack(ctx, month="", zip="", everything=""):
     emit = ctx.extra.get("emit")
     if emit:
         emit("file", out["workbook"])  # the workbook opens in Excel; the folder and .zip are next to it
-    return _rx.pack_text(out)
+    return _rx.pack_text(out, "en")  # a tool answer: the model replies in the user's own language

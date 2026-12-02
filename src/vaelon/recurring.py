@@ -27,6 +27,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from . import bills as B
+from . import errors_i18n, texts
 from .security import vault
 
 FILE = "recurring.enc"
@@ -332,7 +333,7 @@ def _pdf(cfg, inv: dict) -> str:
                  lambda path: B.invoice_pdf(inv, path), quiet=True)
 
 
-BUSY = "Vaelon is making the recurring invoices right now - try again in a moment"
+BUSY = "Vaelon is making the recurring invoices right now - try again in a moment"  # = texts "rec.busy" in English
 
 
 def run_due(cfg, now: datetime | None = None, toast: bool = True, asked: bool = False) -> list[str]:
@@ -348,7 +349,7 @@ def run_due(cfg, now: datetime | None = None, toast: bool = True, asked: bool = 
         return []
     got = _run_lock.acquire(timeout=20) if asked else _run_lock.acquire(blocking=False)
     if not got:
-        return [BUSY] if asked else []
+        return [texts.tr("rec.busy")] if asked else []
     try:
         made = 0
         for p in load()["plans"]:
@@ -364,9 +365,8 @@ def run_due(cfg, now: datetime | None = None, toast: bool = True, asked: bool = 
             try:
                 if skipped:  # moved past FIRST: a failure below must not report these again every few seconds
                     _advance(p["id"], "", None, due[0].isoformat())
-                    said.append(f"{len(skipped)} older period(s) of the plan for {p['client']['name']} were not "
-                                f"invoiced (from {skipped[0].isoformat()}; Vaelon was not running) - make them by hand "
-                                "if they are owed")
+                    said.append(texts.tr("rec.skipped", n=len(skipped), client=p["client"]["name"],
+                                         since=skipped[0].isoformat()))
                 for when in due:
                     period = when.isoformat()
                     inv = invoice_of(p["id"], period)
@@ -380,9 +380,10 @@ def run_due(cfg, now: datetime | None = None, toast: bool = True, asked: bool = 
                         if not inv.pop("existing", False):
                             made += 1
                             total = B.money(B.invoice_totals(inv)[2], inv["currency"])
-                            late = "" if when == today else f" (it was due on {period}; Vaelon was not running then)"
-                            said.append(f"invoice no. {inv['number']} for {p['client']['name']}: {total} was made by the "
-                                        f"recurring plan{late}. It was NOT sent - check it and send it yourself")
+                            late = "" if when == today else texts.tr("rec.late", period=period)
+                            said.append(texts.tr("rec.made", number=inv["number"], client=p["client"]["name"],
+                                                 total=B.money(B.invoice_totals(inv)[2], inv["currency"],
+                                                               texts.lang() == "bg"), late=late))
                             if company.enabled() and getattr(company._local, "system", False):
                                 from . import journal  # the thread's own invoice: in the journal too, by "Vaelon"
 
@@ -394,15 +395,13 @@ def run_due(cfg, now: datetime | None = None, toast: bool = True, asked: bool = 
                 try:
                     if (get(p["id"]) or {}).get("warned") != today.isoformat():  # once a day, never every few seconds
                         _note(p["id"], error=msg, warned=today.isoformat())
-                        said.append(f"the recurring invoice for {p['client']['name']} could not be made: {msg}")
+                        said.append(texts.tr("rec.failed", client=p["client"]["name"], why=errors_i18n.translate(msg)))
                 except Exception:
                     pass
         said += _missing_pdfs(cfg, now)
     finally:
         _run_lock.release()
     for text in shown_notices(said):
-        from . import texts
-
         reminders.notify(texts.tr("title.recurring"), text, "reminder", toast)
     return said
 
@@ -443,8 +442,7 @@ def _missing_pdfs(cfg, now: datetime) -> list[str]:
             if path:
                 Path(path).unlink(missing_ok=True)
             if first:
-                said.append(f"the PDF of invoice no. {inv['number']} could not be made ({str(e)[:160]}) - Vaelon "
-                            "tries again in an hour")
+                said.append(texts.tr("rec.pdf", number=inv["number"], why=errors_i18n.translate(str(e)[:160])))
     return said
 
 

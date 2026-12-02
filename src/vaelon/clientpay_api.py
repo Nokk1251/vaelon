@@ -6,6 +6,7 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from . import bills as B
+from . import errors_i18n
 from . import payreminders as P
 from . import recurring as R
 from .security.policy import PolicyError
@@ -16,7 +17,7 @@ def _plan(p: dict) -> dict:
     return {"id": p["id"], "client": p["client"]["name"], "email": p["client"].get("email", ""), "every": p["every"],
             "day": p["day"], "next": p["next"], "active": bool(p["active"]), "currency": p["currency"], "net": net,
             "vat": vat, "total": total, "vat_rate": p["vat_rate"], "lines": len(p["items"]), "due_days": p["due_days"],
-            "made": [m["number"] for m in p.get("made", [])][-6:], "error": p.get("error", ""), "lang": p.get("lang", "en"),
+            "made": [m["number"] for m in p.get("made", [])][-6:], "error": errors_i18n.translate(p.get("error", "")), "lang": p.get("lang", "en"),
             "notes": p.get("notes", "")}
 
 

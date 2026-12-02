@@ -812,15 +812,19 @@ def unpack(cfg, out: dict) -> None:
         z.unlink(missing_ok=True)
 
 
-def pack_text(out: dict) -> str:
+def pack_text(out: dict, lang: str | None = None) -> str:
+    """The pack in words: in the app's language, or `lang` ("en" for the chat tool - the model answers in the user's own
+    language)."""
+    from . import texts  # the interface language (#69); English is the master text
+
     c = out["counts"]
-    text = (f"The pack for {out['label']} is ready: {c['invoices']} invoice(s), {c['expenses']} expense(s), "
-            f"{c['income']} income line(s), {c['bills']} bill(s) and {c['files']} file(s), in {out['folder']}"
-            + (f" (and {out['zip']})" if out["zip"] else "") + ". Nothing was sent - pass it on to your accountant.")
+    text = texts.tr("pack.ready", lang, label=texts.months(out["label"], lang), invoices=c["invoices"],
+                    expenses=c["expenses"], income=c["income"], bills=c["bills"], files=c["files"], folder=out["folder"],
+                    zip=texts.tr("pack.zip", lang, zip=out["zip"]) if out["zip"] else "")
     if out.get("documents_only"):
-        text += " Only expenses with a receipt or a bill file are in it."
+        text += texts.tr("pack.docs", lang)
     if out["missing"]:
-        text += f" {len(out['missing'])} file(s) could not be added - see 'Missing files.txt'."
+        text += texts.tr("pack.missing", lang, n=len(out["missing"]))
     return text
 
 
