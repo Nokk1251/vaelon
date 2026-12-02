@@ -93,6 +93,11 @@ _MONTHS = {
 }
 
 
+def month_name(n: int, lang: str) -> str:
+    """The name of month n (1-12) in Bulgarian or German."""
+    return _MONTHS[lang][n - 1]
+
+
 def stage(name: str) -> str:
     """A deal stage in the interface language (the core keeps its English name)."""
     return tr(f"stage.{name}") if f"stage.{name}" in T else name

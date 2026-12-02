@@ -52,6 +52,15 @@ _BG = {"groceries": "храна", "eating out": "заведения", "transport
        "health": "здраве", "entertainment": "забавления", "education": "образование", "gifts": "подаръци",
        "travel": "пътувания", "home": "дом", "kids": "деца", "pets": "домашни любимци", "personal care": "лична грижа",
        "income": "приходи", "total": "общо"}
+# German names as in the app (ui/web/lib/i18n.de.ts, cats; "total" says Gesamtbudget to read well in a sentence) -
+# only for the warnings the app shows (#69)
+_DE = {"groceries": "Lebensmittel", "eating out": "Essen gehen", "transport": "Fahrtkosten", "car": "Auto",
+       "shopping": "Einkaufen", "health": "Gesundheit", "entertainment": "Freizeit", "education": "Bildung",
+       "gifts": "Geschenke", "travel": "Reisen", "home": "Haushalt", "kids": "Kinder", "pets": "Haustiere",
+       "personal care": "Körperpflege", "electricity": "Strom", "water": "Wasser", "heating": "Heizung",
+       "internet & phone": "Internet und Telefon", "rent": "Miete", "insurance": "Versicherung",
+       "taxes & fees": "Steuern und Gebühren", "subscriptions": "Abos", "loan": "Kredit", "supplier": "Lieferant",
+       "other": "Sonstiges", "total": "Gesamtbudget", "income": "Einnahmen"}
 _BG_MONTHS = ["януари", "февруари", "март", "април", "май", "юни", "юли", "август", "септември", "октомври",
               "ноември", "декември"]
 
@@ -351,9 +360,9 @@ def report(first: date, bg: bool, category: str = "") -> str:
     return "\n".join(lines)
 
 
-def warning(category: str, bg: bool, before: int | None = None, on=None) -> str:
+def warning(category: str, bg: bool, before: int | None = None, on=None, de: bool = False) -> str:
     """After an expense: say when the category (or the whole month) crossed 80 % or its limit - in the month of the
-    expense itself (a back-dated one counts in its own month)."""
+    expense itself (a back-dated one counts in its own month). `de`: in German (the app's interface language)."""
     day = date.fromisoformat(on[:10]) if isinstance(on, str) and on else on if isinstance(on, date) else date.today()
     m = month(day.replace(day=1))
     out = []
@@ -363,6 +372,11 @@ def warning(category: str, bg: bool, before: int | None = None, on=None) -> str:
             continue
         lab = label(cat, bg)
         money = B.money(spent, m["currency"], bg)
+        if de and not bg:
+            lab = _DE.get(cat, cat)
+            out.append(f" Achtung: {lab} liegt über dem Limit ({money} von {B.money(lim, m['currency'])})." if spent > lim
+                       else f" {lab}: {pct(spent, lim)} % des Limits sind verbraucht." if spent >= lim * 0.8 else "")
+            continue
         if spent > lim:
             out.append(f" Внимание: {lab} е над лимита ({money} от {B.money(lim, m['currency'], bg)})." if bg
                        else f" Careful: {lab} is over its limit ({money} of {B.money(lim, m['currency'])}).")

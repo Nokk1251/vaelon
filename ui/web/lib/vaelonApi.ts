@@ -172,7 +172,8 @@ export type BillsAnswer = { ok: boolean; error?: string | null; path?: string; k
 
 export type ChatRow = { id: string; title: string; updated: number; count: number; current: boolean };
 export type ChatMessage = { role: "user" | "assistant"; content: string };
-export type ChatsAnswer = { ok: boolean; error?: string | null; chats: ChatRow[]; current: string; messages: ChatMessage[] };
+/** error_en: the core's English reason when `error` was translated into the interface language (for checks). */
+export type ChatsAnswer = { ok: boolean; error?: string | null; error_en?: string; chats: ChatRow[]; current: string; messages: ChatMessage[] };
 
 export type PullStatus = { ok?: boolean; running: boolean; model: string; status: string; completed: number; total: number;
   percent: number; error: string; done: boolean };

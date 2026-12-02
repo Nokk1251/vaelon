@@ -42,7 +42,7 @@ export default function ChatsPanel(props: { token: string; lang: Lang; onClose: 
     try {
       const was = rows?.find((r) => r.current)?.id;
       const r = await new VaelonApi(token).chatAction(action, id, title);
-      if (!r.ok) onNote(r.error === "wait for the running tasks to finish first" ? t.chatBusy : r.error || t.chatsFail);
+      if (!r.ok) onNote((r.error_en ?? r.error) === "wait for the running tasks to finish first" ? t.chatBusy : r.error || t.chatsFail);
       else {
         setRows(r.chats);
         if (r.current !== was || action === "new") {
