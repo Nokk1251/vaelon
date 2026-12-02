@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePage } from "@/lib/usePage";
+import type { HelpId } from "@/lib/help";
 import Icon from "./Icon";
 import { VaelonApi, type KeyRow, type ModelPreset, type Settings, type SettingsChange } from "@/lib/vaelonApi";
 import { LANGS, LANG_NAMES, STRINGS, type Lang, type Strings } from "@/lib/i18n";
@@ -20,12 +21,12 @@ export type Section = (typeof SECTIONS)[number];
 const SECTION_ICON: Record<Section, string> = { you: "smile", look: "sun", brain: "examples", voice: "voice", comms: "chats",
   memory: "book", keys: "lock", tools: "box", updates: "repeat" };
 /** The Help section behind each page's "?" (the details live there, the screens stay short). */
-const SECTION_HELP: Partial<Record<Section, string>> = { brain: "models", voice: "voice", comms: "comms",
+const SECTION_HELP: Partial<Record<Section, HelpId>> = { brain: "models", voice: "voice", comms: "comms",
   memory: "memory", tools: "mcp", updates: "updates" };
 const LAST = "vaelon_settings_section"; // the section open last time (a convenience; nothing private)
 
 /** A small "?" that opens the Help page at one section (the screens stay short, the details live there). */
-export function HelpLink({ section, t }: { section: string; t: Strings }) {
+export function HelpLink({ section, t }: { section: HelpId; t: Strings }) {
   return (
     <button type="button" className="helplink" title={t.helpMore} aria-label={t.helpMore}
       onClick={() => window.dispatchEvent(new CustomEvent("vaelon-help", { detail: section }))}>
