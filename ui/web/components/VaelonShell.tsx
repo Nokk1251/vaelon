@@ -446,7 +446,7 @@ export default function VaelonShell() {
       if (r.ok) {
         showChat(r.messages);
         setView("chat");
-      } else note(r.error === "wait for the running tasks to finish first" ? tRef.current.chatBusy : r.error || tRef.current.chatsFail);
+      } else note((r.error_en ?? r.error) === "wait for the running tasks to finish first" ? tRef.current.chatBusy : r.error || tRef.current.chatsFail);
     } catch {
       note(tRef.current.chatsFail);
     }
@@ -458,7 +458,7 @@ export default function VaelonShell() {
       if (r.ok) {
         setLines([]);
         note(tRef.current.chatStarted);
-      } else note(r.error === "wait for the running tasks to finish first" ? tRef.current.chatBusy : r.error || tRef.current.chatsFail);
+      } else note((r.error_en ?? r.error) === "wait for the running tasks to finish first" ? tRef.current.chatBusy : r.error || tRef.current.chatsFail);
     } catch {
       note(tRef.current.chatsFail);
     }

@@ -6,6 +6,7 @@ from datetime import date
 
 from . import bills as B
 from . import budget as BU
+from . import texts
 from .security.policy import PolicyError
 
 
@@ -54,7 +55,7 @@ def act(data: dict, cfg=None) -> tuple[bool, dict]:
             kind = "income" if data.get("kind") == "income" else "expense"
             e = BU.add(kind, B.cents(str(data.get("amount", ""))), str(data.get("currency", "")), str(data.get("category", "")),
                        str(data.get("note", "")), date.fromisoformat(on) if on else None)
-            return done(f"add {kind}", entry=e, warning=BU.warning(e["category"], False, on=e.get("date")).strip() if kind == "expense" else "")
+            return done(f"add {kind}", entry=e, warning=BU.warning(e["category"], texts.lang() == "bg", on=e.get("date"), de=texts.lang() == "de").strip() if kind == "expense" else "")
         if action == "delete":
             if not BU.remove(str(data.get("id", ""))):
                 return False, {"ok": False, "error": "no such entry"}

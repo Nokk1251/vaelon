@@ -396,6 +396,15 @@ def make_handler(service: Service, token: str, port: int):
             pass
 
         def _send(self, code, obj):
+            if isinstance(obj, dict) and isinstance(obj.get("error"), str):
+                from . import errors_i18n
+
+                try:
+                    said = errors_i18n.translate(obj["error"])  # the core's English reason in the interface language (#69)
+                except Exception:  # never let a translation stop the answer: English it is
+                    said = obj["error"]
+                if said != obj["error"]:
+                    obj = {**obj, "error": said, "error_en": obj["error"]}  # error_en: for the app's own checks
             body = json.dumps(obj, ensure_ascii=False).encode()
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")

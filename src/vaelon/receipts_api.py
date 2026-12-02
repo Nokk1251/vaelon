@@ -9,6 +9,7 @@ from datetime import date
 from . import bills as B
 from . import budget as BU
 from . import receipts as RX
+from . import texts
 from .security.policy import PolicyError
 
 
@@ -81,7 +82,7 @@ def act(cfg, data: dict) -> tuple[bool, dict]:
                 return False, {"ok": False, "error": str(d), "duplicates": d.found}
             undo.push(f"receipt {e.get('shop') or e['note']}", lambda: RX.undo_save(cfg, before, e))
             return True, {"ok": True, "entry": {k: e.get(k) for k in ("id", "date", "amount", "currency", "category", "file")},
-                          "warning": BU.warning(e["category"], False, on=e["date"]).strip()}
+                          "warning": BU.warning(e["category"], texts.lang() == "bg", on=e["date"], de=texts.lang() == "de").strip()}
         if action == "discard":
             company.require("budget.write")
             return True, {"ok": True, "removed": RX.discard(cfg, _attached(cfg, data.get("path", "")))}
