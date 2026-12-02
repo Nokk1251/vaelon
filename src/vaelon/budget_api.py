@@ -84,7 +84,8 @@ def act(data: dict, cfg=None) -> tuple[bool, dict]:
                 return False, {"ok": False, "error": "that file was attached by someone else"}
             if p.suffix.lower() not in (".csv", ".txt") or not p.is_file():
                 return False, {"ok": False, "error": "choose the statement as a .csv file"}
-            s, text = bankcsv.import_file(Path(p), apply=not data.get("preview"), bg=False)
+            s, text = bankcsv.import_file(Path(p), apply=not data.get("preview"), bg=texts.lang() == "bg",
+                                          de=texts.lang() == "de")
             return True, {"ok": True, "summary": {k: v for k, v in s.items()}, "text": text}
         if action == "currency":
             BU.set_currency(str(data.get("currency", "")))

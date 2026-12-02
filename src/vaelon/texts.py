@@ -78,13 +78,76 @@ T: dict[str, dict[str, str]] = {
                         "Prüfung bereit unter Forderungen > Zahlungserinnerungen. Sie wurde NICHT gesendet"},
     "pay.friendly": {"en": "a friendly", "bg": "Приятелско", "de": "Eine freundliche"},
     "pay.firmer": {"en": "a firmer", "bg": "По-строго", "de": "Eine deutlichere"},
+    # recurring invoices (notifications, and the app's "Make the invoices due now")
+    "rec.skipped": {"en": "{n} older period(s) of the plan for {client} were not invoiced (from {since}; Vaelon was not "
+                          "running) - make them by hand if they are owed",
+                    "bg": "Нефактурирани по-стари периоди от плана за {client}: {n} (от {since}; Vaelon не работеше) - "
+                          "направи ги ръчно, ако се дължат",
+                    "de": "Nicht abgerechnete ältere Zeiträume des Plans für {client}: {n} (ab {since}; Vaelon lief "
+                          "nicht) - erstelle sie von Hand, falls sie geschuldet sind"},
+    "rec.made": {"en": "invoice no. {number} for {client}: {total} was made by the recurring plan{late}. It was NOT sent - "
+                       "check it and send it yourself",
+                 "bg": "фактура № {number} за {client}: {total} е издадена от повтарящия се план{late}. НЕ е изпратена - "
+                       "провери я и я изпрати",
+                 "de": "Ausgangsrechnung Nr. {number} für {client}: {total} wurde vom wiederkehrenden Plan erstellt{late}. "
+                       "Sie wurde NICHT gesendet - prüfe sie und sende sie selbst"},
+    "rec.late": {"en": " (it was due on {period}; Vaelon was not running then)",
+                 "bg": " (трябваше да се издаде на {period}; тогава Vaelon не работеше)",
+                 "de": " (sie hätte am {period} erstellt werden sollen; Vaelon lief da nicht)"},
+    "rec.failed": {"en": "the recurring invoice for {client} could not be made: {why}",
+                   "bg": "повтарящата се фактура за {client} не можа да се направи: {why}",
+                   "de": "die wiederkehrende Rechnung für {client} konnte nicht erstellt werden: {why}"},
+    "rec.busy": {"en": "Vaelon is making the recurring invoices right now - try again in a moment",
+                 "bg": "Vaelon прави повтарящите се фактури в момента - опитай пак след малко",
+                 "de": "Vaelon erstellt gerade die wiederkehrenden Rechnungen - versuch es gleich noch einmal"},
+    "rec.pdf": {"en": "the PDF of invoice no. {number} could not be made ({why}) - Vaelon tries again in an hour",
+                "bg": "PDF файлът на фактура № {number} не можа да се направи ({why}) - Vaelon ще опита пак след час",
+                "de": "das PDF der Ausgangsrechnung Nr. {number} konnte nicht erstellt werden ({why}) - Vaelon versucht es "
+                      "in einer Stunde noch einmal"},
+    # the accountant's pack
+    "pack.ready": {"en": "The pack for {label} is ready: {invoices} invoice(s), {expenses} expense(s), {income} income "
+                         "line(s), {bills} bill(s) and {files} file(s), in {folder}{zip}. Nothing was sent - pass it on to "
+                         "your accountant.",
+                   "bg": "Пакетът за {label} е готов: фактури {invoices}, разходи {expenses}, приходи {income}, сметки "
+                         "{bills} и файлове {files}, в {folder}{zip}. Нищо не е изпратено - предай го на счетоводителя.",
+                   "de": "Das Paket für {label} ist fertig: {invoices} Ausgangsrechnung(en), {expenses} Ausgabe(n), "
+                         "{income} Einnahme(n), {bills} Rechnung(en) und {files} Datei(en), in {folder}{zip}. Nichts wurde "
+                         "gesendet - gib es an deine Buchhaltung weiter."},
+    "pack.zip": {"en": " (and {zip})", "bg": " (и {zip})", "de": " (und {zip})"},
+    "pack.docs": {"en": " Only expenses with a receipt or a bill file are in it.",
+                  "bg": " В него са само разходите с касова бележка или файл на сметка.",
+                  "de": " Darin sind nur Ausgaben mit einem Beleg oder einer Rechnungsdatei."},
+    "pack.missing": {"en": " {n} file(s) could not be added - see 'Missing files.txt'.",
+                     "bg": " Файлове, които не можаха да се добавят: {n} - виж „Missing files.txt“.",
+                     "de": " Dateien, die nicht hinzugefügt werden konnten: {n} - siehe „Missing files.txt“."},
+    # a deal turned into an invoice (Planning > Deals)
+    "deal.invoiced": {"en": "invoice no. {number} for {client}: {amount}", "bg": "фактура № {number} за {client}: {amount}",
+                      "de": "Ausgangsrechnung Nr. {number} für {client}: {amount}"},
+    # the red banner in Settings
+    "warn.integrity": {"en": "Vaelon's code was changed outside approved updates: {problems}. If you did not change it, "
+                             "reinstall Vaelon (from a source install, check with: vaelon integrity verify)",
+                       "bg": "Кодът на Vaelon е променен извън одобрените обновления: {problems}. Ако промяната не е твоя, "
+                             "инсталирай Vaelon отново (при инсталация от изходния код провери с: vaelon integrity verify)",
+                       "de": "Vaelons Code wurde außerhalb genehmigter Updates geändert: {problems}. Wenn du ihn nicht "
+                             "geändert hast, installiere Vaelon neu (bei einer Installation aus dem Quellcode prüfe mit: "
+                             "vaelon integrity verify)"},
+    "warn.config": {"en": "These security settings were changed in config.json by something other than Vaelon, so the last "
+                          "trusted values are used: {fields}. Nothing else to do - if YOU changed them on purpose, confirm "
+                          "them from a source install with: vaelon config confirm",
+                    "bg": "Тези настройки за сигурност са променени в config.json от нещо друго, не от Vaelon, затова се "
+                          "ползват последните доверени стойности: {fields}. Нищо друго не е нужно - ако промяната е твоя и "
+                          "е нарочна, потвърди я от инсталация от изходния код с: vaelon config confirm",
+                    "de": "Diese Sicherheitseinstellungen wurden in config.json von etwas anderem als Vaelon geändert, "
+                          "daher gelten die letzten vertrauenswürdigen Werte: {fields}. Sonst ist nichts zu tun - wenn DU "
+                          "sie absichtlich geändert hast, bestätige sie aus einer Quellcode-Installation mit: "
+                          "vaelon config confirm"},
 }
 
 
-def tr(key: str, **kw) -> str:
-    """The text of `key` in the interface language, with {fields} filled in."""
+def tr(key: str, lang: str | None = None, **kw) -> str:
+    """The text of `key` in the interface language (or `lang`), with {fields} filled in."""
     row = T[key]
-    return (row.get(_lang) or row["en"]).format(**kw)
+    return (row.get(lang or _lang) or row["en"]).format(**kw)
 
 
 _MONTHS = {
@@ -93,9 +156,20 @@ _MONTHS = {
 }
 
 
-def month_name(n: int, lang: str) -> str:
-    """The name of month n (1-12) in Bulgarian or German."""
-    return _MONTHS[lang][n - 1]
+_EN_MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+              "November", "December")
+
+
+def months(text: str, lang: str | None = None) -> str:
+    """English month names inside `text` ("November 2026") in the interface language; English stays as it is."""
+    import re
+
+    lang = lang or _lang
+    if lang not in _MONTHS:
+        return text
+    for n, en in enumerate(_EN_MONTHS):
+        text = re.sub(rf"\b{en}\b", _MONTHS[lang][n], text)
+    return text
 
 
 def stage(name: str) -> str:

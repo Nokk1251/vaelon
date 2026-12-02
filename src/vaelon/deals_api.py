@@ -6,6 +6,7 @@ from datetime import date
 
 from . import bills as B
 from . import deals as D
+from . import texts
 
 
 def _deal(d: dict, today: date) -> dict:
@@ -94,7 +95,12 @@ def act(cfg, data: dict) -> tuple[bool, dict]:
                 m = re.search(r"created (.+?\.pdf)", out)
                 from .bills_api import _with_size
 
-                return True, _with_size({"ok": True, "path": m.group(1) if m else "", "text": out.split(". created")[0]})
+                d = D.get(d["id"]) or d
+                inv = B.find_invoice(str(d.get("invoice", ""))) if d.get("invoice") else None
+                said = (texts.tr("deal.invoiced", number=inv["number"], client=d["client"],
+                                 amount=B.money(B.invoice_totals(inv)[2], inv["currency"], texts.lang() == "bg"))
+                        if inv else out.split(". created")[0])
+                return True, _with_size({"ok": True, "path": m.group(1) if m else "", "text": said})
             ch: dict = {}
             if "stage" in data:
                 ch["stage"] = str(data["stage"])

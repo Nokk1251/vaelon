@@ -107,6 +107,78 @@ class Menu(unittest.TestCase):
                 self.assertEqual(len(table[name][1]), len(items), f"{lang}: {name}")
 
 
+class LongTexts(unittest.TestCase):
+    """The longer texts the app shows from the core: the accountant's pack, the bank import, recurring invoices, the
+    Settings banner, the library's skip reasons."""
+
+    def tearDown(self):
+        texts.set_lang("en")
+
+    def test_the_accountants_pack(self):
+        from vaelon import receipts as RX
+
+        out = {"label": "November 2026", "counts": {"invoices": 2, "expenses": 5, "income": 1, "bills": 3, "files": 9},
+               "folder": "C:/out/pack", "zip": "C:/out/pack.zip", "documents_only": True, "missing": ["a"]}
+        english = RX.pack_text(out)
+        self.assertTrue(english.startswith("The pack for November 2026 is ready: 2 invoice(s)"))
+        self.assertIn(" (and C:/out/pack.zip). Nothing was sent", english)
+        texts.set_lang("bg")
+        self.assertTrue(RX.pack_text(out).startswith("Пакетът за ноември 2026 е готов: фактури 2"))
+        texts.set_lang("de")
+        said = RX.pack_text(out)
+        self.assertIn("Das Paket für November 2026 ist fertig", said)
+        self.assertIn("Dateien, die nicht hinzugefügt werden konnten: 1 - siehe", said)
+        self.assertEqual(RX.pack_text(out, "en"), english)  # the chat tool: English for the model, whatever the app shows
+
+    def test_the_bank_import_preview_in_german(self):
+        from vaelon import bankcsv
+
+        s = {"from": "2026-11-01", "to": "2026-11-30", "found": 4, "expenses": 3, "spent": {"EUR": 4520}, "income": 1,
+             "received": {"EUR": 100000}, "bills": [], "invoices": [{"number": "0000000007", "client": "Test Client"}],
+             "skipped": 2, "other": {}, "unread": 0}
+        text = bankcsv.summary_text(s, False, False, de=True)
+        self.assertTrue(text.startswith("Kontoauszug 2026-11-01 - 2026-11-30: 4 Buchungen."))
+        self.assertIn("• bezahlte Ausgangsrechnungen: Nr. 0000000007 Test Client", text)
+        self.assertTrue(text.endswith("Importieren?"))
+        self.assertTrue(bankcsv.summary_text(s, False, False).startswith("Statement 2026-11-01"))  # English unchanged
+
+    def test_recurring_and_the_settings_banner(self):
+        from vaelon import recurring as R
+
+        self.assertEqual(texts.tr("rec.busy"), R.BUSY)
+        texts.set_lang("bg")
+        self.assertTrue(texts.tr("rec.skipped", n=1, client="X", since="2026-10-01").startswith(
+            "Нефактурирани по-стари периоди от плана за X: 1 (от 2026-10-01"))  # no "1 периода"
+        self.assertEqual(texts.tr("day.today", "de"), "heute")  # a given language wins over the interface one
+        texts.set_lang("de")
+        self.assertTrue(texts.tr("rec.made", number="1", client="X", total="5.00 EUR",
+                                 late=texts.tr("rec.late", period="2026-11-01")).startswith(
+            "Ausgangsrechnung Nr. 1 für X: 5.00 EUR wurde vom wiederkehrenden Plan erstellt (sie hätte am"))
+        before = list(config.ALERTS)
+        config.ALERTS[:] = ["allowed_roots"]
+        try:
+            self.assertTrue(settings.warnings()[-1].startswith("Diese Sicherheitseinstellungen wurden in config.json"))
+            texts.set_lang("en")
+            self.assertIn("so the last trusted values are used: allowed_roots.", settings.warnings()[-1])
+        finally:
+            config.ALERTS[:] = before
+
+    def test_why_a_library_file_was_skipped(self):
+        from vaelon import library
+
+        texts.set_lang("de")
+        self.assertEqual(library._said("docs/a.pdf: too big"), "docs/a.pdf: zu groß")
+        texts.set_lang("bg")
+        self.assertEqual(library._said("b.txt: could not be read (OSError: boom)"),
+                         "b.txt: не може да се прочете (OSError: boom)")
+        self.assertEqual(library._said("c.txt: something new"), "c.txt: something new")
+        self.assertEqual(library._said("Notes: May.pdf: too big"), "Notes: May.pdf: твърде голям")  # ": " in a name
+        self.assertEqual(library._said("d.txt: could not be read (OSError: a network file)"),
+                         "d.txt: не може да се прочете (OSError: файл в мрежата)")  # the reason inside, too
+        texts.set_lang("en")
+        self.assertEqual(library._said("docs/a.pdf: too big"), "docs/a.pdf: too big")
+
+
 class German(unittest.TestCase):
     def test_time_and_date(self):
         t = time.strptime("2026-12-02 13:22", "%Y-%m-%d %H:%M")

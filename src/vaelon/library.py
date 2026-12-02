@@ -471,12 +471,27 @@ def refresh(cfg) -> list[dict]:
         _scan_lock.release()
 
 
+def _said(line: str) -> str:
+    """'docs/a.pdf: too big' with the reason in the interface language (the stored reason stays English)."""
+    from .errors_i18n import translate
+
+    start = 0
+    while (cut := line.find(": ", start)) >= 0:  # a name may hold ": " on macOS / Linux, a reason may too
+        said = translate(line[cut + 2:])
+        if said != line[cut + 2:]:
+            return f"{line[:cut + 2]}{said}"
+        start = cut + 2
+    return line
+
+
 def folders() -> list[dict]:
+    from .errors_i18n import translate
+
     data = load()
     count = Counter(x["d"] for x in data["passages"])
     return [{"path": f["path"], "files": len(f.get("files", {})), "passages": count.get(f["path"], 0),
-             "skipped": f.get("skipped", 0), "skipped_sample": f.get("skipped_sample", []),
-             "hidden": f.get("hidden", 0), "unavailable": f.get("unavailable", ""),
+             "skipped": f.get("skipped", 0), "skipped_sample": [_said(s) for s in f.get("skipped_sample", [])],
+             "hidden": f.get("hidden", 0), "unavailable": translate(f.get("unavailable", "")),
              "updated": f.get("updated", ""), "added": f.get("added", "")} for f in data["folders"]]
 
 
