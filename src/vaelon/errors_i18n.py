@@ -396,6 +396,29 @@ ERRORS: dict[str, tuple[str, str]] = {
     "holds a private key": ("съдържа частен ключ", "enthält einen privaten Schlüssel"),
     "looks like a wallet seed or recovery phrase": ("прилича на фраза за портфейл или за възстановяване",
                                                     "sieht aus wie eine Wallet- oder Wiederherstellungsphrase"),
+    # the Live voice bridge (live.py): what the companion shows when Live cannot start or stops
+    "Vaelon is locked - sign in in the app first": ("Vaelon е заключен - първо влез в приложението",
+                                                    "Vaelon ist gesperrt - melde dich zuerst in der App an"),
+    "Live voice is the owner's": ("Гласът на живо е само за собственика", "Die Live-Stimme ist nur für den Eigentümer"),
+    "No Gemini key stored. Run: vaelon key set GEMINI_API_KEY": (
+        "Няма запазен ключ за Gemini. Изпълни: vaelon key set GEMINI_API_KEY",
+        "Kein Gemini-Schlüssel gespeichert. Führe aus: vaelon key set GEMINI_API_KEY"),
+    "Could not reach Gemini Live: {why}": ("Няма връзка с Gemini Live: {why}", "Gemini Live ist nicht erreichbar: {why}"),
+    "Live session is ending - start it again.": ("Сесията на живо приключва - пусни я отново.",
+                                                 "Die Live-Sitzung endet - starte sie neu."),
+    "Vaelon was locked - Live stopped.": ("Vaelon беше заключен - гласът на живо спря.",
+                                          "Vaelon wurde gesperrt - Live wurde beendet."),
+    "Live stopped: {why}": ("Гласът на живо спря: {why}", "Live wurde beendet: {why}"),
+    # what changed in Vaelon's own code files (the red Settings banner, security/integrity.py)
+    "modified: {file}": ("променен: {file}", "geändert: {file}"),
+    "new file: {file}": ("нов файл: {file}", "neue Datei: {file}"),
+    "missing: {file}": ("липсва: {file}", "fehlt: {file}"),
+    "the integrity manifest itself was modified (signature invalid)": (
+        "самият списък за цялост е променен (подписът не е валиден)",
+        "die Integritätsliste selbst wurde verändert (Signatur ungültig)"),
+    "the signed list of Vaelon's code files is missing (deleted?) - run: vaelon integrity sign": (
+        "подписаният списък с кодовите файлове на Vaelon липсва (изтрит?) - изпълни: vaelon integrity sign",
+        "die signierte Liste der Codedateien von Vaelon fehlt (gelöscht?) - führe aus: vaelon integrity sign"),
     "the library is full": ("библиотеката е пълна", "die Bibliothek ist voll"),
     "cannot tell where the file really is": ("не може да се разбере къде е файлът всъщност",
                                              "es lässt sich nicht feststellen, wo die Datei wirklich liegt"),

@@ -26,6 +26,12 @@ def lang() -> str:
 T: dict[str, dict[str, str]] = {
     # notification titles
     "title.calendar": {"en": "Vaelon - calendar", "bg": "Vaelon - календар", "de": "Vaelon - Kalender"},
+    "title.integrity": {"en": "Vaelon - code changed", "bg": "Vaelon - кодът е променен", "de": "Vaelon - Code geändert"},
+    "note.integrity": {"en": "Vaelon's code was changed outside approved updates. Open Vaelon to see what changed.",
+                       "bg": "Кодът на Vaelon е променен извън одобрените обновления. Отвори Vaelon, за да видиш какво е "
+                             "променено.",
+                       "de": "Der Code von Vaelon wurde außerhalb genehmigter Updates geändert. Öffne Vaelon, um zu sehen, "
+                             "was sich geändert hat."},
     "title.bill": {"en": "Vaelon - bill", "bg": "Vaelon - сметка", "de": "Vaelon - Rechnung"},
     "title.deal": {"en": "Vaelon - deal", "bg": "Vaelon - сделка", "de": "Vaelon - Deal"},
     "title.quote": {"en": "Vaelon - quote", "bg": "Vaelon - оферта", "de": "Vaelon - Angebot"},
@@ -131,6 +137,7 @@ T: dict[str, dict[str, str]] = {
                        "de": "Vaelons Code wurde außerhalb genehmigter Updates geändert: {problems}. Wenn du ihn nicht "
                              "geändert hast, installiere Vaelon neu (bei einer Installation aus dem Quellcode prüfe mit: "
                              "vaelon integrity verify)"},
+    "lib.more": {"en": "({n} more documents)", "bg": "(още документи: {n})", "de": "(weitere Dokumente: {n})"},
     "warn.config": {"en": "These security settings were changed in config.json by something other than Vaelon, so the last "
                           "trusted values are used: {fields}. Nothing else to do - if YOU changed them on purpose, confirm "
                           "them from a source install with: vaelon config confirm",

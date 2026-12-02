@@ -1038,10 +1038,9 @@ def serve(cfg, port: int | None = None, service: Service | None = None):
     if not ok:
         audit.log("integrity_failed", problems=problems[:20])
         try:  # the windowed app has no console: say it where the owner sees it (and in Settings, see settings.warnings)
-            from . import reminders
+            from . import reminders, texts
 
-            reminders.notify("Vaelon - code changed", "Vaelon's code was changed outside approved updates. "
-                             "Open Vaelon to see what changed.", "warning")
+            reminders.notify(texts.tr("title.integrity"), texts.tr("note.integrity"), "warning")
         except Exception:
             pass
         lines = "\n  ".join(problems[:10])

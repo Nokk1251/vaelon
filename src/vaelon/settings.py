@@ -143,7 +143,9 @@ def warnings() -> list[str]:
         from .server import INTEGRITY
 
         if not INTEGRITY.get("ok", True):
-            out.append(texts.tr("warn.integrity", problems="; ".join(INTEGRITY.get("problems", [])[:3])))
+            from .errors_i18n import translate
+
+            out.append(texts.tr("warn.integrity", problems="; ".join(translate(p) for p in INTEGRITY.get("problems", [])[:3])))
     except Exception:
         pass
     if config.ALERTS:

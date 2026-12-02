@@ -179,15 +179,15 @@ async def _session(ws, service, token: str) -> None:
     from . import company
 
     if company.enabled() and not company.user():
-        await ws.send(json.dumps({"type": "error", "text": "Vaelon is locked - sign in in the app first"}))
+        await ws.send(_error("Vaelon is locked - sign in in the app first"))
         return await ws.close(4423, "locked")
     if company.user() and company.user()["role"] != "owner":  # the owner's Gemini key, microphone and screen
-        await ws.send(json.dumps({"type": "error", "text": "Live voice is the owner's"}))
+        await ws.send(_error("Live voice is the owner's"))
         return await ws.close(4403, "owner only")
     started_epoch = company.epoch()
     key = config.env("GEMINI_API_KEY")
     if not key:
-        await ws.send(json.dumps({"type": "error", "text": "No Gemini key stored. Run: vaelon key set GEMINI_API_KEY"}))
+        await ws.send(_error("No Gemini key stored. Run: vaelon key set GEMINI_API_KEY"))
         return await ws.close(4000, "no key")
     cfg = config.Config.load()
     state = {"screen": bool(hello.get("screen")), "drop": False, "jobs": set()}
@@ -199,7 +199,7 @@ async def _session(ws, service, token: str) -> None:
     try:
         up = await websockets.connect(f"{URL}?key={key}", max_size=None, open_timeout=20)
     except Exception as e:
-        await ws.send(json.dumps({"type": "error", "text": "Could not reach Gemini Live: " + str(e).replace(key, "<key>")[:160]}))
+        await ws.send(_error("Could not reach Gemini Live: " + str(e).replace(key, "<key>")[:160]))
         return await ws.close(4502, "upstream failed")
 
     async def run_call(call_id: str, name: str, args: dict) -> None:
@@ -262,7 +262,7 @@ async def _session(ws, service, token: str) -> None:
                 elif kind == "ready":
                     await ws.send(json.dumps({"type": "ready", "model": setup["setup"]["model"].split("/")[-1]}))
                 elif kind == "closing":
-                    await ws.send(json.dumps({"type": "error", "text": "Live session is ending - start it again."}))
+                    await ws.send(_error("Live session is ending - start it again."))
 
     async def guard() -> None:
         """Someone locked Vaelon, signed in or switched company: this conversation (microphone and screen going to
@@ -272,7 +272,7 @@ async def _session(ws, service, token: str) -> None:
         while _co.epoch() == started_epoch:
             await asyncio.sleep(0.5)
         try:
-            await ws.send(json.dumps({"type": "error", "text": "Vaelon was locked - Live stopped."}))
+            await ws.send(_error("Vaelon was locked - Live stopped."))
         except Exception:
             pass
 
@@ -302,7 +302,7 @@ async def _session(ws, service, token: str) -> None:
             err = t.exception() if not t.cancelled() else None
             if err is not None and "1000" not in str(err):
                 try:
-                    await ws.send(json.dumps({"type": "error", "text": "Live stopped: " + str(err).replace(key, "<key>")[:160]}))
+                    await ws.send(_error("Live stopped: " + str(err).replace(key, "<key>")[:160]))
                 except Exception:
                     pass
     finally:
@@ -355,6 +355,13 @@ def start(service, token: str, port: int) -> int:
     threading.Thread(target=run, daemon=True, name="vaelon-live").start()
     ready.wait(5)
     return STATE["port"]
+
+
+def _error(text: str) -> str:
+    """An error line for the app, in the interface language (#69); the model never sees it."""
+    from .errors_i18n import translate
+
+    return json.dumps({"type": "error", "text": translate(text)}, ensure_ascii=False)
 
 
 def status(cfg=None) -> dict:

@@ -56,15 +56,16 @@ class Notifications(unittest.TestCase):
     def test_a_bill_reminder_in_the_interface_language(self):
         B.add_bill("Lang Test Power", 4520, "EUR", date(2026, 11, 20), remind=3)
         at = lambda d, h=10: datetime(2026, 11, d, h, 0)  # noqa: E731
+        mine = lambda said: [s for s in said if "Lang Test Power" in s]  # noqa: E731 - other tests add bills too
         texts.set_lang("bg")
-        before = B.fire_due(at(17), toast=False)
+        before = mine(B.fire_due(at(17), toast=False))
         self.assertEqual(len(before), 1)
         self.assertIn("с падеж", before[0])
         self.assertIn("45,20 евро", before[0])
         texts.set_lang("de")
-        self.assertIn("HEUTE fällig", B.fire_due(at(20), toast=False)[0])
+        self.assertIn("HEUTE fällig", mine(B.fire_due(at(20), toast=False))[0])
         texts.set_lang("en")
-        self.assertIn("OVERDUE", B.fire_due(at(21), toast=False)[0])
+        self.assertIn("OVERDUE", mine(B.fire_due(at(21), toast=False))[0])
 
 
 class Setting(unittest.TestCase):
@@ -177,6 +178,102 @@ class LongTexts(unittest.TestCase):
                          "d.txt: не може да се прочете (OSError: файл в мрежата)")  # the reason inside, too
         texts.set_lang("en")
         self.assertEqual(library._said("docs/a.pdf: too big"), "docs/a.pdf: too big")
+
+
+class LastTexts(unittest.TestCase):
+    """The last English bits of #69: German money, the "(N more documents)" label, integrity details, Live errors."""
+
+    def tearDown(self):
+        texts.set_lang("en")
+
+    def test_money_in_german(self):
+        self.assertEqual(B.money(123456, "EUR", de=True), "1.234,56 €")
+        self.assertEqual(B.money(-500, "EUR", de=True), "-5,00 €")
+        self.assertEqual(B.money(4520, "USD", de=True), "45,20 USD")
+        self.assertEqual(B.money(123456), "1,234.56 EUR")  # English and Bulgarian unchanged
+        self.assertEqual(B.money(123456, "EUR", True), "1 234,56 евро")
+        self.assertEqual(B.totals_text({"EUR": 4520}, False, True), "45,20 €")
+        for lang, said in (("en", "45.20 EUR"), ("bg", "45,20 евро"), ("de", "45,20 €")):
+            texts.set_lang(lang)
+            self.assertEqual(B.money_ui(4520), said)
+
+    def test_german_money_in_the_bank_preview_and_a_bill_reminder(self):
+        from vaelon import bankcsv
+
+        s = {"from": "2026-11-01", "to": "2026-11-30", "found": 1, "expenses": 1, "spent": {"EUR": 4520}, "income": 0,
+             "received": {}, "bills": [{"vendor": "Test Power", "amount": 1000, "currency": "EUR"}], "invoices": [],
+             "skipped": 0, "other": {}, "unread": 0}
+        text = bankcsv.summary_text(s, False, False, de=True)
+        self.assertIn("• Ausgaben: 1 (45,20 €)", text)
+        self.assertIn("Test Power 10,00 €", text)
+        self.assertIn("• money out: 1 (45.20 EUR)", bankcsv.summary_text(s, False, False))  # English: as before
+        bill = B.add_bill("Lang Money Power", 4520, "EUR", date(2026, 10, 20), remind=3)  # not the month Notifications uses
+        try:
+            texts.set_lang("de")
+            said = [s for s in B.fire_due(datetime(2026, 10, 17, 10, 0), toast=False) if "Lang Money Power" in s]
+            self.assertEqual(len(said), 1)
+            self.assertIn("45,20 €", said[0])
+        finally:
+            B.delete_bill(bill["id"])
+
+    def test_a_budget_warning_in_german(self):
+        from vaelon import budget as BU
+
+        BU.set_limit("groceries", 100000)
+        BU.add("expense", 123456, "EUR", "groceries", "lang test", date(2026, 9, 3))
+        said = BU.warning("groceries", False, on="2026-09-03", de=True)
+        self.assertIn("(1.234,56 € von 1.000,00 €)", said)
+        self.assertIn("(1,234.56 EUR of 1,000.00 EUR)", BU.warning("groceries", False, on="2026-09-03"))
+
+    def test_the_more_documents_label(self):
+        from vaelon import library
+
+        line = "(7 more documents): not read - at most 200 documents per folder"
+        texts.set_lang("bg")
+        self.assertEqual(library._said(line), "(още документи: 7): не са прочетени - най-много 200 документа в папка")
+        texts.set_lang("de")
+        self.assertEqual(library._said(line), "(weitere Dokumente: 7): nicht gelesen - höchstens 200 Dokumente pro Ordner")
+        self.assertEqual(library._said("(7 more documents).txt: too big"), "(7 more documents).txt: zu groß")  # a name
+        self.assertEqual(library._said("(3 more documents): x.pdf: too big"),  # a name on macOS / Linux, too
+                         "(3 more documents): x.pdf: zu groß")
+        texts.set_lang("en")
+        self.assertEqual(library._said(line), line)
+
+    def test_integrity_details_in_the_settings_banner(self):
+        from vaelon import server
+
+        before = dict(server.INTEGRITY)
+        server.INTEGRITY.update(ok=False, problems=["modified: src/vaelon/agent.py", "new file: src/vaelon/x.py"])
+        try:
+            texts.set_lang("de")
+            self.assertIn("geändert: src/vaelon/agent.py; neue Datei: src/vaelon/x.py", settings.warnings()[0])
+            texts.set_lang("en")
+            self.assertIn("modified: src/vaelon/agent.py; new file: src/vaelon/x.py", settings.warnings()[0])
+            texts.set_lang("bg")
+            server.INTEGRITY["problems"] = ["missing: src/vaelon/y.py",
+                                            "the integrity manifest itself was modified (signature invalid)"]
+            self.assertIn("липсва: src/vaelon/y.py; самият списък за цялост е променен (подписът не е валиден)",
+                          settings.warnings()[0])
+        finally:
+            server.INTEGRITY.clear()
+            server.INTEGRITY.update(before)
+
+    def test_live_errors(self):
+        import json
+
+        from vaelon import live
+
+        texts.set_lang("bg")
+        self.assertEqual(json.loads(live._error("Vaelon was locked - Live stopped.")),
+                         {"type": "error", "text": "Vaelon беше заключен - гласът на живо спря."})
+        texts.set_lang("de")
+        self.assertEqual(json.loads(live._error("Live stopped: boom"))["text"], "Live wurde beendet: boom")
+        key = "made-up-test-key-1234"
+        said = live._error("Live stopped: " + f"401 for {key}".replace(key, "<key>"))  # as live.py sends it
+        self.assertNotIn(key, said)
+        self.assertEqual(json.loads(said)["text"], "Live wurde beendet: 401 for <key>")
+        texts.set_lang("en")
+        self.assertEqual(json.loads(live._error("Live stopped: boom"))["text"], "Live stopped: boom")
 
 
 class German(unittest.TestCase):

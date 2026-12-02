@@ -471,10 +471,16 @@ def refresh(cfg) -> list[dict]:
         _scan_lock.release()
 
 
+_MORE_RX = re.compile(r"\((\d+) more documents\): (?=not read - at most \d+ documents per folder$)")
+
+
 def _said(line: str) -> str:
     """'docs/a.pdf: too big' with the reason in the interface language (the stored reason stays English)."""
+    from . import texts
     from .errors_i18n import translate
 
+    if m := _MORE_RX.match(line):  # Vaelon's own label, not a file name
+        return f"{texts.tr('lib.more', n=m.group(1))}: {translate(line[m.end():])}"
     start = 0
     while (cut := line.find(": ", start)) >= 0:  # a name may hold ": " on macOS / Linux, a reason may too
         said = translate(line[cut + 2:])
