@@ -373,8 +373,8 @@ def warning(category: str, bg: bool, before: int | None = None, on=None, de: boo
         lab = label(cat, bg)
         money = B.money(spent, m["currency"], bg)
         if de and not bg:
-            lab = _DE.get(cat, cat)
-            out.append(f" Achtung: {lab} liegt über dem Limit ({money} von {B.money(lim, m['currency'])})." if spent > lim
+            lab, money = _DE.get(cat, cat), B.money(spent, m["currency"], de=True)
+            out.append(f" Achtung: {lab} liegt über dem Limit ({money} von {B.money(lim, m['currency'], de=True)})." if spent > lim
                        else f" {lab}: {pct(spent, lim)} % des Limits sind verbraucht." if spent >= lim * 0.8 else "")
             continue
         if spent > lim:

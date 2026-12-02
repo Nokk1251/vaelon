@@ -379,11 +379,11 @@ def run_due(cfg, now: datetime | None = None, toast: bool = True, asked: bool = 
                                                   **({"src": p["src"]} if p.get("src") else {})})
                         if not inv.pop("existing", False):
                             made += 1
-                            total = B.money(B.invoice_totals(inv)[2], inv["currency"])
+                            cents = B.invoice_totals(inv)[2]
+                            total = B.money(cents, inv["currency"])  # the journal: always the same format
                             late = "" if when == today else texts.tr("rec.late", period=period)
                             said.append(texts.tr("rec.made", number=inv["number"], client=p["client"]["name"],
-                                                 total=B.money(B.invoice_totals(inv)[2], inv["currency"],
-                                                               texts.lang() == "bg"), late=late))
+                                                 total=B.money_ui(cents, inv["currency"]), late=late))
                             if company.enabled() and getattr(company._local, "system", False):
                                 from . import journal  # the thread's own invoice: in the journal too, by "Vaelon"
 

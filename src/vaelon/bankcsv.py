@@ -258,18 +258,18 @@ def _tag(eid: str, ref: str, keep_source: bool = False) -> None:
 
 
 def summary_text(s: dict, bg: bool, applied: bool, de: bool = False) -> str:
-    money = (lambda t: B.totals_text(t, bg))
+    money = (lambda t: B.totals_text(t, bg, de and not bg))
     if de and not bg:  # the app's interface in German (#69)
         lines = [f"Kontoauszug {s['from']} - {s['to']}: {s['found']} Buchungen."]
         lines.append(f"• Ausgaben: {s['expenses']} ({money(s['spent'])})")
         lines.append(f"• Einnahmen: {s['income']} ({money(s['received'])})")
         if s["bills"]:
-            lines.append("• bezahlte Rechnungen: " + ", ".join(f"{b['vendor']} {B.money(b['amount'], b['currency'])}" for b in s["bills"]))
+            lines.append("• bezahlte Rechnungen: " + ", ".join(f"{b['vendor']} {B.money(b['amount'], b['currency'], de=True)}" for b in s["bills"]))
         if s["invoices"]:
             lines.append("• bezahlte Ausgangsrechnungen: " + ", ".join(f"Nr. {i['number']} {i['client']}" for i in s["invoices"]))
         if s.get("receipts"):
             lines.append("• schon aus einem Beleg gespeichert (nicht doppelt): "
-                         + ", ".join(f"{r['note']} {B.money(r['amount'], r['currency'])}" for r in s["receipts"]))
+                         + ", ".join(f"{r['note']} {B.money(r['amount'], r['currency'], de=True)}" for r in s["receipts"]))
         if s["skipped"]:
             lines.append(f"• schon importiert (übersprungen): {s['skipped']}")
         if s.get("other"):

@@ -26,7 +26,7 @@ from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 
-from . import config
+from . import config, texts
 from .security import vault
 
 FILE = "bills.enc"
@@ -163,13 +163,22 @@ def cents(value) -> int:
     return c
 
 
-def money(c: int, currency: str = "EUR", bg: bool = False) -> str:
-    """4520, 'EUR' -> '45.20 EUR' (Bulgarian: '45,20 евро' - also what the voice reads; old leva records: 'лв.')."""
+def money(c: int, currency: str = "EUR", bg: bool = False, de: bool = False) -> str:
+    """4520, 'EUR' -> '45.20 EUR' (Bulgarian: '45,20 евро' - also what the voice reads; old leva records: 'лв.';
+    German: '45,20 €', thousands '1.234,56 €')."""
     whole, frac = divmod(abs(int(c)), 100)
-    sep, group = (",", " ") if bg else (".", ",")
+    sep, group = (",", " ") if bg else (",", ".") if de else (".", ",")
     txt = f"{whole:,}".replace(",", group) + f"{sep}{frac:02d}"
-    cur = ("евро" if currency == "EUR" else "лв." if currency == "BGN" else currency) if bg else currency
+    cur = (("евро" if currency == "EUR" else "лв." if currency == "BGN" else currency) if bg
+           else ("€" if currency == "EUR" else currency) if de else currency)
     return ("-" if c < 0 else "") + f"{txt} {cur}"
+
+
+def money_ui(c: int, currency: str = "EUR") -> str:
+    """An amount in the interface language (#69): English '45.20 EUR', Bulgarian '45,20 евро', German '45,20 €'.
+    Only for text a person reads on screen - never for the model, a file or anything parsed back."""
+    lang = texts.lang()
+    return money(c, currency, bg=lang == "bg", de=lang == "de")
 
 
 _CUR_WORDS = [("EUR", r"€|eur|euro|euros|евро|евра"), ("BGN", r"лв\.?|лева|лев|bgn|leva"), ("USD", r"\$|usd|долара?|dollars?"),
@@ -514,8 +523,8 @@ def totals(bills: list[dict]) -> dict[str, int]:
     return out
 
 
-def totals_text(t: dict[str, int], bg: bool) -> str:
-    return " + ".join(money(c, cur, bg) for cur, c in sorted(t.items())) or money(0, "EUR", bg)
+def totals_text(t: dict[str, int], bg: bool, de: bool = False) -> str:
+    return " + ".join(money(c, cur, bg, de) for cur, c in sorted(t.items())) or money(0, "EUR", bg, de)
 
 
 def unpaid_text(bg: bool, ids: bool = True, today: date | None = None) -> str:
@@ -566,7 +575,7 @@ def summary(frm: date, to: date, label: str, bg: bool) -> str:
 def fire_due(now: datetime | None = None, toast: bool = True) -> list[str]:
     """Remind about unpaid bills: `remind` days before the due date, on the day, and once when overdue.
     Only between 08:00 and 21:59, each stage once. Called by the reminder thread (reminders.watch)."""
-    from . import reminders, texts
+    from . import reminders
 
     now = now or datetime.now()
     if not 8 <= now.hour < 22:
@@ -588,7 +597,7 @@ def fire_due(now: datetime | None = None, toast: bool = True) -> list[str]:
                 continue
             b["alerted"], changed = key, True
             # in the interface language (texts.py): the reminder thread answers no request
-            amount = ("~" if b.get("estimate") else "") + money(b["amount"], b["currency"], bg=texts.lang() == "bg")
+            amount = ("~" if b.get("estimate") else "") + money_ui(b["amount"], b["currency"])
             text = texts.tr(f"bill.{stage}", who=b["vendor"], amount=amount, day=texts.day(due, today, on=True))
             fired.append(text)
         if changed:

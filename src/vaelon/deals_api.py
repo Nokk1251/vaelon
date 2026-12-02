@@ -98,7 +98,7 @@ def act(cfg, data: dict) -> tuple[bool, dict]:
                 d = D.get(d["id"]) or d
                 inv = B.find_invoice(str(d.get("invoice", ""))) if d.get("invoice") else None
                 said = (texts.tr("deal.invoiced", number=inv["number"], client=d["client"],
-                                 amount=B.money(B.invoice_totals(inv)[2], inv["currency"], texts.lang() == "bg"))
+                                 amount=B.money_ui(B.invoice_totals(inv)[2], inv["currency"]))
                         if inv else out.split(". created")[0])
                 return True, _with_size({"ok": True, "path": m.group(1) if m else "", "text": said})
             ch: dict = {}
