@@ -12,6 +12,7 @@ import UpdateCheck from "./UpdateCheck";
 import LibraryFolders from "./LibraryFolders";
 import ProfilePicker from "./ProfilePicker";
 import { HOME_STYLES, readPrefs, writePrefs, type HomeStyle, type Prefs } from "@/lib/prefs";
+import { keyRowNote, presetNote, sourceName } from "@/lib/coreText";
 
 type Flag = { [K in keyof Prefs]: Prefs[K] extends boolean ? K : never }[keyof Prefs];
 
@@ -79,7 +80,7 @@ export function KeyField(props: { token: string; row: KeyRow; t: Strings; onKeys
         {row.age_days !== null && row.age_days >= 90 && <span className="risk reversible">{t.keyOld}</span>}
       </div>
       <p>
-        {row.what} <span className="url">{row.url}</span>
+        {keyRowNote(t, row)} <span className="url">{row.url}</span>
       </p>
       <form
         className="keyform"
@@ -132,7 +133,7 @@ export function BrainCards(props: { presets: ModelPreset[]; current: string | nu
         >
           <b>{p.name}</b>
           <span className={`risk ${p.cloud ? "reversible" : "safe"}`}>{p.cloud ? t.cloud : t.local}</span>
-          <em>{p.note}</em>
+          <em>{presetNote(t, p.name, p.note)}</em>
           {p.cloud && !p.key_set && <i>{t.needKey}: {p.key}</i>}
         </button>
       ))}
@@ -254,11 +255,11 @@ export default function SettingsPanel(props: { token: string; lang: Lang; start?
       <h3>{t.setData}</h3>
       <div className="row">
         <code>{t.setSearch}</code>
-        <p>{s.search_sources.join(" → ")}</p>
+        <p>{s.search_sources.map((x) => sourceName(t, x)).join(" → ")}</p>
       </div>
       <div className="row">
         <code>{t.setStocks}</code>
-        <p>{s.stock_sources.join(" → ")}</p>
+        <p>{s.stock_sources.map((x) => sourceName(t, x)).join(" → ")}</p>
       </div>
     </>
   );
@@ -306,7 +307,7 @@ export default function SettingsPanel(props: { token: string; lang: Lang; start?
 
               <h3>{t.setProfiles} <HelpLink section="profiles" t={t} /></h3>
               <p className="muted">{t.profilesNote}</p>
-              <ProfilePicker profiles={s.profiles} busy={busy}
+              <ProfilePicker profiles={s.profiles} t={t} busy={busy}
                 onChange={(names) => void change({ profiles: names }, names.length ? t.profilesSaved : t.profilesNone)} />
 
               </>

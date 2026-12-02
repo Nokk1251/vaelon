@@ -17,6 +17,7 @@ import RemindersTab from "./RemindersTab";
 import CompanyTab from "./CompanyTab";
 import { locale } from "@/lib/locale";
 import { LANG_NAMES } from "@/lib/i18n";
+import { catName } from "@/lib/coreText";
 
 export type MoneyTab = "budget" | "cashflow" | "due" | "paid" | "deals" | "quotes" | "invoices" | "recurring" | "reminders" | "receipts" | "business" | "company";
 type Tab = MoneyTab;
@@ -176,7 +177,7 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
       <CatIcon name={b.category || "other"} size={38} />
       <span className="billwho">
         {b.vendor}
-        {cat(b) && <em> · {b.category}</em>}
+        {cat(b) && <em> · {catName(t, b.category)}</em>}
         {b.repeat && <i title={b.repeat}> ↻</i>}
       </span>
       <span className="billsum">
@@ -332,7 +333,7 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
                   <input type="date" aria-label={t.billDueDate} value={bill.due} onChange={(e) => setBill({ ...bill, due: e.target.value })} />
                   <select aria-label={t.billCategory} value={bill.category} onChange={(e) => setBill({ ...bill, category: e.target.value })}>
                     <option value="">{t.billAutoCat}</option>
-                    {data.categories.map((c) => <option key={c} value={c}>{c}</option>)}
+                    {data.categories.map((c) => <option key={c} value={c}>{catName(t, c)}</option>)}
                   </select>
                 </div>
                 <div className="calrow">
@@ -368,7 +369,7 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
               {Object.entries(data.totals.by_category).length > 0 && (
                 <div className="billcats">
                   {Object.entries(data.totals.by_category).map(([c, tot]) => (
-                    <span key={c} className="billcat"><em>{c}</em> {sums(tot)}</span>
+                    <span key={c} className="billcat"><em>{catName(t, c)}</em> {sums(tot)}</span>
                   ))}
                 </div>
               )}
