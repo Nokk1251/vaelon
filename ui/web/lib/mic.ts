@@ -255,10 +255,11 @@ export function isEcho(heard: string, spoken: string): boolean {
   return h.filter((w) => said.has(w)).length / h.length >= 0.7;
 }
 
-const STOP_CORE = "stop|cancel|quiet|silence|enough|shut up|never ?mind|спри|стоп|стига|тихо|млъкни|отказ|откажи";
-const STOP_RX = new RegExp(`^(please |ok(ay)?,? |vaelon,? |вейлон,? )?(${STOP_CORE})( it| that| now| talking| please| се| вече)*[.!?… ]*$`, "i");
+// English, Bulgarian and German (the interface languages, #69)
+const STOP_CORE = "stop|cancel|quiet|silence|enough|shut up|never ?mind|спри|стоп|стига|тихо|млъкни|отказ|откажи|stopp|halt|aufhören|hör auf|sei still|schluss|genug|ruhe|abbrechen";
+const STOP_RX = new RegExp(`^(please |ok(ay)?,? |vaelon,? |вейлон,? )?(${STOP_CORE})( it| that| now| talking| please| се| вече| bitte| jetzt)*[.!?… ]*$`, "i");
 // while Vaelon talks, the first sound of a short word is easily lost ("stop" arrives as "top")
-const STOP_OVER_RX = /^(s?top|'?top it|спри|при|топ)[.!?… ]*$/i;
+const STOP_OVER_RX = /^(s?top|stopp|'?top it|спри|при|топ)[.!?… ]*$/i;
 
 /** "Stop" in any of its forms. `over` = it was said while Vaelon was talking. */
 export function isStop(text: string, over: boolean): boolean {

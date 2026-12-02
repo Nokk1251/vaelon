@@ -424,6 +424,38 @@ const EN = {
   profilesSaved: "Profiles saved.", profilesNone: "No profile: everything is equal.",
   setupProfiles: "What will you use me for?",
   privacyNote: "Private by design: nothing leaves this computer unless you choose a cloud model or a cloud voice. No telemetry, no accounts.",
+  // texts the core sends in English, shown in the interface language (#69 phase 3); the keys are the core's names
+  cats: {
+    groceries: "groceries", "eating out": "eating out", transport: "transport", car: "car", shopping: "shopping",
+    health: "health", entertainment: "entertainment", education: "education", gifts: "gifts", travel: "travel", home: "home",
+    kids: "kids", pets: "pets", "personal care": "personal care", electricity: "electricity", water: "water", heating: "heating",
+    "internet & phone": "internet & phone", rent: "rent", insurance: "insurance", "taxes & fees": "taxes & fees",
+    subscriptions: "subscriptions", loan: "loan", supplier: "supplier", other: "other", total: "total", income: "income",
+  },
+  core: {
+    presets: { local: "free, private, runs on your PC", groq: "free tier, extremely fast", gemini: "free tier, very smart",
+      openrouter: "many free models (:free)", cerebras: "free tier, very fast", mistral: "free 'Experiment' plan, EU company",
+      openai: "paid", anthropic: "paid, the smartest" },
+    keys: {
+      ELEVENLABS_API_KEY: "studio-quality voices in any language (cloud)", TWILIO_ACCOUNT_SID: "phone calls and SMS",
+      TWILIO_AUTH_TOKEN: "phone calls and SMS", VAELON_TELEGRAM_TOKEN: "control Vaelon from your phone (Telegram bot)",
+      GITHUB_TOKEN: "higher GitHub research limits (read-only token)", VAELON_SMTP_PASS: "send email (Gmail app password)",
+      TWELVEDATA_API_KEY: "stock prices and history from an official source (free key)",
+      FINNHUB_API_KEY: "real-time US stock quotes (free key)",
+      TAVILY_API_KEY: "reliable web search through an official API (free plan)",
+      BRAVE_SEARCH_API_KEY: "reliable web search through Brave's official API (free plan)",
+      VAELON_SMTP_USER: "your email address (Vaelon sends and reads mail as you)",
+      TWILIO_FROM: "your Twilio phone number (calls and SMS come from it)",
+    },
+    profiles: {
+      business: ["Business", "Bills, invoices, budget, deals, meetings and documents for your work."],
+      learning: ["Learning", "Lessons, exam plans, explanations and practice tests."],
+      coding: ["Coding", "Write, check and explain code; work with files and projects."],
+      creator: ["Creator", "Reports, presentations, spreadsheets, podcasts and research."],
+      life: ["Everyday life", "Reminders, calendar, birthdays, household budget and the weather."],
+    },
+    sources: { "public engines (no key)": "public engines (no key)" },
+  },
   thinkingLabel: "Vaelon is thinking",
   voiceStyle: "Style", minShort: "{n} min", hourShort: "{n} h",
 };

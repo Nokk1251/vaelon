@@ -7,6 +7,7 @@ import { KeyField } from "./SettingsPanel";
 import ProfilePicker from "./ProfilePicker";
 import GetOllama from "./GetOllama";
 import ModelPicker from "./ModelPicker";
+import { presetNote } from "@/lib/coreText";
 
 const STEPS = 5; // name, brain, profiles (optional), extra keys, ready
 /** Shown once, on a brand-new installation: a name, where the thinking happens (this PC or a cloud model with the
@@ -197,7 +198,7 @@ export default function SetupWizard(props: { token: string; lang: Lang; first: S
                 </div>
                 {chosen && (
                   <p className="small">
-                    <b>{chosen.name}</b>: {chosen.note} · {t.model} <code>{chosen.model}</code>
+                    <b>{chosen.name}</b>: {presetNote(t, chosen.name, chosen.note)} · {t.model} <code>{chosen.model}</code>
                   </p>
                 )}
                 {chosenKey && <KeyField key={chosenKey.name} token={token} row={chosenKey} t={t} onKeys={onKeys} />}
@@ -211,7 +212,7 @@ export default function SetupWizard(props: { token: string; lang: Lang; first: S
           <div className="wizard-body">
             <h2>{t.setupProfiles}</h2>
             <p className="muted">{t.profilesNote}</p>
-            <ProfilePicker profiles={s.profiles ?? []} busy={busy} onChange={(names) => void pickProfiles(names)} />
+            <ProfilePicker profiles={s.profiles ?? []} t={t} busy={busy} onChange={(names) => void pickProfiles(names)} />
           </div>
         )}
 

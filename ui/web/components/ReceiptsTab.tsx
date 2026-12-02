@@ -5,6 +5,7 @@ import { VaelonApi, type MadeFile, type ReceiptPreview, type ReceiptsOverview } 
 import type { Strings } from "@/lib/i18n";
 import { money } from "./BillsPanel";
 import { monthName } from "@/lib/locale";
+import { catName } from "@/lib/coreText";
 
 type Draft = ReceiptPreview & { refused?: string; edit: { shop: string; amount: string; currency: string; date: string; vat: string; category: string;
   number: string } };
@@ -155,7 +156,7 @@ export default function ReceiptsTab(props: { token: string; t: Strings; onNote: 
               <input aria-label={t.rcptVat} placeholder={t.rcptVat} inputMode="decimal" className="narrow" value={d.edit.vat}
                 onChange={(e) => change(d.path, { vat: e.target.value })} />
               <select aria-label={t.rcptCategory} value={d.edit.category} onChange={(e) => change(d.path, { category: e.target.value })}>
-                {data.categories.map((c) => <option key={c} value={c}>{c}</option>)}
+                {data.categories.map((c) => <option key={c} value={c}>{catName(t, c)}</option>)}
               </select>
             </div>
           </div>
@@ -181,7 +182,7 @@ export default function ReceiptsTab(props: { token: string; t: Strings; onNote: 
       </div>
       {data.receipts.length === 0 ? <p className="muted">{t.rcptNone.replace("{m}", monthName(data.month))}</p> : data.receipts.map((r) => (
         <div key={r.id} className="billrow">
-          <span className="billwho"><b>{r.shop}</b> <em>· {r.category}</em></span>
+          <span className="billwho"><b>{r.shop}</b> <em>· {catName(t, r.category)}</em></span>
           <span className="billsum">{money(r.amount, r.currency)}</span>
           <span className="billwhen">{r.date}{r.vat != null && <span className="muted"> · {t.rcptVat} {money(r.vat, r.currency)}</span>}</span>
           <span className="billacts">

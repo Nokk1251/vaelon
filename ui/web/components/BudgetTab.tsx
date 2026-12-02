@@ -7,6 +7,7 @@ import { money } from "./BillsPanel";
 import CatIcon from "./CatIcon";
 import Icon from "./Icon";
 import { monthName } from "@/lib/locale";
+import { catName } from "@/lib/coreText";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const thisMonth = () => {
@@ -159,7 +160,7 @@ export default function BudgetTab(props: { token: string; t: Strings; onNote: (s
           {entry.kind === "expense" && (
             <select aria-label={t.billCategory} value={entry.category} onChange={(e) => setEntry({ ...entry, category: e.target.value })}>
               <option value="">{t.billAutoCat}</option>
-              {data.categories.map((c) => <option key={c} value={c}>{c}</option>)}
+              {data.categories.map((c) => <option key={c} value={c}>{catName(t, c)}</option>)}
             </select>
           )}
           <button type="submit" className="btn" disabled={busy || !entry.amount.trim()}>{t.calAdd}</button>
@@ -170,11 +171,11 @@ export default function BudgetTab(props: { token: string; t: Strings; onNote: (s
       {data.rows.map((r) => (
         <div key={r.category} className="budrow">
           <CatIcon name={r.category} size={34} />
-          <span className="budcat">{r.category}</span>
+          <span className="budcat">{catName(t, r.category)}</span>
           {bar(r.spent, r.limit)}
           <span className="budsum">{m(r.spent)}{r.limit ? ` / ${m(r.limit)}` : ""}</span>
           {r.limit ? (
-            <button type="button" className="x" aria-label={`${t.budgetNoLimit}: ${r.category}`} title={t.budgetNoLimit}
+            <button type="button" className="x" aria-label={`${t.budgetNoLimit}: ${catName(t, r.category)}`} title={t.budgetNoLimit}
               onClick={() => void act({ action: "limit", category: r.category, amount: null }, t.budgetSaved)}>✕</button>
           ) : (
             <button type="button" className="btn ghost" onClick={() => setLimit({ category: r.category, amount: "" })}>{t.budgetSetLimit}</button>
@@ -188,7 +189,7 @@ export default function BudgetTab(props: { token: string; t: Strings; onNote: (s
       }}>
         <select aria-label={t.billCategory} value={limit.category} onChange={(e) => setLimit({ ...limit, category: e.target.value })}>
           <option value="total">{t.budgetTotal}</option>
-          {data.categories.filter((c) => c !== "other").map((c) => <option key={c} value={c}>{c}</option>)}
+          {data.categories.filter((c) => c !== "other").map((c) => <option key={c} value={c}>{catName(t, c)}</option>)}
         </select>
         <input aria-label={t.budgetLimitAmount} placeholder={`${t.budgetLimitShort} (${cur})`} title={t.budgetLimitAmount} inputMode="decimal" className="narrow limit"
           value={limit.amount} onChange={(e) => setLimit({ ...limit, amount: e.target.value })} />
@@ -223,11 +224,11 @@ export default function BudgetTab(props: { token: string; t: Strings; onNote: (s
           <CatIcon name={e.kind === "income" ? "income" : e.category} size={38} />
           <span className="billwhen left">{e.date.slice(8)}.{e.date.slice(5, 7)}</span>
           <span className="billwho">
-            {e.note || e.category}
-            {e.note && e.kind === "expense" && <em> · {e.category}</em>}
+            {e.note || catName(t, e.category)}
+            {e.note && e.kind === "expense" && <em> · {catName(t, e.category)}</em>}
           </span>
           <span className="billsum">{e.kind === "income" ? "+" : "-"}{money(e.amount, e.currency)}</span>
-          <button type="button" className="x" aria-label={`${t.chatDelete}: ${e.note || e.category}`}
+          <button type="button" className="x" aria-label={`${t.chatDelete}: ${e.note || catName(t, e.category)}`}
             onClick={() => void act({ action: "delete", id: e.id }, t.budgetDeleted)}>✕</button>
         </div>
       ))}

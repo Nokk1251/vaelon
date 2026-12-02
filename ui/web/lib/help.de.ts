@@ -25,11 +25,11 @@ export const HELP_DE: HelpBook = {
 
 | Profil | Gut für |
 |---|---|
-| Geschäft (Business) | Rechnungen, Ausgangsrechnungen, Budget, Deals, Termine |
-| Lernen (Learning) | Lektionen, Prüfungspläne, Erklärungen, Übungstests |
-| Programmieren (Coding) | Code schreiben und prüfen, Projektdateien |
-| Kreativ (Creator) | Berichte, Folien, Tabellen, Podcasts, Recherche |
-| Alltag (Everyday life) | Erinnerungen, Kalender, Geburtstage, Haushaltsbudget |
+| Geschäft | Rechnungen, Ausgangsrechnungen, Budget, Deals, Termine |
+| Lernen | Lektionen, Prüfungspläne, Erklärungen, Übungstests |
+| Programmieren | Code schreiben und prüfen, Projektdateien |
+| Kreativ | Berichte, Folien, Tabellen, Podcasts, Recherche |
+| Alltag | Erinnerungen, Kalender, Geburtstage, Haushaltsbudget |
 
 Ein Profil tut nur drei Dinge:
 1. einige seiner Werkzeuge sind immer bereit, sodass sie auch ohne die üblichen Wörter funktionieren;
@@ -41,7 +41,7 @@ Nichts wird abgeschaltet: jedes andere Werkzeug funktioniert weiter. Ein Profil 
   voice: {
     title: "Stimme: mit Vaelon sprechen",
     body: `- **Mikrofontaste**: sprich eine Anfrage.
-- **Freihändig** (\`/talk\`): ein Gespräch. Sprich, hör zu, unterbrich durch Reden. Sag *„stop“* zum Beenden.
+- **Freihändig** (\`/talk\`): ein Gespräch. Sprich, hör zu, unterbrich durch Reden. Sag *„stopp“* zum Beenden.
 - **Begleiter**: das kleine runde Fenster, das über anderen Programmen bleibt. Es kann zuhören, sprechen und, wenn du das Auge einschaltest, deinen Bildschirm ansehen.
 - **Live-Stimme (der Blitz ⚡ im Begleiter)**: Gespräch in Echtzeit über Google Gemini Live. Sie braucht einen Gemini-Schlüssel, und deine Stimme geht an Google, solange sie an ist.
 - **Auge**: lässt Vaelon auf deinen Bildschirm schauen, wenn eine Frage ihn betrifft. Es funktioniert nur, solange es eingeschaltet ist.

@@ -10,6 +10,7 @@ import Icon from "./Icon";
 import MiniOrb from "./MiniOrb";
 import { money, tabAllowed, type MoneyTab } from "./BillsPanel";
 import { locale, monthName } from "@/lib/locale";
+import { catName } from "@/lib/coreText";
 
 const DAY = 86_400_000;
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(a.slice(0, 10)) - Date.parse(b.slice(0, 10))) / DAY);
@@ -377,7 +378,7 @@ export default function HomePage(props: {
                     <span className="bud-top">
                       <CatIcon name={r.category} size={40} />
                       <span>
-                        <b>{r.category}</b>
+                        <b>{catName(t, r.category)}</b>
                         <small>{money(Math.max(0, (r.limit || 0) - r.spent), month.currency)} {h.left2} {money(r.limit || 0, month.currency)}</small>
                       </span>
                     </span>
@@ -404,8 +405,8 @@ export default function HomePage(props: {
                   <button type="button" key={e.id} className="row" onClick={() => props.onMoney("budget")}>
                     <CatIcon name={e.kind === "income" ? "income" : e.category} />
                     <span className="row-t">
-                      <b>{e.note || e.category}</b>
-                      <small>{e.category} · {e.date}</small>
+                      <b>{e.note || catName(t, e.category)}</b>
+                      <small>{catName(t, e.category)} · {e.date}</small>
                     </span>
                     <span className={`row-amt ${e.kind === "income" ? "plus" : ""}`}>
                       {e.kind === "income" ? "+ " : "− "}{money(e.amount, e.currency)}
