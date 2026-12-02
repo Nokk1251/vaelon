@@ -263,7 +263,7 @@ def pipeline_text(bg: bool, ids: bool = True, today: date | None = None) -> str:
 def fire_due(now: datetime | None = None, toast: bool = True) -> list[str]:
     """On a next step's date (from 08:00) and once when an expected close date has passed with the deal still open.
     Called by the reminder thread (reminders.watch)."""
-    from . import reminders
+    from . import reminders, texts
 
     now = now or datetime.now()
     if not 8 <= now.hour < 22:
@@ -278,18 +278,18 @@ def fire_due(now: datetime | None = None, toast: bool = True) -> list[str]:
             keys = set(filter(None, (d.get("alerted") or "").split("|")))
             if d.get("next_date") and date.fromisoformat(d["next_date"]) <= today and f"n{d['next_date']}" not in keys:
                 keys.add(f"n{d['next_date']}")
-                fired.append(f"{d['client']}: {d.get('next_step') or 'follow up'}"
+                fired.append(f"{d['client']}: {d.get('next_step') or texts.tr('deal.follow')}"
                              + (f" ({d['title']})" if d["title"] else ""))
             if d.get("close") and date.fromisoformat(d["close"]) < today and f"c{d['close']}" not in keys:
                 keys.add(f"c{d['close']}")
-                fired.append(f"{d['client']}: the expected close date ({d['close']}) has passed - still {d['stage']}")
+                fired.append(texts.tr("deal.closed", who=d["client"], d=d["close"], stage=texts.stage(d["stage"])))
             new = "|".join(sorted(keys))
             if new != (d.get("alerted") or ""):
                 d["alerted"], changed = new, True
         if changed:
             _store(items)
     for text in fired:
-        reminders.notify("Vaelon - deal", text, "reminder", toast)
+        reminders.notify(texts.tr("title.deal"), text, "reminder", toast)
     return fired
 
 

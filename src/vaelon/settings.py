@@ -162,7 +162,7 @@ def snapshot(cfg, probe: bool = False) -> dict:
     have = {k["name"]: k["set"] for k in keys()}
     approved = mcp.servers()
     out = {
-        "version": __version__, "first_run": not cfg.setup_done, "address_as": cfg.address_as,
+        "version": __version__, "first_run": not cfg.setup_done, "address_as": cfg.address_as, "ui_lang": cfg.ui_lang,
         "preset": preset_of(cfg), "model": cfg.model, "local": cfg.is_local, "ollama_used": cfg.provider == "ollama",
         "presets": [{"name": n, "model": p["model"], "note": p["free"], "url": p["url"], "key": p["api_key_env"],
                      "key_set": have.get(p["api_key_env"], True), "cloud": n != "local"}
@@ -244,12 +244,21 @@ def apply(cfg, changes: dict) -> tuple[list[str], str | None]:
                 todo.append((field, focus.clean(value)))
             except ValueError as e:
                 return [], str(e)
+        elif field == "ui_lang":
+            from . import texts
+
+            if value not in texts.LANGS:
+                return [], "unknown interface language"
+            if value != cfg.ui_lang:  # the app sends it at every start: no save, no journal line when nothing changes
+                todo.append((field, value))
         elif field == "setup_done":
             if value is not True:
                 return [], "setup can only be marked as finished"
             todo.append((field, True))
         else:
             return [], f"'{str(field)[:40]}' cannot be changed from the app"
+    if not todo:
+        return [], None  # nothing really changes (e.g. the same language again): the config file is left alone
     todo.sort(key=lambda fv: fv[0] != "provider")  # a provider brings its own model: an explicit model wins after it
     for field, value in todo:
         if field == "provider":
@@ -259,6 +268,10 @@ def apply(cfg, changes: dict) -> tuple[list[str], str | None]:
         else:
             setattr(cfg, field, value)
     cfg.save()
+    if any(f == "ui_lang" for f, _ in todo):
+        from . import texts
+
+        texts.set_lang(cfg.ui_lang)  # the reminder thread speaks this language from now on
     if any(f == "provider" for f, _ in todo) and not any(f == "model" for f, _ in todo) and not cfg.is_local:
         try:
             providers.pick_available(cfg, preset_of(cfg) or "")  # the preset model may have been retired

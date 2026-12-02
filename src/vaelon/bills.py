@@ -566,7 +566,7 @@ def summary(frm: date, to: date, label: str, bg: bool) -> str:
 def fire_due(now: datetime | None = None, toast: bool = True) -> list[str]:
     """Remind about unpaid bills: `remind` days before the due date, on the day, and once when overdue.
     Only between 08:00 and 21:59, each stage once. Called by the reminder thread (reminders.watch)."""
-    from . import reminders
+    from . import reminders, texts
 
     now = now or datetime.now()
     if not 8 <= now.hour < 22:
@@ -587,15 +587,14 @@ def fire_due(now: datetime | None = None, toast: bool = True) -> list[str]:
             if not stage or (done.startswith(b["due"] + ":") and rank[done.split(":")[1]] >= rank[stage]):
                 continue
             b["alerted"], changed = key, True
-            amount = ("~" if b.get("estimate") else "") + money(b["amount"], b["currency"])
-            text = {"before": f"{b['vendor']}: {amount} is due {day_text(due, False, today)}",
-                    "due": f"{b['vendor']}: {amount} is due TODAY",
-                    "late": f"{b['vendor']}: {amount} is OVERDUE (was due {day_text(due, False, today)})"}[stage]
+            # in the interface language (texts.py): the reminder thread answers no request
+            amount = ("~" if b.get("estimate") else "") + money(b["amount"], b["currency"], bg=texts.lang() == "bg")
+            text = texts.tr(f"bill.{stage}", who=b["vendor"], amount=amount, day=texts.day(due, today, on=True))
             fired.append(text)
         if changed:
             _store(data)
     for text in fired:
-        reminders.notify("Vaelon - bill", text, "reminder", toast)
+        reminders.notify(texts.tr("title.bill"), text, "reminder", toast)
     return fired
 
 

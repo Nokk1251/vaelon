@@ -170,6 +170,7 @@ export default function VaelonShell() {
   const [ttsMode, setTtsMode] = useState<"NEURAL" | "BROWSER">("BROWSER");
   const [mode, setMode] = useState<SwarmMode>("idle");
   const [lang, setLang] = useState<Lang>("en"); // Settings > Look and sound > Interface language
+  const [langKnown, setLangKnown] = useState(false); // the choice has been read (until then "en" is only a placeholder)
   const t = STRINGS[lang];
   setLocale(t.locale); // before the children draw: money() and the date helpers follow the language
   useEffect(() => {
@@ -203,6 +204,10 @@ export default function VaelonShell() {
   const [company, setCompany] = useState<CompanyState | null>(null); // company mode: who is here, which company
   // the personal parts (voice designer, calendar, chats, settings) are the owner's; unknown yet = not shown
   const isOwner = !!company && (!company.enabled || company.user?.role === "owner");
+  useEffect(() => {
+    // the core announces bills and appointments by itself: it should use this language too (Settings is the owner's)
+    if (langKnown && token && isOwner) void new VaelonApi(token).saveSettings({ ui_lang: lang }).catch(() => undefined);
+  }, [lang, langKnown, token, isOwner]);
   const genRef = useRef(0); // a lock / another person: every answer still on its way belongs to the one before
   const [setup, setSetup] = useState<Settings | null>(null); // a brand-new installation: the first-run setup
   const [toast, setToast] = useState("");
@@ -267,6 +272,7 @@ export default function VaelonShell() {
       setNoDot(!p.avatarDot);
       setHomeStyle(p.homeStyle);
       setLang(resolveLang(p.lang));
+      setLangKnown(true);
       setSuggest(p.suggestions);
       setMenuHover(p.menuHover);
     });

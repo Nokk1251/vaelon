@@ -169,13 +169,19 @@ def remove() -> dict:
     return counts
 
 
-def text(counts: dict, loaded: bool, bg: bool) -> str:
+def text(counts: dict, loaded: bool, bg: bool, de: bool = False) -> str:
+    if de:  # a German request (#69)
+        if loaded:
+            return ("Demodaten geladen: 5 Rechnungen, ein Budget mit Limits und " + str(counts["entries"]) + " Buchungen, 4 Deals, "
+                    "2 Ausgangsrechnungen (DEMO-..., außerhalb deiner echten Nummerierung) und 3 Termine. Öffne Bezahlen und den "
+                    "Kalender. „Entferne die Demodaten“ nimmt sie wieder weg - deine eigenen Einträge bleiben unberührt.")
+        return f"Demodaten entfernt ({sum(counts.values())} Einträge). Deine eigenen Einträge sind unberührt."
     if loaded:
         return ("Заредих демо данни: 5 сметки, бюджет с лимити и " + str(counts["entries"]) + " движения, 4 сделки, 2 фактури "
-                "(DEMO-…, извън истинската ти номерация) и 3 събития в календара. Отвори ¤ Money и ▦. "
+                "(DEMO-…, извън истинската ти номерация) и 3 събития в календара. Отвори Плащам и Календар. "
                 "Махат се с „махни демо данните“ - твоите записи не се пипат." if bg else
                 "Demo data loaded: 5 bills, a budget with limits and " + str(counts["entries"]) + " entries, 4 deals, 2 invoices "
-                "(DEMO-..., outside your real numbering) and 3 calendar events. Open ¤ Money and ▦. "
+                "(DEMO-..., outside your real numbering) and 3 calendar events. Open Paying and the calendar. "
                 "\"Remove the demo data\" takes them away - your own entries are never touched.")
     total = sum(counts.values())
     return (f"Махнах демо данните ({total} записа). Твоите си стоят." if bg else

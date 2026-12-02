@@ -401,7 +401,9 @@ def run_due(cfg, now: datetime | None = None, toast: bool = True, asked: bool = 
     finally:
         _run_lock.release()
     for text in shown_notices(said):
-        reminders.notify("Vaelon - recurring invoice", text, "reminder", toast)
+        from . import texts
+
+        reminders.notify(texts.tr("title.recurring"), text, "reminder", toast)
     return said
 
 
@@ -409,7 +411,9 @@ def shown_notices(texts: list[str], most: int = 3) -> list[str]:
     """At most `most` notices at once: many at the same moment become one summary (one toast, not hundreds)."""
     if len(texts) <= most:
         return texts
-    return texts[:most - 1] + [f"and {len(texts) - most + 1} more - see Money in the app"]
+    from . import texts as words  # (the argument is called texts)
+
+    return texts[:most - 1] + [words.tr("more", n=len(texts) - most + 1)]
 
 
 _pdf_tries: dict[str, float] = {}  # invoice id -> when its PDF was last tried (at most once an hour)

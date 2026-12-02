@@ -240,7 +240,7 @@ def _due_stage(inv: dict, drafts: list[dict], s: dict, today: date) -> int:
 
 def fire_due(now: datetime | None = None, toast: bool = True) -> list[str]:
     """Draft the reminders that are due (08:00-21:59) and close the drafts of settled invoices. Nothing is sent."""
-    from . import reminders
+    from . import reminders, texts
 
     now = now or datetime.now()
     today = now.date()
@@ -263,9 +263,8 @@ def fire_due(now: datetime | None = None, toast: bool = True) -> list[str]:
                 data["drafts"].append(_new(inv, stage, today))
                 changed = True
                 late = (today - date.fromisoformat(inv["due"])).days
-                fired.append(f"{'a firmer' if stage == 2 else 'a friendly'} payment reminder for invoice no. "
-                             f"{inv['number']} ({inv['client']['name']}, {late} days late) is ready to check in Getting paid > "
-                             "Reminders. It was NOT sent")
+                fired.append(texts.tr("pay.ready", kind=texts.tr("pay.firmer" if stage == 2 else "pay.friendly"),
+                                      number=inv["number"], client=inv["client"]["name"], late=late))
         old = (today - timedelta(days=400)).isoformat()
         keep = [d for d in data["drafts"] if d["status"] in OPEN or d.get("sent_on", d["made"]) >= old or d["made"] >= old]
         if len(keep) != len(data["drafts"]):
@@ -275,7 +274,7 @@ def fire_due(now: datetime | None = None, toast: bool = True) -> list[str]:
     from .recurring import shown_notices
 
     for text in shown_notices(fired):
-        reminders.notify("Vaelon - payment reminder", text, "reminder", toast)
+        reminders.notify(texts.tr("title.payreminder"), text, "reminder", toast)
     return fired
 
 

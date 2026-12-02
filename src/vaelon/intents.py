@@ -875,6 +875,7 @@ COMPARE_RX = re.compile(r"(?i)\b(compare|comparison|versus|vs\.?|difference betw
                         r"|сравни|сравнение|разлика(та)? между|по-(добр|топл|студен|евтин)")
 
 
+DEMO_DE_RX = re.compile(r"(?i)^\s*(?:bitte\s+)?(?:lade|lad|entferne|lösche)\s+(?:die\s+)?demo-?daten(?:\s+bitte)?\s*[.!]?\s*$")
 DEMO_RX = re.compile(r"(?i)^\s*(?:please\s+|моля\s+)?(?:зареди|добави|сложи|махни|изтрий|премахни|load|add|remove|delete|clear)"
                      r"\s+(?:the\s+|some\s+)?(?:демо\s+данн\w*|демо(?:то)?|demo\s+data|the\s+demo|demo)\s*[.!]?\s*$")
 
@@ -885,18 +886,20 @@ def detect(request: str, memory=None, on_event=None, work_only: bool = False) ->
     if not text or len(text) > 240:
         return None
     bg = is_bg(text)
-    m = DEMO_RX.match(text)
+    de = bool(DEMO_DE_RX.match(text))  # German (#69)
+    m = DEMO_RX.match(text) or de
     if m:
         from . import demo
 
         try:
-            if re.search(r"(?i)махни|изтрий|премахни|remove|delete|clear", text):
-                return Hit(answer=demo.text(demo.remove(), False, bg))
-            return Hit(answer=demo.text(demo.load(), True, bg))
+            if re.search(r"(?i)махни|изтрий|премахни|remove|delete|clear|entferne|lösche", text):
+                return Hit(answer=demo.text(demo.remove(), False, bg, de))
+            return Hit(answer=demo.text(demo.load(), True, bg, de))
         except PermissionError as e:  # company mode: only the owner loads or removes demo data
-            return Hit(answer=(f"Не мога: {e}." if bg else f"I can't: {e}."))
+            return Hit(answer=(f"Не мога: {e}." if bg else f"Das geht nicht: {e}." if de else f"I can't: {e}."))
         except ValueError:
             return Hit(answer=("Демо данните вече са заредени. „Махни демо данните“ ги маха." if bg
+                               else "Die Demodaten sind schon da. „Entferne die Demodaten“ nimmt sie weg." if de
                                else "The demo data is already there. \"Remove the demo data\" takes it away."))
     if HELP_RX.match(text):
         return Hit(answer=HELP_BG if bg else HELP_EN)

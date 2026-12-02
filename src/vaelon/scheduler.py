@@ -129,7 +129,9 @@ def _run_due(agent_factory, now: float | None = None) -> int:
         try:
             from . import reminders
 
-            reminders.notify("Vaelon - scheduled task", f"{job['prompt']}\n\n{answer}"[:600], "task")
+            from . import texts
+
+            reminders.notify(texts.tr("title.task"), f"{job['prompt']}\n\n{answer}"[:600], "task")
         except Exception:
             pass
         ran += 1

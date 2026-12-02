@@ -399,7 +399,7 @@ def items_from(text: str) -> tuple[list[dict], str]:
 
 def fire_due(now: datetime | None = None, toast: bool = True) -> list[str]:
     """A draft or sent quote: REMIND_DAYS before its valid-until date and once when it has expired (08:00-21:59)."""
-    from . import reminders
+    from . import reminders, texts
 
     now = now or datetime.now()
     if not 8 <= now.hour < 22:
@@ -413,21 +413,21 @@ def fire_due(now: datetime | None = None, toast: bool = True) -> list[str]:
                 continue
             until = date.fromisoformat(q["valid_until"])
             keys = set(filter(None, (q.get("alerted") or "").split("|")))
-            who = f"quote {q['number']} for {q['client']['name']}"
+            who = texts.tr("quote.who", number=q["number"], client=q["client"]["name"])
             if until < today and f"x{until}" not in keys:
                 keys.add(f"x{until}")
                 keys.add(f"b{until}")
-                fired.append(f"{who} expired on {until.isoformat()} - ask the client, or mark it declined")
+                fired.append(texts.tr("quote.expired", who=who, d=until.isoformat()))
             elif today <= until <= today + timedelta(days=REMIND_DAYS) and f"b{until}" not in keys:
                 keys.add(f"b{until}")
-                fired.append(f"{who} is valid until {B.day_text(until, False, today)} - a good moment to follow up")
+                fired.append(texts.tr("quote.soon", who=who, day=texts.day(until, today)))
             new = "|".join(sorted(keys))
             if new != (q.get("alerted") or ""):
                 q["alerted"], changed = new, True
         if changed:
             _store(data)
     for text in fired:
-        reminders.notify("Vaelon - quote", text, "reminder", toast)
+        reminders.notify(texts.tr("title.quote"), text, "reminder", toast)
     return fired
 
 

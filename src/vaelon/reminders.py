@@ -288,7 +288,9 @@ def fire_due(now: float | None = None, toast: bool = True) -> list[dict]:
         if due:
             _store([i for i in items if i["when"] > now])
     for i in due:
-        notify("Vaelon - reminder", i["text"], "reminder", toast)
+        from . import texts
+
+        notify(texts.tr("title.reminder"), i["text"], "reminder", toast)
     return due
 
 

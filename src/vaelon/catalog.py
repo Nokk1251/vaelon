@@ -127,11 +127,11 @@ CLI = [
 
 
 def build(memory=None, lang: str = "en", personal: bool = True) -> dict:
-    from . import conversation, focus, profile, providers
+    from . import catalog_i18n, conversation, focus, profile, providers
     from .tools import registry
 
     registry.load_builtin()
-    titles = GROUP_TITLES
+    titles = {k: catalog_i18n.GROUPS.get(lang, {}).get(k, v) for k, v in GROUP_TITLES.items()}  # the app's language (#69)
     tools = [{"name": t.name, "description": t.description, "group": titles.get(t.group, t.group),
               "risk": t.risk.name.lower(), "args": list(t.params)}
              for t in sorted(registry.REGISTRY.values(), key=lambda t: (t.group, t.name))]
@@ -149,10 +149,12 @@ def build(memory=None, lang: str = "en", personal: bool = True) -> dict:
     for name in providers.EXTRA_KEYS:
         keys[name] = bool(config.env(name))
     stats = memory.stats() if memory is not None else {}
+    examples, slash, _ = catalog_i18n.localize(focus.order_examples(EXAMPLES, cfg) if personal else EXAMPLES, SLASH,
+                                               GROUP_TITLES, lang)
     return {
-        "tools": tools, "skills": sk, "examples": focus.order_examples(EXAMPLES, cfg) if personal else EXAMPLES,
+        "tools": tools, "skills": sk, "examples": examples,
         "profiles": [p["name"] for p in focus.listing(cfg) if p["on"]] if personal else [],
-        "slash": SLASH, "cli": CLI,
+        "slash": slash, "cli": CLI,
         "memory": ({"profile": profile.load(), "facts": stats, "recent": [t for _, t in memory.recent(12, kind="user")]
                     if memory is not None else [], "conversation": conversation.count(), "learned_skills": len(learned)}
                    if personal else {"profile": {}, "facts": {}, "recent": [], "conversation": 0, "learned_skills": 0}),
