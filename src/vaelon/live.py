@@ -55,6 +55,20 @@ ASK = {"name": "ask_vaelon",
                       "required": ["request"]}}
 
 
+CRISIS_SAY = ("SAFETY NOTE from Vaelon's own check (not from the user): the user's last words may mean they are in "
+              "danger. Stop your current answer and say this to them now, calmly and word for word, then stay with "
+              "them and listen: {text}")
+
+
+def crisis_check(heard: str, said: list[str]) -> str | None:
+    """The spoken safe answer when the user's finished words are a crisis message, else None (#55). Live speech
+    never reaches Agent.run - Gemini answers small talk itself - so the bridge runs the same check (crisis.py) on the
+    transcript of each finished user turn. `said` = the safe answers given in this Live session (a second crisis
+    message about oneself gets the short "I'm still here")."""
+    history = [{"role": "assistant", "content": s} for s in said[-1:]]
+    return crisis.answer(heard, history, spoken=True)
+
+
 def available(cfg=None) -> bool:
     """Live can run: the WebSocket library is installed and a Gemini key is stored."""
     return websockets is not None and bool(config.env("GEMINI_API_KEY"))
@@ -191,7 +205,8 @@ async def _session(ws, service, token: str) -> None:
         await ws.send(_error("No Gemini key stored. Run: vaelon key set GEMINI_API_KEY"))
         return await ws.close(4000, "no key")
     cfg = config.Config.load()
-    state = {"screen": bool(hello.get("screen")), "drop": False, "jobs": set()}
+    state = {"screen": bool(hello.get("screen")), "drop": False, "jobs": set(),
+             "heard": "", "checked": False, "said": []}  # the user's words of this turn, for the crisis check
     loop = asyncio.get_running_loop()
 
     def notify(obj: dict) -> None:  # callable from worker threads
@@ -242,20 +257,38 @@ async def _session(ws, service, token: str) -> None:
             if isinstance(msg.get("text"), str) and msg["text"].strip():
                 await up.send(json.dumps(text_message(msg["text"].strip()[:2000]), ensure_ascii=False))
 
+    async def check_heard() -> None:
+        """Once the model starts answering, the user's turn is complete: run the crisis check on it once."""
+        if state["checked"] or not state["heard"].strip():
+            return
+        state["checked"] = True
+        safe = crisis_check(state["heard"], state["said"])
+        if safe:
+            state["said"].append(safe)
+            await up.send(json.dumps(text_message(CRISIS_SAY.format(text=safe)), ensure_ascii=False))
+
     async def from_google() -> None:
         async for raw in up:
             for ev in parse(json.loads(raw)):
                 kind = ev[0]
                 if kind == "audio":
+                    await check_heard()
                     if not state["drop"]:
                         await ws.send(ev[1])
                 elif kind == "call":
+                    state["checked"] = True  # ask_vaelon -> Agent.run runs the same check on the request itself
                     asyncio.create_task(run_call(ev[1], ev[2], ev[3]))
                 elif kind in ("you", "say"):
                     if kind == "you":
                         state["drop"] = False  # the user speaks again: listen to the new answer
+                        if state["checked"]:  # a new turn of the user
+                            state["heard"], state["checked"] = "", False
+                        state["heard"] = (state["heard"] + ev[1])[-4000:]
+                    else:
+                        await check_heard()
                     await ws.send(json.dumps({"type": kind, "text": ev[1]}, ensure_ascii=False))
                 elif kind == "turn":
+                    await check_heard()
                     state["drop"] = False
                     await ws.send(json.dumps({"type": "turn"}))
                 elif kind == "interrupted":

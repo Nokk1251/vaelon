@@ -476,7 +476,7 @@ def _bills(request: str, bg: bool) -> str | None:
             return None
         before = B.snapshot()
         b = B.add_bill(vendor, amount, cur, due, "", "", "", repeat, 3)
-        undo.push(f"add bill {b['vendor']}", lambda: B.restore_all(before))
+        undo.push(f"add bill {b['vendor']}", lambda: B.restore_all(before), B.snapshot)
         tail = ("" if not due else (" Ще ти напомня 3 дни преди срока." if bg else " I will remind you 3 days before it is due."))
         return ("Записах сметка: " if bg else "Bill added: ") + B.bill_line(b, bg, ids=False) + "." + tail
     m = PAID_RX.match(request)
@@ -492,7 +492,7 @@ def _bills(request: str, bg: bool) -> str | None:
             return None
         before = B.snapshot()
         b, nxt = B.mark_paid(hits[0]["id"])
-        undo.push(f"mark {b['vendor']} paid", lambda: B.restore_all(before))
+        undo.push(f"mark {b['vendor']} paid", lambda: B.restore_all(before), B.snapshot)
         out = ("Отбелязах като платена: " if bg else "Marked as paid: ") + B.bill_line(b, bg, ids=False) + "."
         if nxt:
             out += (f" Следващата се очаква {B.day_text(B.date.fromisoformat(nxt['due']), True)} (~{B.money(nxt['amount'], nxt['currency'], True)})."
@@ -692,7 +692,7 @@ def _budget(request: str, bg: bool) -> str | None:
             return None
         before = BU.snapshot()
         BU.set_limit(cat, v)
-        undo.push("set limit", lambda: BU.restore_all(before))
+        undo.push("set limit", lambda: BU.restore_all(before), BU.snapshot)
         money = B.money(v, BU.load()["currency"], bg)
         name = BU.label(cat, bg)
         if cat == "total":
@@ -716,7 +716,7 @@ def _budget(request: str, bg: bool) -> str | None:
             return None  # "получих сметка за ток 45 евро" is a bill that arrived, not money that came in
         before = BU.snapshot()
         e = BU.add(kind, amount, cur, "", note, on)
-        undo.push(f"add {kind}", lambda: BU.restore_all(before))
+        undo.push(f"add {kind}", lambda: BU.restore_all(before), BU.snapshot)
         name = BU.label(e["category"], bg)
         money = B.money(e["amount"], e["currency"], bg)
         if kind == "income":
@@ -792,7 +792,7 @@ def _deals(request: str, bg: bool) -> str | None:
             return None
         before = D.snapshot()
         d = D.add(client[:1].upper() + client[1:], title, value, cur)
-        undo.push(f"add deal {d['client']}", lambda: D.restore_all(before))
+        undo.push(f"add deal {d['client']}", lambda: D.restore_all(before), D.snapshot)
         return ("Записах сделка: " if bg else "Deal recorded: ") + D.deal_line(d, bg, ids=False) + "."
     m = FOLLOW_RX.match(request)
     if m:
@@ -817,7 +817,7 @@ def _deals(request: str, bg: bool) -> str | None:
         before = D.snapshot()
         d = D.update(d["id"], next_step=step or ("свържи се отново" if bg else "follow up"),
                      next_date=_dt.fromtimestamp(ts).date().isoformat())
-        undo.push(f"follow up {d['client']}", lambda: D.restore_all(before))
+        undo.push(f"follow up {d['client']}", lambda: D.restore_all(before), D.snapshot)
         return _marked(("Ще ти напомня " if bg else "I will remind you ") + when
                        + ": " + D.deal_line(d, bg, ids=False) + ".", [d])
     if len(request) > 140 or asks(request) or CAL_TALK.search(request):
@@ -838,7 +838,7 @@ def _deals(request: str, bg: bool) -> str | None:
                        + ".", [d])
     before = D.snapshot()
     d = D.update(d["id"], stage=st)
-    undo.push(f"deal {d['client']} {st}", lambda: D.restore_all(before))
+    undo.push(f"deal {d['client']} {st}", lambda: D.restore_all(before), D.snapshot)
     out = ("Отбелязах: " if bg else "Updated: ") + D.deal_line(d, bg, ids=False) + "."
     if st == "won" and d["value"]:
         out += (" Да направя ли фактура? Кажи „направи фактура за сделката с " + d["client"] + "“." if bg

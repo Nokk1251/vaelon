@@ -542,6 +542,7 @@ class Agent:
                      "speech recognition: if it is a single unclear word or makes no sense, say you did not catch it "
                      "and ask to repeat - never guess, and never invent news or live facts.")
         msgs.append({"role": "user", "content": (f"{context}\n\nREQUEST: {request}" if context else request) + lang})
+        req_at = len(msgs) - 1  # _trim never drops this message
         if hit and hit.tool:  # pre-fetched source (e.g. Wikipedia): the model only has to answer from it
             if on_event:
                 on_event("tool", hit.tool)
@@ -573,7 +574,7 @@ class Agent:
 
         for _ in range(max_steps or self.cfg.max_steps):
             try:
-                reply, streamed = self._complete(self._trim(msgs), on_event, self._schema(active), active)
+                reply, streamed = self._complete(self._trim(msgs, req_at), on_event, self._schema(active), active)
             except Exception as e:  # LLMError after retries/fallbacks
                 final = f"I could not reach any language model: {e}"
                 break
@@ -668,11 +669,30 @@ class Agent:
             on_event("token", fixed)
         return fixed
 
-    def _trim(self, msgs: list[dict]) -> list[dict]:
-        """Keep the system prompt + newest messages within max_context_chars (old tool output goes first)."""
+    def _trim(self, msgs: list[dict], req: int | None = None) -> list[dict]:
+        """Keep the system prompt + newest messages within max_context_chars. With `req` (the index of this turn's
+        REQUEST message) the request itself always stays: the earlier conversation goes first, then older tool output
+        is shortened. (Without it the oldest messages are dropped - the request used to go before old tool output.)"""
         limit = self.cfg.max_context_chars
-        if sum(len(m["content"]) for m in msgs) <= limit:
+
+        def size(xs):
+            return sum(len(m["content"]) for m in xs)
+
+        if size(msgs) <= limit:
             return msgs
+        if req is not None and 0 < req < len(msgs):
+            head, window, ask, after = msgs[:1], msgs[1:req], msgs[req], list(msgs[req + 1:])
+            while window and size(head + window + [ask] + after) > limit:
+                window.pop(0)
+            while window and window[0].get("role") != "user":
+                window.pop(0)
+            for i in range(max(0, len(after) - 2)):  # the newest exchange stays whole
+                if size(head + window + [ask] + after) <= limit:
+                    break
+                c = after[i]["content"]
+                if len(c) > 800:
+                    after[i] = {**after[i], "content": c[:400] + "\n...[older output shortened to fit]...\n" + c[-200:]}
+            return head + window + [ask] + after
         head, rest = msgs[:1], msgs[1:]
         while len(rest) > 2 and sum(len(m["content"]) for m in head + rest) > limit:
             rest.pop(0)

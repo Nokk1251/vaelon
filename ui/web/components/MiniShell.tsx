@@ -12,6 +12,7 @@ import { Speaker, speakable } from "@/lib/speech";
 import { startLive, type LiveHandle } from "@/lib/live";
 import { API_BASE, VaelonApi, type JobState } from "@/lib/vaelonApi";
 import { STRINGS, resolveLang } from "@/lib/i18n";
+import { clientError } from "@/lib/clientErrors";
 import { watchPrefs } from "@/lib/prefs";
 
 const TOKEN_KEY = "vaelon_api_token";
@@ -24,6 +25,8 @@ export default function MiniShell() {
   // English first (as the prerendered page), then the chosen language once drawn; it also follows a change made in the
   // main window (watchPrefs hears the other window's storage event)
   const [t, setT] = useState(STRINGS.en);
+  const tRef = useRef(t); // the listen loop starts once: it must read the CURRENT language, not the first one
+  tRef.current = t;
   useEffect(() => watchPrefs((p) => {
     const l = resolveLang(p.lang);
     setT(STRINGS[l]);
@@ -80,8 +83,8 @@ export default function MiniShell() {
     workRef.current = "think";
     const tell = (done: boolean) => {
       if (!speedOn()) return;
-      const line = watch.current.report(done, true, { heard: t.speedHeard, first: t.speedFirst, voice: t.speedVoice });
-      if (line) bus.current?.postMessage({ type: "line", who: "sys", text: `⏱ ${line} (${t.speedTail})` });
+      const line = watch.current.report(done, true, { heard: tRef.current.speedHeard, first: tRef.current.speedFirst, voice: tRef.current.speedVoice });
+      if (line) bus.current?.postMessage({ type: "line", who: "sys", text: `⏱ ${line} (${tRef.current.speedTail})` });
     };
     if (sp) {
       sp.onSound = () => {
@@ -158,7 +161,7 @@ export default function MiniShell() {
       if (phrase !== heardSeq.current) return;
     } catch (e) {
       resume();
-      return setError(e instanceof Error ? e.message : t.micNoEngine);
+      return setError(e instanceof Error ? e.message : tRef.current.micNoEngine);
     }
     watch.current.mark("heard");
     const interrupting = over || wasHeld;
@@ -195,7 +198,7 @@ export default function MiniShell() {
           heldRef.current = true;
         }
       },
-      onError: (msg) => setError(msg),
+      onError: (msg) => setError(clientError(msg, tRef.current)),
       onEarly: (wav) => {
         if (!mutedRef.current) earlyText.current?.early(wav);
       },
@@ -266,7 +269,7 @@ export default function MiniShell() {
         setApproval(null);
       },
       onApproval: (job, summary, card) => setApproval({ job, text: summary, card }),
-      onError: (msg) => setError(msg),
+      onError: (msg) => setError(clientError(msg, tRef.current)),
       onClose: () => {
         liveRef.current = null;
         setLive(false);
@@ -290,14 +293,14 @@ export default function MiniShell() {
       /* private mode */
     }
     if (on) {
-      if (await startLiveMode()) setYou(t.liveStarted);
+      if (await startLiveMode()) setYou(tRef.current.liveStarted);
       return;
     }
     liveRef.current?.stop();
     liveRef.current = null;
     setLive(false);
     workRef.current = "";
-    setYou(t.liveEnded);
+    setYou(tRef.current.liveEnded);
     setAnswer("");
     await start();
   };

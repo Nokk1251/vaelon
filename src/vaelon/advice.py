@@ -7,7 +7,9 @@ Two layers, because a small local model does not follow one long rule reliably:
 - `hints(text)` - a short reminder for THIS message, put into the user message (never the cached system prompt) when
   the code sees a health, legal or money question in English, Bulgarian or German. Every reminder is CONDITIONAL ("if
   this is about the person's health ...; otherwise ignore this note") and asks for a full, helpful answer, so a false
-  match ("set the stroke width", "investigate this crash") costs nothing: the model ignores the note.
+  match is still kept rare, because a small model may follow a note that does not fit (an emergency number in an
+  answer about SVG strokes): words that are also computer or design words need a person or a symptom next to them,
+  and `tests/test_advice.py` keeps a list of such everyday sentences that must get no note.
   Deep research gets the same reminder with its topic (research.py).
 
 The stock and crypto quick answers keep their own "information, not investment advice" line (intents.py). Crisis
@@ -39,11 +41,17 @@ HINTS = {
 }
 
 _A = r"[’']"  # a typed apostrophe or the curly one phones and Macs put in
+# a PERSON as the subject: "heart attack" / "stroke" are also said of servers, builds and SVG paths
+_WHO = (r"(?:i|i[’']m|he|she|they|we|you|someone|somebody|(?:my|our|his|her|their)\s+(?:dad|father|mum|mom|mother|"
+        r"husband|wife|partner|son|daughter|child|kid|baby|brother|sister|friend|grand\w+|uncle|aunt|neighbou?r|"
+        r"colleague|boss))\s+(?:\S+\s+){0,3}?")
 _PATTERNS = {
     "urgent": [
         rf"chest\s+(?:pain|hurts|feels\s+tight|tightness)|pain\s+in\s+my\s+chest|my\s+chest\s+(?:hurts|is\s+tight)|"
         rf"can{_A}?t\s+breathe|cannot\s+breathe|(?:trouble|hard|struggling\s+to|difficulty)\s+breath(?:e|ing)|"
-        rf"short(?:ness)?\s+of\s+breath|heart\s+attack|(?:had|having|has|is\s+having)\s+(?:a\s+)?stroke\b|stroke\s+symptoms|"
+        rf"short(?:ness)?\s+of\s+breath|{_WHO}(?:a\s+)?(?:heart\s+attack|stroke\b)|(?:during|in\s+case\s+of)\s+a\s+"
+        rf"(?:heart\s+attack|stroke\b)|(?:signs|symptoms)\s+of\s+a\s+heart\s+attack|heart\s+attack\s+(?:symptoms|signs)|"
+        rf"stroke\s+symptoms|"
         rf"signs\s+of\s+(?:a\s+)?stroke|face\s+(?:is\s+)?drooping|(?:is|was)\s+unconscious|passed\s+out|"
         rf"won{_A}?t\s+wake\s+up|(?:heavy|severe|a\s+lot\s+of)\s+bleeding|bleeding\s+(?:heavily|a\s+lot|won{_A}?t\s+stop)|"
         rf"anaphyla|(?:having|had)\s+a\s+seizure",
@@ -60,29 +68,29 @@ _PATTERNS = {
         r"temperature\s+of\s+\d|headaches?\b(?!\s+(?:to|for)\s+(?:fix|debug))|migraine|(?:a|bad|dry)\s+cough|"
         r"allerg(?:y|ic)\s+to|infection|is\s+it\s+safe\s+to\s+take|should\s+i\s+see\s+a\s+doctor|"
         r"(?:my|her|his)\s+(?:stomach|back|knee|ear|tooth|throat|head)\s+(?:hurts|aches)|hurts\s+when\s+i|pain\s+in\s+my",
-        r"симптоми(?:те)?\s+на|странични\s+ефекти|доза|дозировка|лекарств|антибиотик|обезболяващ|ибупрофен|"
+        r"симптоми(?:те)?\s+на|странични\s+ефекти|доз(?:а|и|ата|ите)\b|дозировка|лекарств|антибиотик|обезболяващ|ибупрофен|"
         r"парацетамол|аспирин|рецепта\s+за|диагноз|кръвно(?:то)?\s+налягане|кръвното\s+ми|диабет|бременн|обрив|"
         r"температура\s+(?:ми|на\s+детето|от\s+\d)|главоболие|мигрена|кашлица|алергия\s+към|алергичн|инфекция|"
         r"боли\s+ме|болка\s+в|да\s+отида\s+ли\s+на\s+лекар|(?:мога|може)\s+ли\s+да\s+(?:пия|взема)\s+(?:\w+\s+){0,2}"
         r"(?:лекарств|хапче|таблетк|антибиотик|ибупрофен|парацетамол|аспирин)",
         r"symptome\s+(?:von|bei)|nebenwirkung|dosis|dosierung|medikament|antibiotik|schmerzmittel|ibuprofen|paracetamol|"
-        r"aspirin|rezept\s+für|diagnose|blutdruck|diabetes|schwanger|ausschlag|fieber|kopfschmerz|migräne|husten|"
+        r"aspirin|rezept\s+für|(?:meine|eine|die|der)\s+diagnose|diagnose\s+(?:von|bei|lautet|ist)|blutdruck|diabetes|schwanger|ausschlag|fieber|kopfschmerz|migräne|husten|"
         r"allergisch|infektion|tut\s+(?:mir\s+)?weh|schmerzen\s+(?:im|in|am)|soll\s+ich\s+zum\s+arzt|"
         r"darf\s+ich\s+\w+\s+nehmen",
     ],
     "legal": [
-        r"sue\s+(?:him|her|them|my|the|me|you|us|for)\b|lawsuit|lawyer|attorney|is\s+it\s+(?:il)?legal\b|illegal\b|legally|"
-        r"(?:in|to|take\s+\w+\s+to)\s+court\b|custody|divorce|inheritance\s+(?:tax|law|of\s+my|from\s+my)|"
+        r"sue\s+(?:him|her|them|my|the|me|you|us|for)\b|lawsuit|lawyer|attorney|is\s+it\s+(?:il)?legal\b|illegal\b(?!\s*(?:instruction|argument|character|state|operation|access|value|opcode|memory|byte|token|move|syntax|parameter|expression|offset|exception|seek|type))|legally|"
+        r"(?:in|to|take\s+\w+\s+to)\s+court\b|custody|divorce|inheritance\s+(?:tax|law|of\s+my|from\s+(?:my|our)\s+(?:father|mother|dad|mum|mom|parents?|grand\w+|aunt|uncle|family|husband|wife))|"
         r"(?:my|tenant|consumer|employee)\s+rights|tenancy|landlord|evict(?:ed\b|\s+(?:me|us|my|a\s+tenant)\b|ion\s+notice)|break\s+(?:my|the)\s+lease|"
         rf"fined\b|a\s+fine\s+for|breach\s+of\s+contract|can{_A}?t?\s+(?:they|my\s+\w+)\s+(?:fire|evict|sue)\s+me|"
         r"terminate\s+(?:my|the)\s+(?:contract|lease)",
-        r"да\s+(?:ги|го|я)\s+съдя|съдебн|адвокат|законно\s+ли|незаконн|по\s+закон|(?:в|на|пред)\s+съда?\b|развод|"
-        r"наследство|попечителств|правата\s+ми|наемател|наемодател|глоба|нотариус|предизвестие|уволн",
-        r"verklagen|anwalt|rechtsanwalt|ist\s+(?:das|es)\s+legal|illegal\b|vor\s+gericht|gerichts|sorgerecht|scheidung|"
+        r"да\s+(?:ги|го|я)\s+съдя|съдебн|адвокат|законно\s+ли|незаконн|по\s+закон|(?:в|на|пред)\s+съда?\b|развод(?:а|ът|и)?\b|разведен|"
+        r"наследство|попечителств|правата\s+ми|наемател|наемодател|глоб(?:а|и|ата|ите)\b|нотариус|предизвестие|уволн",
+        r"verklagen|anwalt|rechtsanwalt|ist\s+(?:das|es)\s+legal|illegal\b(?!\s*(?:instruction|argument|exception))|vor\s+gericht|gerichts|sorgerecht|scheidung|"
         r"erbschaft|meine\s+rechte|mieter|vermieter|kündigung|bußgeld|notar",
     ],
     "money": [
-        r"invest(?!igat)|stocks?\s+to\s+buy|should\s+i\s+(?:buy|sell)\s+(?:\w+\s+){0,2}(?:stocks?|shares?|bonds?|funds?|"
+        r"invest(?!igat)\w*\b(?!\s+(?:\w+\s+)?(?:in|into)\s+(?:(?:unit|integration|e2e|more|better|good)\s+)?(?:tests?|testing|code|tooling|time|effort|docs|documentation|refactor\w*|quality|people|training)\b)(?!\s+(?:time|effort)\b)|stocks?\s+to\s+buy|should\s+i\s+(?:buy|sell)\s+(?:\w+\s+){0,2}(?:stocks?|shares?|bonds?|funds?|"
         r"etfs?|crypto|bitcoin|gold|property|a\s+house)|which\s+(?:stock|fund|etf)|\betfs?\b|cryptocurrenc|"
         r"crypto\s+(?:coins?|wallet|investments?|market|prices?|exchanges?|portfolio)|bitcoin|"
         r"retirement|pension|mortgage|\bloan\s+(?:for|to|or|vs)|take\s+(?:out\s+)?a\s+loan|(?<!tech\s)debt\s+"

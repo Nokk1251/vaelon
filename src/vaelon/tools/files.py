@@ -109,7 +109,10 @@ def fs_move(ctx, src, dst):
       risk=Risk.REVERSIBLE, summary=lambda a: f"trash {a.get('path')}", group="files")
 def fs_delete(ctx, path):
     p = _p(ctx, path)
-    trash = config.HOME / "trash" / time.strftime("%Y%m%d-%H%M%S")
+    import uuid
+
+    # a folder of its own for every delete: two "notes.txt" deleted in the same second used to overwrite each other
+    trash = config.HOME / "trash" / f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}"
     trash.mkdir(parents=True, exist_ok=True)
     dest = trash / p.name
     shutil.move(str(p), str(dest))

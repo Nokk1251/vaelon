@@ -11,6 +11,7 @@ import { Speaker } from "@/lib/speech";
 import { API_BASE, VaelonApi, apiReachable, type Attachment, type ChatMessage, type JobState, type MadeFile, type Settings } from "@/lib/vaelonApi";
 import FileCard from "./FileCard";
 import MenuPanel, { type MenuTab } from "./MenuPanel";
+import { clientError } from "@/lib/clientErrors";
 import { STRINGS, resolveLang, type Lang, type Strings } from "@/lib/i18n";
 import { setLocale } from "@/lib/locale";
 import VoicePanel from "./VoicePanel";
@@ -627,9 +628,10 @@ export default function VaelonShell() {
     if (tasksRef.current.length >= MAX_TASKS) return note(t.tooMany);
     setView("chat");
     // the core reads "[Attached file: <path>]" lines: it looks at the picture / reads the document first
-    const text = [typed || "Describe this.", ...attached.map((a) => `[Attached file: ${a.path}]`)].join("\n");
+    const said = typed || tRef.current.describeThis; // a file alone: "describe this" in the interface language
+    const text = [said, ...attached.map((a) => `[Attached file: ${a.path}]`)].join("\n");
     if (attached.length) setClips([]);
-    push("you", typed || "Describe this.", attached.length ? { clips: attached.map((a) => a.name) } : undefined);
+    push("you", said, attached.length ? { clips: attached.map((a) => a.name) } : undefined);
     const used = tasksRef.current.map((k) => k.slot);
     const slot = [0, 1, 2, 3].find((s) => !used.includes(s)) ?? 0;
     const talk = voiceRef.current || speakOnce.current || convRef.current;
@@ -741,7 +743,7 @@ export default function VaelonShell() {
       },
       onError: (msg) => {
         setMic("off");
-        note(msg);
+        note(clientError(msg, tRef.current));
       },
       onDone: async (blob, mime) => {
         setMic("transcribing");
@@ -853,7 +855,7 @@ export default function VaelonShell() {
           heldRef.current = true;
         }
       },
-      onError: (msg) => note(msg),
+      onError: (msg) => note(clientError(msg, tRef.current)),
       onEarly: (wav) => earlyText.current?.early(wav),
       onUtterance: (wav, ms, over, early) => void heard(wav, ms, over, early),
     });

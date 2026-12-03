@@ -40,12 +40,16 @@ export default function ReceiptsTab(props: { token: string; t: Strings; onNote: 
   const [pack, setPack] = useState<{ month: string; zip: boolean; docs: boolean | null }>({ month: lastMonth(), zip: true, docs: null });
   const picker = useRef<HTMLInputElement>(null);
 
+  const seq = useRef(0); // only the newest answer is shown when the user pages through months quickly
   const load = useCallback(async () => {
+    const n = ++seq.current;
     try {
-      setData(await new VaelonApi(token).receipts(month));
+      const r = await new VaelonApi(token).receipts(month);
+      if (n !== seq.current) return;
+      setData(r);
       setFailed(false);
     } catch {
-      setFailed(true);
+      if (n === seq.current) setFailed(true);
     }
   }, [token, month]);
 

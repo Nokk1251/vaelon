@@ -38,7 +38,12 @@ NONE = ["what is the weather tomorrow", "write a poem about autumn", "remind me 
         "we have too much tech debt", "build a design portfolio website", "should I buy a new laptop",
         "Да купя ли iPhone?", "кредитно известие към фактура 42", "данъчна основа на фактурата",
         "Ein leckeres Gericht mit Pilzen", "run diagnostics on the disk", "play Fever by Peggy Lee",
-        "Може ли да взема колата утре?", "this bug is a real headache to fix"]
+        "Може ли да взема колата утре?", "this bug is a real headache to fix",
+        # found by the audit of 2026-12-03: each of these used to get a note
+        "the SVG path has stroke and fill", "my server had a heart attack", "inheritance from my base class",
+        "fix the illegal instruction crash", "can you diagnose why my build fails", "investment in unit tests",
+        "invest time in the docs", "дозареждане на страницата", "глобален ключ в конфигурацията",
+        "разводка на кабелите", "Illegal argument in Java"]
 
 
 class Detect(unittest.TestCase):

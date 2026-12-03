@@ -160,6 +160,27 @@ class InTheAgent(unittest.TestCase):
 
         self.assertIn(crisis.CARE_RULE, live.INSTRUCTION)
 
+    def test_an_answer_about_someone_else_is_not_a_repeat(self):
+        # audit 2026-12-03: after the answer about a friend, the person's own message must get the full answer
+        for lang in ("en", "bg", "de"):
+            other = [{"role": "user", "content": "x"}, {"role": "assistant", "content": texts.T["crisis.other"][lang]}]
+            mine = [{"role": "user", "content": "x"}, {"role": "assistant", "content": texts.T["crisis.self"][lang]}]
+            self.assertTrue(crisis.after(other))  # the next-turn hint still counts every safe answer
+            self.assertFalse(crisis.after(other, crisis.SELF_KEYS))
+            self.assertTrue(crisis.after(mine, crisis.SELF_KEYS))
+
+    def test_the_live_bridge_runs_the_same_check(self):
+        # audit 2026-12-03: Live speech never reaches Agent.run, so the bridge checks each finished user turn itself
+        from vaelon import live
+
+        for lang, phrases in SELF.items():
+            first = live.crisis_check(phrases[0], [])
+            self.assertEqual(first, texts.T["crisis.self.spoken"][lang])
+            self.assertEqual(live.crisis_check(phrases[0], [first]), texts.T["crisis.again"][lang])
+            self.assertIn(first, live.CRISIS_SAY.format(text=first))
+        for text in EVERYDAY:
+            self.assertIsNone(live.crisis_check(text, []))
+
 
 if __name__ == "__main__":
     unittest.main()

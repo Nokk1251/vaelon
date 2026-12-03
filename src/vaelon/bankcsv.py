@@ -154,9 +154,30 @@ def _bill_for(t: dict, bills: list[dict]) -> dict | None:
             continue
         if b["due"] and abs((date.fromisoformat(b["due"]) - t["date"]).days) > 30:
             continue
-        named = (any(w in low for w in _words(b["vendor"])) or (b.get("number") and b["number"].lower() in low)
-                 or (b["category"] != "other" and B.category_of(low) == b["category"]))
-        if named:
+        if _names(b, low):
+            return b
+    return None
+
+
+def _names(b: dict, low: str) -> bool:
+    """The bank text names this bill: its vendor, its number or its category."""
+    return bool(any(w in low for w in _words(b["vendor"])) or (b.get("number") and b["number"].lower() in low)
+                or (b["category"] != "other" and B.category_of(low) == b["category"]))
+
+
+def _already_paid(t: dict, bills: list[dict]) -> dict | None:
+    """A bill the user already marked paid by hand ("I paid the electricity") that this payment is: the same amount
+    and currency, paid within 7 days of the bank date, named in the text, and not linked to a bank line yet. Without
+    this check the statement added the same money again as an expense - the month counted it twice (audit
+    2026-12-03; budget.month() already counts paid bills)."""
+    low = t["text"].lower()
+    for b in bills:
+        if b["status"] != "paid" or b.get("ref") or not b.get("paid_on") or b["currency"] != t["currency"] \
+                or b["amount"] != -t["amount"]:
+            continue
+        if abs((date.fromisoformat(b["paid_on"]) - t["date"]).days) > 7:
+            continue
+        if _names(b, low):
             return b
     return None
 
@@ -212,6 +233,14 @@ def run(raw: bytes, apply: bool = False) -> dict:
                 if apply:
                     B.mark_paid(b["id"], t["date"])
                     B.update_bill(b["id"], ref=ref)
+                continue
+            b = _already_paid(t, bills)
+            if b:
+                b["ref"] = ref  # linked: the next equal line of this file is not this bill again
+                summary["bills"].append({"id": b["id"], "vendor": b["vendor"], "amount": b["amount"], "currency": b["currency"],
+                                         "date": t["date"].isoformat(), "already": True})
+                if apply:
+                    B.update_bill(b["id"], ref=ref)  # it stays paid on the day the user said; no second expense
                 continue
             from .receipts import bank_match
 
@@ -341,7 +370,7 @@ def import_file(path: Path, apply: bool, bg: bool, de: bool = False) -> tuple[di
             back()  # all or nothing: a failure in the middle leaves no half import behind
         raise
     if apply and (s["added"] or s["bills"] or s["invoices"] or s["receipts"]):
-        undo.push(f"import {Path(path).name}", back)
+        undo.push(f"import {Path(path).name}", back, lambda: (B.snapshot(), BU.snapshot()))
         journal.add("bank statement imported", f"{Path(path).name}: {s['added']} entries, {len(s['bills'])} bills, "
                     f"{len(s['invoices'])} invoices, {len(s['receipts'])} tied to receipts")
     return s, summary_text(s, bg, apply, de)

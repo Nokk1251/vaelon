@@ -145,6 +145,17 @@ class Table(unittest.TestCase):
                                     "'Design | 10 | 60'.", "bg").endswith("(описание | количество | цена)."))
 
 
+class Nesting(unittest.TestCase):
+    def test_a_deeply_nested_reason_cannot_run_away(self):
+        # audit 2026-12-03: "could not read the file: " repeated ~800 times raised RecursionError
+        deep = "could not read the file: " * 900 + "x"
+        out = E.translate(deep, "bg")
+        self.assertTrue(out.startswith("файлът не може да се прочете: " * 3))
+        self.assertIn("could not read the file: ", out)  # deeper than MAX_NESTING stays English
+        self.assertEqual(E.translate("could not read the file: could not read the file: x", "de"),
+                         "die Datei konnte nicht gelesen werden: die Datei konnte nicht gelesen werden: x")
+
+
 class BudgetWarning(unittest.TestCase):
     def test_the_warning_after_an_expense_in_german(self):
         BU.set_limit("groceries", 10000)

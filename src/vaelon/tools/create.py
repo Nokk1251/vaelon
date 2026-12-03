@@ -209,7 +209,7 @@ def _docx(path: Path, title: str, body: list[tuple]) -> None:
                             r.bold = True
             doc.add_paragraph()
     doc.save(str(path))
-    aimark.ooxml(path)
+    aimark.mark_office(path)  # keeps the document even if the metadata cannot be written (aimark.py)
 
 
 def _pdf_fonts(pdf) -> tuple[str, str]:
@@ -554,7 +554,7 @@ def write_table_xlsx(path: Path, title: str, data: list[list], chart: str = "aut
     wb.properties.keywords = aimark.KEYWORD
     wb.properties.category = aimark.KEYWORD
     wb.save(str(path))
-    aimark.ooxml(path)
+    aimark.mark_office(path)  # keeps the document even if the metadata cannot be written (aimark.py)
 
 
 def _slides(text: str) -> list[dict]:
@@ -721,7 +721,7 @@ def write_deck(path: Path, title: str, deck: list[dict], subtitle: str = "") -> 
     aimark.core(prs.core_properties)
     prs.core_properties.title = title
     prs.save(str(path))
-    aimark.ooxml(path)
+    aimark.mark_office(path)  # keeps the document even if the metadata cannot be written (aimark.py)
 
 
 # ------------------------------------------------------------------ audio

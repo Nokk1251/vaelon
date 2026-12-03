@@ -443,10 +443,14 @@ ERRORS: dict[str, tuple[str, str]] = {
     "I could not read the {field}. Use e.g. '25.11', '2026-11-25', '25 November'.": (
         "не можах да прочета {field}. Пиши напр. „25.11“, „2026-11-25“, „25 ноември“.",
         "ich konnte {field} nicht lesen. Schreib z. B. „25.11“ oder „2026-11-25“."),
-    "I could not read the amount. Use e.g. '45.20', '45,20 евро', '€30'.": (
+    "I could not read the amount. Use e.g. '45.20', '45,20 EUR', '€30'.": (
         "не можах да прочета сумата. Пиши напр. „45,20“, „45,20 евро“, „€30“.",
         "ich konnte den Betrag nicht lesen. Schreib z. B. „45,20“, „45,20 EUR“, „€30“."),
     "say the amount, e.g. '2000 EUR'": ("кажи сумата, напр. „2000 EUR“", "nenn den Betrag, z. B. „2000 EUR“"),
+    "the data changed after '{label}' - undoing it now would also take back that change. Change it back by hand.": (
+        "данните са променени след „{label}“ - отмяната сега би върнала и тази промяна. Върни го на ръка.",
+        "die Daten wurden nach „{label}“ geändert - das Rückgängigmachen würde auch diese Änderung zurücknehmen. "
+        "Ändere es von Hand zurück."),
     "no deal matches that (see deals_list)": ("няма сделка, която да отговаря на това", "kein Deal passt dazu"),
     "the lines are in {have}, not {want} - say one currency": ("редовете са в {have}, а не в {want} - избери една валута",
                                                                 "die Zeilen sind in {have}, nicht in {want} - wähle eine Währung"),
@@ -477,15 +481,18 @@ VALUES: dict[str, dict[str, tuple[str, str]]] = {
               "date": ("датата", "das Datum")},
 }
 
-def _part(name: str, value: str, i: int) -> str:
+MAX_NESTING = 3  # "could not read: could not read: ..." - deeper reasons stay English (no runaway recursion)
+
+
+def _part(name: str, value: str, i: int, depth: int = 0) -> str:
     """One changing part of a message: a known word translated, an English month name replaced, else as it is."""
     known = VALUES.get(name, {}).get(value)
     if known:
         return known[i]
     if name == "month":
         value = texts.months(value, ("bg", "de")[i])
-    if name == "why":  # an English reason inside the message: translated too when it is known
-        value = translate(value, ("bg", "de")[i])
+    if name == "why" and depth < MAX_NESTING:  # an English reason inside the message: translated too when known
+        value = translate(value, ("bg", "de")[i], depth + 1)
     return value
 
 _EXACT: dict[str, tuple[str, str]] = {}
@@ -500,7 +507,7 @@ for _en, _pair in ERRORS.items():
 _PATTERNS.sort(key=lambda x: -len(x[0].pattern))  # the longest (most specific) text first
 
 
-def translate(message, lang: str | None = None):
+def translate(message, lang: str | None = None, _depth: int = 0):
     """`message` in the interface language; anything unknown (or not text) comes back unchanged."""
     lang = lang or texts.lang()
     if lang not in ("bg", "de") or not isinstance(message, str) or not message:
@@ -512,6 +519,6 @@ def translate(message, lang: str | None = None):
     for rx, pair in _PATTERNS:
         m = rx.fullmatch(message)
         if m:
-            parts = {k: _part(k, v, i) for k, v in m.groupdict().items()}
+            parts = {k: _part(k, v, i, _depth) for k, v in m.groupdict().items()}
             return pair[i].format(**parts)
     return message

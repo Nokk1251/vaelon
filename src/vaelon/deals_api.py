@@ -57,7 +57,7 @@ def act(cfg, data: dict) -> tuple[bool, dict]:
     before = D.snapshot()
 
     def done(label: str, **extra) -> tuple[bool, dict]:
-        undo.push(label, lambda: D.restore_all(before))
+        undo.push(label, lambda: D.restore_all(before), D.snapshot)
         return True, {"ok": True, **extra}
 
     def day(field: str):

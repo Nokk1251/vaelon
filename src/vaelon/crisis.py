@@ -163,15 +163,18 @@ def detect(text: str) -> tuple[str, str] | None:
     return other
 
 
-def answers() -> set[str]:
-    """Every safe answer text (all keys, all languages) - to recognise one in the history."""
-    return {v for k in KEYS for v in texts.T[k].values()}
+def answers(keys: tuple[str, ...] = KEYS) -> set[str]:
+    """The safe answer texts of these keys (default: all of them), in every language."""
+    return {v for k in keys for v in texts.T[k].values()}
 
 
-def after(history: list[dict]) -> bool:
-    """True when the last answer in the conversation was a safe answer."""
+SELF_KEYS = ("crisis.self", "crisis.self.spoken", "crisis.again")
+
+
+def after(history: list[dict], keys: tuple[str, ...] = KEYS) -> bool:
+    """True when the last answer in the conversation was a safe answer (of these keys; default: any of them)."""
     last = next((m for m in reversed(history or []) if m.get("role") == "assistant"), None)
-    return bool(last) and last.get("content") in answers()
+    return bool(last) and last.get("content") in answers(keys)
 
 
 def answer(text: str, history: list[dict] | None = None, spoken: bool = False) -> str | None:
@@ -180,6 +183,6 @@ def answer(text: str, history: list[dict] | None = None, spoken: bool = False) -
     if not found:
         return None
     kind, lang = found
-    if kind == "self" and after(history or []):
+    if kind == "self" and after(history or [], SELF_KEYS):  # (an earlier answer about someone else does not count)
         return texts.tr("crisis.again", lang)  # not the same long text word for word a second time
     return texts.tr(f"crisis.{kind}" + (".spoken" if spoken else ""), lang)

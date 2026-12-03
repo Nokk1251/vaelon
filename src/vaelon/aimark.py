@@ -156,6 +156,23 @@ def ooxml(path: Path) -> None:
             os.remove(tmp)
 
 
+def mark_office(path: Path) -> bool:
+    """`ooxml` for the create tools: if the machine-readable mark cannot be written (a scanner still holds the file
+    after the retries), the document is KEPT - it already carries the visible "Created with Vaelon" line - and the
+    failure goes to the audit log. Deleting the user's finished document over its metadata would be worse."""
+    try:
+        ooxml(path)
+        return True
+    except Exception as e:
+        try:
+            from .security import audit
+
+            audit.log("aimark_failed", file=Path(path).name, error=type(e).__name__)
+        except Exception:
+            pass
+        return False
+
+
 def custom_properties(path: Path) -> dict[str, str]:
     """The custom properties of an Office file (used by the tests and by anyone who wants to check a file)."""
     with zipfile.ZipFile(path) as z:
@@ -187,11 +204,13 @@ def pdf(doc) -> None:
 
 def text_file(text: str, fmt: str) -> str:
     """A Markdown file gets a machine-readable comment first and the visible line last; a text file the line."""
-    text = text.rstrip("\n")
+    text = text.replace("\r\n", "\n").rstrip("\n")  # Windows line ends would hide front matter from the check below
     if fmt == "md":
         comment = f"<!-- {describe()} -->\n"
-        front = re.match(r"---\n.*?\n---\n", text + "\n", re.S)  # front matter (Jekyll, Hugo ...) must stay first
+        front = re.match(r"---\n.*?\n---(?:\n|$)", text, re.S)  # front matter (Jekyll, Hugo ...) must stay first
         head, rest = (text[:front.end()], text[front.end():]) if front else ("", text)
+        if head and not head.endswith("\n"):  # the closing "---" was the last line: the comment needs its own line
+            head += "\n"
         return f"{head}{comment}{rest}\n\n---\n\n_{note()}_\n"
     return f"{text}\n\n{note()}\n"
 

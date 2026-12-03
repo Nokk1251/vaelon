@@ -11,7 +11,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 os.environ["VAELON_HOME"] = tempfile.mkdtemp()
 
-from vaelon import config, scheduler, server
+from vaelon import config, reminders, scheduler, server
+
+reminders.notify = lambda title, text, kind="reminder", toast=True: {}  # never a real toast on the owner's screen
 from vaelon.agent import Agent
 from vaelon.config import Config
 from vaelon.llm import LLM, LLMError, MockLLM
@@ -67,6 +69,15 @@ class T(unittest.TestCase):
         out = a._trim(msgs)
         self.assertEqual(out[0]["content"], "s")
         self.assertLess(len(out), len(msgs))
+        # audit 2026-12-03: the REQUEST must survive long tool results (it used to be dropped before them)
+        c.max_context_chars = 3500
+        msgs = ([{"role": "system", "content": "s"}, {"role": "user", "content": "old " * 100},
+                 {"role": "assistant", "content": "old answer"}, {"role": "user", "content": "REQUEST: the question"}]
+                + [{"role": "assistant", "content": "{}"}, {"role": "user", "content": "TOOL_RESULT " + "r" * 2000}] * 3)
+        out = a._trim(msgs, 3)
+        self.assertIn({"role": "user", "content": "REQUEST: the question"}, out)
+        self.assertLessEqual(sum(len(m["content"]) for m in out), 3500)
+        self.assertEqual(out[-1]["content"], msgs[-1]["content"])  # the newest result stays whole
 
     def test_scheduler(self):
         j = scheduler.add("brief me", every_minutes=60)

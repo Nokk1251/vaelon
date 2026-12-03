@@ -122,6 +122,23 @@ class Store(unittest.TestCase):
     def setUp(self):
         fresh()
 
+    def test_unpaid_removes_the_estimate_of_a_month_end_bill(self):
+        # audit 2026-12-03: rent on the 31st - paid, unpaid, paid again left two estimates for 31.03
+        rent = B.add_bill("Landlord", 50000, "EUR", date(2027, 1, 31), "rent", repeat="monthly")
+        _, feb = B.mark_paid(rent["id"])
+        _, mar = B.mark_paid(feb["id"])
+        self.assertEqual(mar["due"], "2027-03-31")
+        B.mark_unpaid(feb["id"])
+        B.mark_paid(feb["id"])
+        dues = sorted(b["due"] for b in B.load()["bills"] if b.get("estimate") and b["status"] == "unpaid")
+        self.assertEqual(dues, ["2027-03-31"])
+
+    def test_the_next_bill_of_a_demo_series_is_demo_too(self):
+        b = B.add_bill("Demo Power", 4520, "EUR", DAY, "electricity", repeat="monthly")
+        B.update_bill(b["id"], demo=True)
+        _, nxt = B.mark_paid(b["id"])
+        self.assertTrue(nxt.get("demo"))
+
     def test_stored_encrypted(self):
         B.add_bill("Secret Landlord", 40000, "EUR", DAY, "rent")
         raw = (config.HOME / B.FILE).read_text("utf-8")
@@ -276,6 +293,23 @@ class Tools(unittest.TestCase):
 
     def run_tool(self, name, args, lang="en"):
         return registry.execute(ctx(lang), name, args)
+
+    def test_undo_never_throws_away_a_later_change_by_someone_else(self):
+        # audit 2026-12-03: undo restored the whole file - a colleague's bill added after the action was lost
+        while undo.pending():
+            undo.undo()
+        self.run_tool("bill_add", {"vendor": "Owner bill", "amount": "10 EUR"})
+        B.add_bill("Ann bill", 2000, "EUR")  # another person / task, after the owner's action
+        out = undo.undo()
+        self.assertTrue(out.startswith("Could not undo"), out)
+        self.assertEqual(sorted(b["vendor"] for b in B.load()["bills"]), ["Ann bill", "Owner bill"])
+        self.assertNotIn("add bill Owner bill", " ".join(undo.pending()))  # refused once, not offered forever
+        # the reminder thread's own marks are not "someone else's change"
+        self.run_tool("bill_add", {"vendor": "Water", "amount": "5 EUR"})
+        b = next(x for x in B.load()["bills"] if x["vendor"] == "Water")
+        B.update_bill(b["id"], alerted="d2026-12-01")
+        self.assertTrue(undo.undo().startswith("Undone"))
+        self.assertNotIn("Water", [x["vendor"] for x in B.load()["bills"]])
 
     def test_add_pay_update_delete(self):
         due = (date.today() + timedelta(days=5)).strftime("%d.%m")
