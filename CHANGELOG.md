@@ -2,6 +2,21 @@
 
 ## Unreleased
 ### Added
+- **Interface in English, Bulgarian or German** (Settings > Look and sound > Interface language). The menus, the Help
+  page, the examples menu, the notifications, the error messages of the forms, the longer texts of the screens (bank
+  import preview, accountant's pack, recurring invoices, skipped library files) and amounts on screen follow it.
+  Invoices, exports and what the model reads keep one fixed format. Vaelon still answers in the language you write in.
+- **AI-made files are marked** (EU AI Act, article 50): documents, sheets, slides, audio and research reports carry
+  machine-readable properties (Office custom properties `AIGenerated` / `DigitalSourceType` / `Generator`, PDF info +
+  XMP, WAV INFO) and one short visible line, "Created with Vaelon, an AI assistant." Invoices, quotes and exports are
+  not marked. The home screen says plainly that Vaelon is an AI assistant.
+- **Crisis messages get a safe answer**: when someone writes that they want to die or to hurt themselves (English,
+  Bulgarian, German), Vaelon answers at once, without the model: caring words, the emergency number (112 / 911), 988
+  in the USA and Canada, findahelpline.com, and someone they trust. Nothing is learned; everyday phrases and negations
+  are left alone; the model and the Live voice have the same rule for what the patterns miss.
+- **Not a doctor, a lawyer or a financial adviser**: health, legal and money questions get general information and a
+  short note that it is not professional advice, with a professional suggested when it matters; a possible medical
+  emergency gets the emergency number first.
 - **Receipts**: Money > Receipts (or `/receipts`, or "add this receipt" with a photo / PDF attached) reads the shop,
   amount, date and VAT of receipts, shows them for a check and saves each as a budget expense with the file kept.
   Duplicates are pointed out - the same file or receipt again, or a payment a bank statement already brought in (the
@@ -34,6 +49,11 @@
   questions from the best passages and names the file. Keyword search, no model download. Document text is outside
   content (fenced, the task is tainted); hidden, linked-out and sensitive files are skipped; owner only.
 ### Changed
+- **New home page and navigation**: a calm home screen with today's calendar and money at a glance, big section
+  buttons and a menu that stays out of the way until needed. Money sections (pay, receive, plan, business), the
+  calendar (month, week and list views) and Settings (in sections) open as full pages with a Back button; forms hide
+  behind "+ New". The cash flow shows cards that open their lists, and Business explains what the business details
+  are for and guides the first steps of company mode. All of it works at phone width.
 - After Vaelon has read outside content (a web page, a mail, a document), every change to money data - an invoice,
   a quote, a deal, a recurring plan, a payment mark, a contact - asks first, also in the answer that follows. Changing
   the bank details or the next invoice number always asks and shows the old and the new value. Deals, quotes and plans
@@ -44,6 +64,7 @@
   (Bulgarian answers and the Bulgarian invoice keep it).
 - The README shows a short demo of the app instead of a still picture.
 ### Fixed
+- Check boxes line up with the other fields in form rows, and placeholders are no longer cut off.
 - When the graphics cannot be used (very little free memory, a graphics driver reset) the window shows a calm glow
   instead of an empty space where the swarm should be, says why in the console, and brings the swarm back by itself
   as soon as it can; Help > "When something does not work" explains what to try.
