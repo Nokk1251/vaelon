@@ -17,7 +17,9 @@ export const HELP_DE: HelpBook = {
 
 **Vaelon starten**: Windows - Startmenü > Vaelon. Mac - Programme > Vaelon (oder Spotlight). Beim ersten Mal auf dem Mac fragt macOS um Erlaubnis: Systemeinstellungen > Datenschutz & Sicherheit > **Dennoch öffnen**.
 
-**Ein Modell ist nötig** für Gespräche, Dateien und Recherche: installiere die kostenlose App Ollama (in den Einstellungen gibt es die Taste **Ollama holen (kostenlos)**), wähl dort ein Modell - die Liste sagt, wofür jedes gut ist, wie viel Speicher es braucht und ob es auf diesen Computer passt - und drück **Modell herunterladen**, oder füge in den Einstellungen einen Cloud-Schlüssel hinzu. Siehe *Wo gedacht wird*.`,
+**Ein Modell ist nötig** für Gespräche, Dateien und Recherche: installiere die kostenlose App Ollama (in den Einstellungen gibt es die Taste **Ollama holen (kostenlos)**), wähl dort ein Modell - die Liste sagt, wofür jedes gut ist, wie viel Speicher es braucht und ob es auf diesen Computer passt - und drück **Modell herunterladen**, oder füge in den Einstellungen einen Cloud-Schlüssel hinzu. Siehe *Wo gedacht wird*.
+
+**Kein Arzt, Anwalt oder Finanzberater.** Bei Fragen zu Gesundheit, Recht und Geld gibt Vaelon allgemeine Informationen und sagt das auch; für Entscheidungen frag eine Fachperson. Im Notfall ruf die 112 (EU) oder die 911 (USA und Kanada) an.`,
   },
   profiles: {
     title: "Profile (optional)",

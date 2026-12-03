@@ -12,7 +12,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlparse
 
-from . import intents
+from . import advice, intents
 from .security.injection import fence
 
 WANT_RX = re.compile(
@@ -143,7 +143,8 @@ def run(agent, topic: str, on_event=None, lang: str | None = None, search=None, 
         "plain square brackets after every fact, exactly like [2] (no other citation style). Give numbers and dates when the sources have them. If the "
         "sources do not answer something, say so - never fill gaps from memory. Do not write a source list.")
     msgs = [{"role": "system", "content": system},
-            {"role": "user", "content": f"TOPIC: {topic}\n\nSOURCES\n{material}"}]
+            {"role": "user", "content": f"TOPIC: {topic}\n\n" + "".join(h + "\n\n" for h in advice.hints(topic))
+             + f"SOURCES\n{material}"}]  # a health / legal / money topic: the same reminder as a chat answer (#57)
     report = ""
     try:
         if on_event and hasattr(agent.llm, "chat_stream"):

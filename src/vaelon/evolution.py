@@ -37,7 +37,7 @@ PROTECTED_FILES = {"evolution.py", "tools/registry.py", "server.py", "config.py"
                    "__init__.py", "providers.py", "tools/system.py", "tools/__init__.py", "channels/telegram.py",
                    "tts.py", "voicestream.py", "focus.py", "scheduler.py", "updates.py",
                    "aimark.py", "tools/create.py", "texts.py", "research.py",  # the AI marks (#56)
-                   "crisis.py"}  # the safe answer to crisis messages (#55)
+                   "crisis.py", "advice.py"}  # the safe answer to crisis messages (#55), not advice (#57)
 # Defence in depth only: any module that is imported can in principle patch another at run time - the owner's
 # approval of the shown diff (and the full test run) is the real gate.
 CARD_LIMIT = 6000  # the approval card shows the whole diff; a bigger change is refused (ask for smaller steps)

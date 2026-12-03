@@ -28,7 +28,9 @@ const HELP_EN: HelpBook = {
 
 **Starting Vaelon**: Windows - Start menu > Vaelon. Mac - Applications > Vaelon (or Spotlight). The first time on a Mac, macOS asks you to allow it: System Settings > Privacy & Security > **Open Anyway**.
 
-**A model is needed** for conversations, files and research: install the free Ollama app (Settings has a **Get Ollama (free)** button), then pick a model there - the list says what each one is good for, how much memory it needs and whether it fits this computer - and press **Download the model**, or add a cloud key in Settings. See *Where the thinking happens*.`,
+**A model is needed** for conversations, files and research: install the free Ollama app (Settings has a **Get Ollama (free)** button), then pick a model there - the list says what each one is good for, how much memory it needs and whether it fits this computer - and press **Download the model**, or add a cloud key in Settings. See *Where the thinking happens*.
+
+**Not a doctor, a lawyer or a financial adviser.** For health, legal and money questions Vaelon gives general information and says so; for decisions, ask a professional. In an emergency call 112 (EU) or 911 (USA and Canada).`,
   },
   profiles: {
     title: "Profiles (optional)",

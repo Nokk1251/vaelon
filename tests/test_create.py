@@ -240,6 +240,19 @@ class Research(unittest.TestCase):
         self.assertEqual(sum(p["host"] == "a.com" for p in picked), 2)  # at most two pages per site
         self.assertFalse(any("youtube" in p["url"] for p in picked))
 
+    def test_a_money_topic_gets_the_same_reminder_as_a_chat_answer(self):  # #57
+        from vaelon import advice
+
+        llm = FakeLLM()
+        agent = Agent(Config(provider="mock"), llm=llm, memory=Memory(":memory:"), load_extensions=False)
+        pages = {"https://good.com/a": ("Pension funds charge fees between 0.5 and 1.5 percent a year. " * 20, [])}
+        research.run(agent, "pension funds for my retirement", None, "en",
+                     search=lambda q, limit=6, region="": [{"href": u, "title": "good.com", "body": ""} for u in pages],
+                     fetch=lambda url: pages[url])
+        writing = llm.calls[-1]
+        self.assertIn(advice.HINTS["money"], writing[-1]["content"])  # the user message
+        self.assertNotIn(advice.HINTS["money"], writing[0]["content"])
+
     def test_report_lists_only_pages_that_were_really_read(self):
         llm = FakeLLM()
         agent = Agent(Config(provider="mock"), llm=llm, memory=Memory(":memory:"), load_extensions=False)
