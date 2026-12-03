@@ -278,6 +278,10 @@ whether the model is local or cloud; nothing is sent by itself.
   somebody else gets advice for the helper. Everyday phrases ("this deadline is killing me") are left alone. The
   model and the Live voice have the same rule for what the patterns miss. Vaelon is not a counselling service: it
   points to people who can help.
+- **Not a doctor, a lawyer or a financial adviser.** Health, legal and money questions get general information and
+  a short note that it is not professional advice, with a professional suggested when it matters; possibly urgent
+  health problems get the emergency number first. A fixed rule for the model and the Live voice, plus a reminder
+  that the code adds to the message itself when it sees such a question (English, Bulgarian, German).
 
 ## Settings, keys and first-run setup (in the app)
 The gear button (or `/settings`) opens Settings: what Vaelon calls you, where it thinks (local model or a cloud
