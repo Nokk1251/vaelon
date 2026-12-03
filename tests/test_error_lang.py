@@ -33,7 +33,7 @@ ENGLISH_ONLY = ("bad nonce", "bad length", "bad json", "bad path", "bad folder",
                 'the "websockets" package is missing', "no free port for the live bridge")
 # Files whose errors only the model (as a tool result - it answers in the user's language), the command line, a start-up
 # message box or the Telegram/MCP plumbing ever see. A file that starts to feed the app's forms must leave this list.
-ENGLISH_ONLY_FILES = {"cli.py", "desktop.py", "evolution.py", "llm.py", "market_data.py", "mcp.py", "search.py",
+ENGLISH_ONLY_FILES = {"aimark.py", "cli.py", "desktop.py", "evolution.py", "llm.py", "market_data.py", "mcp.py", "search.py",
                       "platform_mac.py", "channels/telegram.py", "security/ssrf.py", "security/vault.py", "tools/comms.py",
                       "tools/create.py", "tools/files.py", "tools/github.py", "tools/perception.py", "tools/system.py",
                       "tools/web.py"}

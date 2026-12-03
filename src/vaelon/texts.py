@@ -26,6 +26,8 @@ def lang() -> str:
 T: dict[str, dict[str, str]] = {
     # notification titles
     "title.calendar": {"en": "Vaelon - calendar", "bg": "Vaelon - календар", "de": "Vaelon - Kalender"},
+    "mark.note": {"en": "Created with Vaelon, an AI assistant.", "bg": "Създадено с Vaelon, асистент с изкуствен интелект.",
+                  "de": "Erstellt mit Vaelon, einem KI-Assistenten."},
     "title.integrity": {"en": "Vaelon - code changed", "bg": "Vaelon - кодът е променен", "de": "Vaelon - Code geändert"},
     "note.integrity": {"en": "Vaelon's code was changed outside approved updates. Open Vaelon to see what changed.",
                        "bg": "Кодът на Vaelon е променен извън одобрените обновления. Отвори Vaelon, за да видиш какво е "

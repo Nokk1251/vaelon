@@ -72,7 +72,8 @@ Keys are entered **only** in Settings (or with \`vaelon key set NAME\` in a term
     body: `- *"Write a report about ... and save it as PDF"*, *"Make an Excel table ..."*, *"Create a 6-slide presentation ..."*: Vaelon makes the file and shows a card with **Open** and **Show in folder**.
 - Created files go to **Documents/Vaelon** (in company mode: *Documents/Vaelon/Companies/<company>*). Nothing is ever overwritten.
 - **Paperclip**: attach a document or a picture. *"What is in this picture?"*, *"Summarise this PDF"*, *"Add this bill"*.
-- Vaelon asks before it deletes, moves or overwrites anything outside its own folder.`,
+- Vaelon asks before it deletes, moves or overwrites anything outside its own folder.
+- Documents, sheets, slides, audio and research reports that Vaelon makes are **marked as AI-made**, following article 50 of the EU AI Act: in the file's properties (machine-readable) and with one short visible line, *"Created with Vaelon, an AI assistant."* Not marked: invoices, quotes and exports (plain code builds them from your own records), files written with the file and code tools, the chat answers and messages sent in your name.`,
   },
   money: {
     title: "Money: Paying, Getting paid, Planning, Business",

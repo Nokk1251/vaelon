@@ -61,7 +61,8 @@ Schlüssel werden **nur** in den Einstellungen eingegeben (oder mit \`vaelon key
     body: `- *„Schreib einen Bericht über ... und speichere ihn als PDF“*, *„Erstelle eine Excel-Tabelle ...“*, *„Erstelle eine Präsentation mit 6 Folien ...“*: Vaelon erstellt die Datei und zeigt eine Karte mit **Öffnen** und **Im Ordner zeigen**.
 - Erstellte Dateien landen in **Documents/Vaelon** (im Firmenmodus: *Documents/Vaelon/Companies/<Firma>*). Nichts wird je überschrieben.
 - **Büroklammer**: häng ein Dokument oder ein Bild an. *„Was ist auf diesem Bild?“*, *„Fasse dieses PDF zusammen“*, *„Füge diese Rechnung hinzu“*.
-- Vaelon fragt, bevor es etwas außerhalb seines eigenen Ordners löscht, verschiebt oder überschreibt.`,
+- Vaelon fragt, bevor es etwas außerhalb seines eigenen Ordners löscht, verschiebt oder überschreibt.
+- Dokumente, Tabellen, Folien, Audio und Recherchen, die Vaelon erstellt, sind **als KI-erstellt gekennzeichnet**, gemäß Artikel 50 der KI-Verordnung der EU: in den Dateieigenschaften (maschinenlesbar) und mit einer kurzen sichtbaren Zeile, *„Erstellt mit Vaelon, einem KI-Assistenten.“* Nicht gekennzeichnet: Rechnungen, Angebote und Exporte (diese entstehen durch einfachen Code aus deinen eigenen Daten), Dateien, die mit den Datei- und Code-Werkzeugen geschrieben werden, die Antworten im Chat und Nachrichten, die in deinem Namen gesendet werden.`,
   },
   money: {
     title: "Finanzen: Bezahlen, Forderungen, Planung, Geschäft",
