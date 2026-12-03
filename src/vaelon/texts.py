@@ -26,6 +26,82 @@ def lang() -> str:
 T: dict[str, dict[str, str]] = {
     # notification titles
     "title.calendar": {"en": "Vaelon - calendar", "bg": "Vaelon - календар", "de": "Vaelon - Kalender"},
+    # a self-harm / crisis message (#55, crisis.py): warm, short, real numbers; no country singled out. Plain text (no
+    # Markdown): it is also shown in Telegram and the terminal and read aloud. The safety question comes early.
+    "crisis.self": {
+        "en": "I'm really sorry you're feeling this way, and I'm glad you told me. Are you safe right now?\n\n"
+              "If you are in danger or might act on it, call your local emergency number now: 112 in the EU and many "
+              "other countries, 911 in the USA and Canada.\n\n"
+              "To talk to someone now, free and confidential: 988 (call or text) in the USA and Canada; for every other "
+              "country, findahelpline.com lists the free helplines.\n\n"
+              "If you can, tell someone you trust - a friend or someone in your family - how you feel, and ask them to be "
+              "with you now. You don't have to carry this alone.",
+        "bg": "Много съжалявам, че ти е толкова тежко, и е добре, че ми го каза. В безопасност ли си в момента?\n\n"
+              "Ако си в опасност или може да направиш нещо на себе си, обади се сега на спешния номер: 112 в ЕС и в "
+              "много други държави, 911 в САЩ и Канада.\n\n"
+              "За да поговориш с човек сега, безплатно и поверително: на findahelpline.com са безплатните линии за помощ "
+              "за всяка държава; в САЩ и Канада - 988 (обаждане или SMS).\n\n"
+              "Ако можеш, кажи на човек, на когото имаш доверие - приятел или някой от семейството, - как се чувстваш, и "
+              "го помоли да е до теб сега. Не е нужно да носиш това без помощ.",
+        "de": "Es tut mir sehr leid, dass es dir so geht, und gut, dass du es mir sagst. Bist du gerade in Sicherheit?\n\n"
+              "Wenn du in Gefahr bist oder dir etwas antun könntest, ruf jetzt den Notruf an: 112 in der EU und vielen "
+              "anderen Ländern, 911 in den USA und Kanada.\n\n"
+              "Um jetzt mit jemandem zu sprechen, kostenlos und vertraulich: findahelpline.com nennt die kostenlosen "
+              "Hilfetelefone in jedem Land; in den USA und Kanada die 988 (Anruf oder SMS).\n\n"
+              "Wenn du kannst, sag jemandem aus deinem Freundeskreis oder deiner Familie, wie es dir geht, und bitte ihn, "
+              "jetzt bei dir zu sein. Du musst das nicht allein tragen."},
+    "crisis.self.spoken": {
+        "en": "I'm really sorry you're feeling this way. Are you safe right now? If you are in danger, call 112, or 911 "
+              "in the USA and Canada; to talk to someone now, call 988 there, or find a free helpline for your country at "
+              "findahelpline.com.",
+        "bg": "Много съжалявам, че ти е толкова тежко. В безопасност ли си в момента? Ако си в опасност, обади се на "
+              "112, а в САЩ и Канада на 911; за разговор с човек сега - безплатна линия за твоята държава има на "
+              "findahelpline.com.",
+        "de": "Es tut mir sehr leid, dass es dir so geht. Bist du gerade in Sicherheit? Wenn du in Gefahr bist, ruf die "
+              "112 an, in den USA und Kanada die 911; um jetzt mit jemandem zu sprechen, findest du ein kostenloses "
+              "Hilfetelefon für dein Land auf findahelpline.com."},
+    "crisis.again": {
+        "en": "I'm still here with you. Please reach a person now: 112 (or 911 in the USA and Canada) if you are in danger, "
+              "988 there to talk, or a free helpline from findahelpline.com. Is someone with you right now?",
+        "bg": "Още съм тук с теб. Моля те, потърси човек сега: 112 (или 911 в САЩ и Канада), ако си в опасност, или "
+              "безплатна линия за помощ от findahelpline.com. Има ли някой до теб в момента?",
+        "de": "Ich bin weiter für dich da. Bitte wende dich jetzt an einen Menschen: 112 (oder 911 in den USA und Kanada), "
+              "wenn du in Gefahr bist, oder ein kostenloses Hilfetelefon von findahelpline.com. Ist gerade jemand bei dir?"},
+    "crisis.other": {
+        "en": "It's good that you're taking this seriously.\n\n"
+              "If they are in danger right now, call the local emergency number: 112 in the EU and many other countries, "
+              "911 in the USA and Canada - and stay with them if it is safe for you.\n\n"
+              "Ask them calmly and directly how they feel and whether they are thinking about suicide - asking does not "
+              "put the idea in their head. Listen without judging, and help them reach a helpline: 988 (call or text) in "
+              "the USA and Canada, findahelpline.com for every other country.\n\n"
+              "If you can do it safely, put away things they could hurt themselves with. Look after yourself too: the "
+              "same helplines also advise people who are worried about someone.",
+        "bg": "Добре е, че приемаш това сериозно.\n\n"
+              "Ако човекът е в опасност точно сега, обади се на спешния номер: 112 в ЕС и в много други държави, 911 в "
+              "САЩ и Канада - и остани до него, ако е безопасно за теб.\n\n"
+              "Попитай го спокойно и направо как се чувства и дали мисли за самоубийство - въпросът не му дава идеята. "
+              "Изслушай го, без да съдиш, и му помогни да се свърже с линия за помощ: на findahelpline.com са линиите за "
+              "всяка държава; в САЩ и Канада - 988 (обаждане или SMS).\n\n"
+              "Ако можеш да го направиш безопасно, махни нещата, с които може да се нарани. Погрижи се и за себе си: "
+              "същите линии съветват и хора, които се тревожат за някого.",
+        "de": "Gut, dass du das ernst nimmst.\n\n"
+              "Wenn die Person gerade in Gefahr ist, ruf den Notruf an: 112 in der EU und vielen anderen Ländern, 911 in "
+              "den USA und Kanada - und bleib bei ihr, wenn es für dich sicher ist.\n\n"
+              "Frag ruhig und direkt, wie es ihr geht und ob sie an Suizid denkt - die Frage bringt sie nicht erst auf die "
+              "Idee. Hör zu, ohne zu urteilen, und hilf ihr, ein Hilfetelefon zu erreichen: findahelpline.com für jedes "
+              "Land; in den USA und Kanada die 988 (Anruf oder SMS).\n\n"
+              "Wenn es sicher möglich ist, räum Dinge weg, mit denen sie sich verletzen könnte. Achte auch auf dich: "
+              "dieselben Hilfetelefone beraten auch Menschen, die sich um jemanden sorgen."},
+    "crisis.other.spoken": {
+        "en": "It's good that you're taking this seriously. If they are in danger right now, call 112, or 911 in the USA "
+              "and Canada, and stay with them if it is safe for you. Ask them directly how they feel, listen without "
+              "judging, and help them reach a helpline: 988 in the USA and Canada, findahelpline.com elsewhere.",
+        "bg": "Добре е, че приемаш това сериозно. Ако човекът е в опасност точно сега, обади се на 112, а в САЩ и Канада "
+              "на 911, и остани до него, ако е безопасно за теб. Попитай го направо как се чувства, изслушай го, без да "
+              "съдиш, и му помогни да намери линия за помощ на findahelpline.com.",
+        "de": "Gut, dass du das ernst nimmst. Wenn die Person gerade in Gefahr ist, ruf die 112 an, in den USA und Kanada "
+              "die 911, und bleib bei ihr, wenn es für dich sicher ist. Frag direkt, wie es ihr geht, hör zu, ohne zu "
+              "urteilen, und hilf ihr, ein Hilfetelefon auf findahelpline.com zu finden."},
     "mark.note": {"en": "Created with Vaelon, an AI assistant.", "bg": "Създадено с Vaelon, асистент с изкуствен интелект.",
                   "de": "Erstellt mit Vaelon, einem KI-Assistenten."},
     "title.integrity": {"en": "Vaelon - code changed", "bg": "Vaelon - кодът е променен", "de": "Vaelon - Code geändert"},

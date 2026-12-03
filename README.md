@@ -270,6 +270,14 @@ whether the model is local or cloud; nothing is sent by itself.
 - Content from web/email/files is fenced as data; after reading it, any state change needs confirmation (prompt-injection defence) - and so does opening an address the model made up (it could carry your data out), remembering, forgetting, undoing or delegating. Writing programs or into places where files start by themselves always needs your yes.
 - Files confined to `allowed_roots`; `.ssh`, `.env`, etc. are blocked. SSRF guard on all fetches.
 - Secrets only from environment variables, redacted from model input (cloud), memory and audit log. `vaelon audit` verifies the log; `vaelon memory wipe` erases memory.
+- **Crisis messages get a safe answer.** When someone writes that they want to die or to hurt themselves (English,
+  Bulgarian or German), Vaelon answers at once and without the model: a few caring words and real help. That means the
+  emergency number (112 in the EU and many other countries, 911 in the USA and Canada), 988 in the USA and Canada,
+  [findahelpline.com](https://findahelpline.com) for every other country, and someone they trust. No tool runs and
+  nothing is learned into the profile; the turn stays only in the normal encrypted conversation. A message about
+  somebody else gets advice for the helper. Everyday phrases ("this deadline is killing me") are left alone. The
+  model and the Live voice have the same rule for what the patterns miss. Vaelon is not a counselling service: it
+  points to people who can help.
 
 ## Settings, keys and first-run setup (in the app)
 The gear button (or `/settings`) opens Settings: what Vaelon calls you, where it thinks (local model or a cloud

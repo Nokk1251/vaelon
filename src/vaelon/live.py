@@ -23,7 +23,7 @@ import json
 import threading
 import time
 
-from . import config
+from . import config, crisis
 
 try:  # optional dependency; imported here so the packaged app includes it
     import websockets
@@ -45,7 +45,7 @@ INSTRUCTION = (
     "time - call the function ask_vaelon and pass the user's request word for word, in the language they spoke "
     "(never translate or shorten it), then tell them the result briefly. When screen sharing is on you receive "
     "pictures of the user's screen: use them to answer questions about what is on it. Never invent results and never claim you did something unless ask_vaelon returned it. "
-    "If ask_vaelon says an approval is needed, tell the user to look at the small window.")
+    "If ask_vaelon says an approval is needed, tell the user to look at the small window. " + crisis.CARE_RULE)
 
 ASK = {"name": "ask_vaelon",
        "description": "Do or look up anything real: web search, live data, files, the computer, reminders, memory, "
