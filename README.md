@@ -90,6 +90,20 @@ Ask for the file, not just the text - Vaelon writes the content and saves a real
 Every created file gets a card in the chat: **Open**, **Show in folder**, and **Play** for audio. A file is never
 overwritten, every creation can be undone, and the app can only open documents from that one folder - never programs.
 
+**AI-made files are marked**, following article 50 of the EU AI Act. The files these four tools and Deep research make
+say they were made by an AI:
+- **Machine-readable:** in the file's own properties (Word, Excel, PowerPoint: author, comments, keywords and the custom
+  properties `AIGenerated`, `DigitalSourceType`, `Generator`; PDF: info + XMP; WAV: the INFO chunk; Markdown: a comment
+  on the first line). `DigitalSourceType` is the IPTC term `trainedAlgorithmicMedia`, which other tools can read.
+- **Visible:** one short line, "Created with Vaelon, an AI assistant.", in the interface language. It sits in the
+  Word footer, at the end of a PDF or text file, in the second row of a sheet and on the cover of a deck.
+
+These marks are plain metadata. They are not cryptographic content credentials (C2PA) or a watermark inside the sound,
+and anyone who edits a file can remove them. Not marked:
+- invoices, quotes, exports and the accountant's pack: plain code builds them from your own records, not the AI;
+- files written or changed with the file and code tools (a mark would break code and settings);
+- the answers in the chat, and messages sent in your name (e-mail, SMS, calls).
+
 ## Deep research
 `/research <topic>` (or "do a deep research on ..."): Vaelon plans 4-6
 searches, runs them at the same time, reads the best pages in parallel (at most two per site, pages with Guardian

@@ -126,7 +126,7 @@ class Files(unittest.TestCase):
         create.create_document(self.ctx, "Note", "two", "txt")
         first, second = Path(self.events[0][1]), Path(self.events[1][1])
         self.assertEqual((first.name, second.name), ("Note.txt", "Note (2).txt"))
-        self.assertEqual(first.read_text("utf-8"), "one")
+        self.assertEqual(first.read_text("utf-8"), "one\n\nCreated with Vaelon, an AI assistant.\n")  # + the AI mark
         undo.undo()
         self.assertFalse(second.exists())
         self.assertTrue(first.exists())

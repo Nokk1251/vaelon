@@ -13,6 +13,7 @@ import sys
 import time
 from pathlib import Path
 
+from .. import aimark
 from ..security import undo
 from ..security.policy import Risk, resolve_path
 from .registry import tool
@@ -166,6 +167,13 @@ def _docx(path: Path, title: str, body: list[tuple]) -> None:
         raise RuntimeError('Word files need: pip install "vaelon[docs]"')
     doc = docx.Document()
     doc.core_properties.title = title
+    aimark.core(doc.core_properties)  # EU AI Act art. 50(2): marked as AI-made (aimark.py)
+    foot = doc.sections[0].footer.paragraphs[0]
+    mark = foot.add_run(aimark.note())
+    mark.font.size = Pt(8)
+    from docx.shared import RGBColor
+
+    mark.font.color.rgb = RGBColor(0x80, 0x80, 0x80)
     doc.add_heading(title, 0)
 
     def fill(par, text):
@@ -201,6 +209,7 @@ def _docx(path: Path, title: str, body: list[tuple]) -> None:
                             r.bold = True
             doc.add_paragraph()
     doc.save(str(path))
+    aimark.ooxml(path)
 
 
 def _pdf_fonts(pdf) -> tuple[str, str]:
@@ -240,7 +249,7 @@ def _pdf(path: Path, title: str, body: list[tuple]) -> None:
     pdf.set_margins(20, 18, 20)
     pdf.set_auto_page_break(True, 18)
     pdf.set_title(title)
-    pdf.set_creator("Vaelon")
+    aimark.pdf(pdf)  # EU AI Act art. 50(2): marked as AI-made (aimark.py)
     fam, mono = _pdf_fonts(pdf)
     latin = fam == "Helvetica"
 
@@ -294,6 +303,14 @@ def _pdf(path: Path, title: str, body: list[tuple]) -> None:
                     for ci in range(cols):
                         r.cell(fix(plain(row[ci])) if ci < len(row) else "")
             pdf.ln(4)
+    pdf.ln(6)
+    pdf.set_font(fam, "", 8)
+    pdf.set_text_color(128, 128, 128)
+    line = aimark.note()
+    if latin and not line.isascii():  # no Unicode font found (some Linux / Mac): English rather than "?????"
+        line = aimark.note("en")
+    pdf.multi_cell(0, 4.5, fix(line), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_text_color(0, 0, 0)
     pdf.output(str(path))
 
 
@@ -318,6 +335,7 @@ def create_document(ctx, title, content, format="docx"):
     if fmt == "pdf":
         return _save(ctx, title, ".pdf", lambda p: _pdf(p, title, body))
     text = str(content) if fmt == "md" else "\n".join(plain(line) for line in str(content).split("\n"))
+    text = aimark.text_file(text, fmt)  # EU AI Act art. 50(2)
     return _save(ctx, title, "." + fmt, lambda p: p.write_text(text, "utf-8"))
 
 
@@ -442,7 +460,7 @@ def write_table_xlsx(path: Path, title: str, data: list[list], chart: str = "aut
     thin = Side(style="thin", color=LINE)
     ws["A1"] = title
     ws["A1"].font = Font(size=20, bold=True, color=INK)
-    ws["A2"] = subtitle or time.strftime("%d.%m.%Y")
+    ws["A2"] = f"{subtitle or time.strftime('%d.%m.%Y')} · {aimark.note()}"  # EU AI Act art. 50(2), visible
     for c in (ws["A1"], ws["A2"]):
         if isinstance(c.value, str) and c.value[:1] in ("=", "+", "-", "@"):
             c.data_type = "s"  # a title that looks like a formula stays text
@@ -531,8 +549,12 @@ def write_table_xlsx(path: Path, title: str, data: list[list], chart: str = "aut
             else:
                 ch.legend = None
         ws.add_chart(ch, f"{get_column_letter(width + 2)}{top}")
-    wb.properties.creator = "Vaelon"
+    wb.properties.creator = aimark.AUTHOR
+    wb.properties.description = aimark.describe()
+    wb.properties.keywords = aimark.KEYWORD
+    wb.properties.category = aimark.KEYWORD
     wb.save(str(path))
+    aimark.ooxml(path)
 
 
 def _slides(text: str) -> list[dict]:
@@ -656,6 +678,7 @@ def write_deck(path: Path, title: str, deck: list[dict], subtitle: str = "") -> 
     box(cover, 0.9, 3.15, 1.1, 0.07, ACCENT)
     text(cover, 0.9, 1.4, 11.2, 1.7, title, 46, True, "FFFFFF", anchor=MSO_ANCHOR.BOTTOM)
     text(cover, 0.9, 3.45, 11.2, 0.6, subtitle or time.strftime("%d.%m.%Y"), 18, False, "C9D1DB")
+    text(cover, 0.9, 6.75, 11.2, 0.4, aimark.note(), 11, False, "8A96A3")  # EU AI Act art. 50(2), visible
     n = 1
     content = [s for s in deck if s["points"] or s["title"]]
     if len(content) >= 5:  # an agenda slide for longer decks
@@ -695,9 +718,10 @@ def write_deck(path: Path, title: str, deck: list[dict], subtitle: str = "") -> 
                     bullets(s, 0.85, 2.0, 11.6, 4.7, chunk, size)
                 if sl["notes"].strip() and not part:
                     s.notes_slide.notes_text_frame.text = sl["notes"].strip()
-    prs.core_properties.author = "Vaelon"
+    aimark.core(prs.core_properties)
     prs.core_properties.title = title
     prs.save(str(path))
+    aimark.ooxml(path)
 
 
 # ------------------------------------------------------------------ audio
@@ -801,5 +825,5 @@ def create_audio(ctx, title, text):
     emit = ctx.extra.get("emit") if hasattr(ctx, "extra") else None
     samples, rate = synth_audio(text, (lambda n, total: emit("detail", f"speaking part {n} of {total}")) if emit else None)
     seconds = len(samples) / rate
-    out = _save(ctx, str(title or "Audio"), ".wav", lambda p: p.write_bytes(tts._write_wav(samples, rate)))
+    out = _save(ctx, str(title or "Audio"), ".wav", lambda p: p.write_bytes(aimark.wav(tts._write_wav(samples, rate))))
     return out + f" Length: {int(seconds // 60)} min {int(seconds % 60)} s."
