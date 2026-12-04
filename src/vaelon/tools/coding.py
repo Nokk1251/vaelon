@@ -72,8 +72,9 @@ def code_task(ctx, path, instructions, max_rounds=3):
 
     p = _p(ctx, path)  # the same place fs_write would use (a relative path goes under the home folder)
     original = p.read_text("utf-8") if p.exists() else None
+    raw = p.read_bytes() if original is not None else None  # undo gives back the very bytes (write_text made LF CRLF)
     # the way back exists BEFORE the first write: a failure in a later round can never lose the original
-    undo.push(f"code {p.name}", (lambda: p.write_text(original, "utf-8")) if original is not None
+    undo.push(f"code {p.name}", (lambda: p.write_bytes(raw)) if raw is not None
               else (lambda: p.unlink(missing_ok=True)))
     current, error, log, ok, log_error = original or "", "", [], False, ""
     for round_no in range(1, max(1, min(int(max_rounds), 6)) + 1):

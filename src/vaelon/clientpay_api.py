@@ -101,7 +101,7 @@ def recurring_act(cfg, data: dict) -> tuple[bool, dict]:
                            str(data.get("vat_rate", "")).strip() or None, str(data.get("due_days", "14")),
                            str(data.get("currency", "")), str(data.get("notes", "")),
                            "bg" if data.get("lang") == "bg" else "en", date.fromisoformat(start) if start else None)
-            undo.push(f"recurring invoice {p['client']['name']}", lambda: R.restore_all(before))
+            undo.push(f"recurring invoice {p['client']['name']}", lambda: R.restore_all(before), R.snapshot)
             return True, {"ok": True, "plan": _plan(p)}
         if action == "run":
             from . import company
@@ -115,11 +115,11 @@ def recurring_act(cfg, data: dict) -> tuple[bool, dict]:
         before = R.snapshot()
         if action in ("pause", "resume"):
             out = R.set_active(p["id"], action == "resume")
-            undo.push(f"recurring invoice {p['client']['name']} {action}", lambda: R.restore_all(before))
+            undo.push(f"recurring invoice {p['client']['name']} {action}", lambda: R.restore_all(before), R.snapshot)
             return True, {"ok": True, "plan": _plan(out)}
         if action == "delete":
             R.remove(p["id"])
-            undo.push(f"delete recurring invoice {p['client']['name']}", lambda: R.restore_all(before))
+            undo.push(f"delete recurring invoice {p['client']['name']}", lambda: R.restore_all(before), R.snapshot)
             return True, {"ok": True}
         return False, {"ok": False, "error": "unknown action"}
     except (ValueError, TypeError, RuntimeError, PolicyError) as e:  # company.Denied goes on: the server answers 403
@@ -135,12 +135,12 @@ def reminders_act(cfg, data: dict) -> tuple[bool, dict]:
         if action == "settings":
             before = P.snapshot()
             s = P.set_settings(data.get("on"), data.get("first"), data.get("second"))
-            undo.push("payment reminder settings", lambda: P.restore_all(before))
+            undo.push("payment reminder settings", lambda: P.restore_all(before), P.snapshot)
             return True, {"ok": True, "settings": s}
         if action == "draft":
             before = P.snapshot()
             d = P.draft_now(str(data.get("invoice", "")))
-            undo.push(f"payment reminder for invoice {d['number']}", lambda: P.restore_all(before))
+            undo.push(f"payment reminder for invoice {d['number']}", lambda: P.restore_all(before), P.snapshot)
             return True, {"ok": True, "id": d["id"]}
         d = next((x for x in P.load()["drafts"] if x["id"] == str(data.get("id", ""))), None)
         if not d:
@@ -148,12 +148,12 @@ def reminders_act(cfg, data: dict) -> tuple[bool, dict]:
         if action == "edit":
             before = P.snapshot()
             P.edit(d["id"], data.get("to"), data.get("subject"), data.get("body"))
-            undo.push(f"edit payment reminder {d['number']}", lambda: P.restore_all(before))
+            undo.push(f"edit payment reminder {d['number']}", lambda: P.restore_all(before), P.snapshot)
             return True, {"ok": True}
         if action == "dismiss":
             before = P.snapshot()
             P.dismiss(d["id"])
-            undo.push(f"dismiss payment reminder {d['number']}", lambda: P.restore_all(before))
+            undo.push(f"dismiss payment reminder {d['number']}", lambda: P.restore_all(before), P.snapshot)
             return True, {"ok": True}
         if action == "send":
             # the tab showed the address, subject and text and the user pressed Send in that confirmation; `confirm`

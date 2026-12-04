@@ -3,7 +3,7 @@
 Set up in the app (Settings > Phone and email) or with `vaelon key set`; values live in the encrypted vault:
   VAELON_SMTP_USER (your address), VAELON_SMTP_PASS (app password), VAELON_IMAP_USER/PASS (fallback to SMTP ones)
   TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM (the Twilio number)
-  smtp_host / smtp_port / imap_host are ordinary settings.
+  smtp_host / smtp_port / imap_host are guarded settings (config.GUARDED): the mail password goes to them.
 Contacts are personal data: kept ENCRYPTED in ~/.vaelon/contacts.enc (an older plain contacts.json is moved in once).
 """
 from __future__ import annotations
@@ -29,16 +29,22 @@ _EMAIL = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?=.{4,253}\Z)(?:[A
                     r"[A-Za-z]{2,24}\Z")  # \Z: "$" would also let a trailing newline through
 
 
-def _contacts() -> dict:
-    """{name: {"phone": ..., "email": ...}} from the encrypted store (a plain contacts.json is moved in once)."""
+def _contacts(strict: bool = False) -> dict:
+    """{name: {"phone": ..., "email": ...}} from the encrypted store (a plain contacts.json is moved in once).
+    `strict` (before every write): a file that exists but cannot be read raises - an empty dict written back would
+    have wiped every contact (audit 2026-12-03; the same rule as `load(strict=True)` of the money files)."""
     from ..security import vault
 
     enc, plain = config.HOME / "contacts.enc", config.HOME / "contacts.json"
     if enc.exists():
         try:
             data = json.loads(vault.decrypt_text(enc.read_text("utf-8").strip()))
-            return data if isinstance(data, dict) else {}
-        except Exception:
+            if isinstance(data, dict):
+                return data
+            raise ValueError("not a contact list")
+        except Exception as e:
+            if strict:
+                raise RuntimeError(f"the contacts file could not be read ({type(e).__name__}) - nothing was changed")
             return {}
     if plain.exists():
         try:
@@ -90,7 +96,7 @@ def contact_save(ctx, name, phone="", email=""):
         raise ValueError("the number must be in international format, e.g. +15550100123")
     if email and not _EMAIL.match(email):
         raise ValueError("that is not an email address")
-    data = _contacts()
+    data = _contacts(strict=True)
     before = dict(data.get(name) or {})
     entry = {**before, **({"phone": phone} if phone else {}), **({"email": email} if email else {})}
     if getattr(ctx, "tainted", False) or getattr(ctx, "extra", {}).get("echo"):
@@ -99,7 +105,7 @@ def contact_save(ctx, name, phone="", email=""):
     _save_contacts(data)
 
     def back():
-        d = _contacts()
+        d = _contacts(strict=True)
         if before:
             d[name] = before
         else:
@@ -115,14 +121,14 @@ def contact_save(ctx, name, phone="", email=""):
 def contact_delete(ctx, name):
     from ..security import undo
 
-    data = _contacts()
+    data = _contacts(strict=True)
     if name not in data:
         return f"no contact named {name}"
     gone = data.pop(name)
     _save_contacts(data)
 
     def back():
-        d = _contacts()
+        d = _contacts(strict=True)
         d[name] = gone
         _save_contacts(d)
 
@@ -179,21 +185,41 @@ def deliver(cfg, to, subject, body) -> None:
     user, pw = config.env("VAELON_SMTP_USER"), config.env("VAELON_SMTP_PASS")
     if not (user and pw and cfg.smtp_host):
         raise RuntimeError("email is not set up: Settings > Phone and email (address, app password, provider)")
-    to, subject, body = str(to), str(subject), str(body)
+    to, subject, body = str(to).strip(), str(subject), str(body)
     if any(c in to + subject for c in "\r\n"):
         raise ValueError("header injection blocked")
+    if not _EMAIL.match(to):  # exactly ONE plain address: "a@x, b@evil" used to go to both
+        raise ValueError("one email address per message")
     m = EmailMessage()
     m["From"], m["To"], m["Subject"] = user, to, subject
     m.set_content(body)
     if int(cfg.smtp_port) == 465:  # some providers only speak encrypted SMTP on 465
-        with smtplib.SMTP_SSL(cfg.smtp_host, 465, timeout=30) as s:
+        with smtplib.SMTP_SSL(cfg.smtp_host, 465, timeout=30, context=_tls()) as s:
             s.login(user, pw)
-            s.send_message(m)
+            s.send_message(m, to_addrs=[to])
     else:
         with smtplib.SMTP(cfg.smtp_host, cfg.smtp_port, timeout=30) as s:
-            s.starttls()
+            s.starttls(context=_tls())
             s.login(user, pw)
-            s.send_message(m)
+            s.send_message(m, to_addrs=[to])
+
+
+def _tls():
+    """A TLS context that CHECKS the server's certificate and name. smtplib / imaplib without one accept any
+    certificate - on a public Wi-Fi the mail password would go to whoever sits in the middle (audit 2026-12-04)."""
+    import ssl
+    import sys
+
+    ctx = ssl.create_default_context()
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    if sys.platform == "darwin":  # python.org builds for macOS do not read the system's certificates
+        try:
+            import certifi
+
+            ctx.load_verify_locations(certifi.where())
+        except Exception:
+            pass
+    return ctx
 
 
 @tool("read_email", "List recent unread emails (untrusted content)", {"?limit": "max messages (default 5)"},
@@ -208,7 +234,7 @@ def read_email(ctx, limit=5):
         limit = max(1, min(int(limit), 20))
     except (TypeError, ValueError):
         limit = 5
-    with imaplib.IMAP4_SSL(ctx.cfg.imap_host, timeout=30) as im:
+    with imaplib.IMAP4_SSL(ctx.cfg.imap_host, timeout=30, ssl_context=_tls()) as im:
         im.login(user, pw)
         im.select("INBOX", readonly=True)
         _, data = im.search(None, "UNSEEN")

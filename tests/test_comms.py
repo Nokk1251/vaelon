@@ -74,9 +74,13 @@ class Sending(unittest.TestCase):
 
         log = []
 
+        import ssl
+
         class Fake:
-            def __init__(self, host, port, timeout=0):
+            def __init__(self, host, port, timeout=0, context=None):
                 log.append(("open", type(self).__name__, host, port))
+                if type(self).__name__ == "SMTP_SSL":  # the certificate and the name are checked (audit 2026-12-04)
+                    assert context is not None and context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
 
             def __enter__(self):
                 return self
@@ -84,13 +88,15 @@ class Sending(unittest.TestCase):
             def __exit__(self, *a):
                 return False
 
-            def starttls(self):
+            def starttls(self, context=None):
+                assert context is not None and context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
                 log.append(("starttls",))
 
             def login(self, user, pw):
                 log.append(("login", user))
 
-            def send_message(self, m):
+            def send_message(self, m, to_addrs=None):
+                assert to_addrs == [m["To"]]  # exactly the one address shown on the card
                 log.append(("send", m["To"], m["Subject"]))
 
         class SMTP(Fake):

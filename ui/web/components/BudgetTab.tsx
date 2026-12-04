@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { VaelonApi, type BudgetMonth } from "@/lib/vaelonApi";
 import type { Strings } from "@/lib/i18n";
 import { money } from "./BillsPanel";
@@ -41,11 +41,14 @@ export default function BudgetTab(props: { token: string; t: Strings; onNote: (s
   const [limit, setLimit] = useState({ category: "total", amount: "" });
   const [statement, setStatement] = useState<{ path: string; name: string; text: string } | null>(null); // previewed, not imported yet
 
+  const seq = useRef(0); // only the newest answer is shown when the user pages through months quickly
   const load = useCallback(async () => {
+    const n = ++seq.current;
     try {
-      setData(await new VaelonApi(token).budget(month));
+      const r = await new VaelonApi(token).budget(month);
+      if (n === seq.current) setData(r);
     } catch {
-      onNote(t.budgetFail);
+      if (n === seq.current) onNote(t.budgetFail);
     }
   }, [token, month, onNote, t.budgetFail]);
 

@@ -49,10 +49,27 @@ TOP = 6
 PRIVATE_KEY_RX = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----|PuTTY-User-Key-File-\d")
 SEED_RX = re.compile(r"(?i)\b(seed|recovery|mnemonic)\s+(phrase|words)\b")
 SECRET_NAME = re.compile(
-    r"(?<![a-z])(pass(word|wd|code)s?|secrets?|credentials?|tokens?|api[ _-]?keys?|apikeys?|access[ _-]?keys?"
+    r"(?<![a-z])(pass ?(word|wd|code)s?|secrets?|credentials?|tokens?|api[ _-]?keys?|apikeys?|access[ _-]?keys?"
     r"|private[ _-]?keys?|recovery[ _-]?(codes?|keys?|phrase|kit)|backup[ _-]?codes?|2fa|mfa|otp|seed[ _-]?(phrase|words)"
     r"|aws[ _-]?(access|secret|keys?|credentials?)|mnemonic|wallet|keystore|keychain|bitwarden|1password|lastpass|keepass(xc)?|dashlane|nordpass|enpass|authy"
-    r"|authenticator|парол\w*)(?![a-z])")
+    r"|authenticator|парол\w*"
+    # other languages and plain words for the same thing (audit 2026-12-04, red team R-5)
+    r"|kennw\w*|passw[oö]rt\w*|contrase\w*|mot de passe|wachtw\w*|hasl[oa]\w*|heslo\w*|senhas?|l[oö]senord\w*"
+    r"|salasana\w*|jelsz\w*|creds|logins|login (details|data|info)|pins|pin (codes?|numbers?)|пин ?код\w*)(?![a-z])")
+# a password label: whatever follows on the line is hidden
+LABELLED_SECRET = re.compile(
+    r"(?im)(\b(?:password|passwd|passcode|passphrase|pwd|pin|pin ?code|kennwort|passwort|contraseña|mot de passe|"
+    r"парола|пин|пин ?код)\s*[:=])[^\S\n]*[^\n]{1,80}")
+# a softer label (login, Wi-Fi, PINs ...): only a value that looks like a secret - one word with a digit, @, . _ or
+# - (and "name / password") - so "Login: click the blue button" or "Wi-Fi: in the lobby" stay readable
+LABELLED_LOGIN = re.compile(
+    r"(?im)(\b(?:login|log-in|username|user ?name|e-?mail login|wi-?fi|pins|pass|потребител)\s*[:=])[^\S\n]*"
+    r"(?=\S*[\d@._-])\S{3,40}(?:\s*/\s*\S{1,40})?")
+# glued in front of another word ("mypasswords", "bankpasswords"): no word start needed for these two
+SECRET_GLUED = re.compile(r"passw(or)?ds?|passcodes?")
+# letters that look the same: a Cyrillic or Greek "а" in "pаsswords" must not hide the word
+_LOOKALIKE = str.maketrans("асеорхуіјкмнтвѕԁаеорсухΑΒΕΖΗΙΚΜΝΟΡΤΥΧαεορτυ",
+                           "aceopxyijkmhtbsdaeopcyxabezhikmnoptyxaeoptu")
 SKIP_DIRS = {"appdata", "application data", "node_modules", "__pycache__", "site-packages", "local storage",
              "session storage", "leveldb", "indexeddb", "$recycle.bin", "system volume information"}
 
@@ -160,6 +177,11 @@ def blank_secrets(text: str) -> tuple[str, int]:
     count = 0
     for _name, rx in SECRET_PATTERNS:
         text, k = rx.subn("[secret hidden]", text)
+        count += k
+    # "Gmail login: name / Summer-Sun-77", "PIN = 4821", "Kennwort: ..." - whatever follows such a label on its line
+    # (short passwords look like ordinary words, so no pattern of the value itself catches them; red team R-4/R-5)
+    for rx in (LABELLED_SECRET, LABELLED_LOGIN):
+        text, k = rx.subn(lambda m: m.group(1) + " [secret hidden]", text)
         count += k
 
     def card(m):
@@ -276,10 +298,22 @@ def _is_junction(p: Path) -> bool:
 
 
 def _secret_name(rel: str) -> bool:
-    low = rel.lower()
+    """A file whose NAME says it holds passwords, keys or codes. The name is normalised first: full-width and
+    other compatibility forms (NFKC), accents, case, "_ - . +" as spaces - and a copy with look-alike Cyrillic /
+    Greek letters made Latin (the original stays for the Bulgarian "парол")."""
+    import unicodedata
+
+    low = unicodedata.normalize("NFKC", rel).casefold()
     name = low.rsplit("/", 1)[-1]
     stem = name.rsplit(".", 1)[0]
-    return name in SENSITIVE_NAMES or stem in SENSITIVE_NAMES or bool(SECRET_NAME.search(low.replace("_", " ")))
+    if name in SENSITIVE_NAMES or stem in SENSITIVE_NAMES:
+        return True
+    spaced = re.sub(r"[_\-.+]", " ", low)
+    plain = "".join(c for c in unicodedata.normalize("NFKD", spaced) if not unicodedata.combining(c))
+    # only a word that ALSO has a Latin letter is a disguise ("pаsswords"); "отряд" is just Bulgarian
+    latin = re.sub(r"\S+", lambda m: m.group(0).translate(_LOOKALIKE) if re.search(r"[a-z]", m.group(0))
+                   else m.group(0), plain)
+    return any(SECRET_NAME.search(s) for s in (spaced, plain, latin)) or bool(SECRET_GLUED.search(latin))
 
 
 def _walk(folder: Path):

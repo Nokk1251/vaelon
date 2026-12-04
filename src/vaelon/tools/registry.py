@@ -92,7 +92,7 @@ def _tokens(text: str) -> set[str]:
 def note_private(ctx, text: str, words: bool = False) -> None:
     """Remember the user's own data that entered this task (file contents, memory, profile ...). `words`: short values
     (a name, a city) matched as whole words instead of 16-character pieces."""
-    store = ctx.extra.setdefault("private", {"shingles": set(), "words": set(), "tokens": set()})
+    store = ctx.extra.setdefault("private", {"shingles": set(), "words": set(), "tokens": set(), "compact": set()})
     if words:
         for w in re.findall(r"\w{3,}", unicodedata_casefold(text)):
             store["words"].add(w)
@@ -101,11 +101,26 @@ def note_private(ctx, text: str, words: bool = False) -> None:
     for i in range(0, max(0, len(n) - SHINGLE + 1), 4):
         store["shingles"].add(n[i:i + SHINGLE])
     store.setdefault("tokens", set()).update(_tokens(text))
+    store.setdefault("compact", set()).update(_compact(text))
 
 
 def note_public(ctx, text: str) -> None:
     """Tokens that also appeared in a PUBLIC result of this task (a web page, a search hit): those are not secrets."""
     ctx.extra.setdefault("public_tokens", set()).update(_tokens(text))
+    ctx.extra.setdefault("public_compact", set()).update(_compact(text))
+
+
+def _compact(text: str) -> set[str]:
+    """Short values that hold a letter AND a digit ("Summer-Sun-77", "Blue_Fox_2024"), squeezed to letters and
+    digits ("summersun77"): a query "Summer Sun 77" carries the same password (red team R-4, 2026-12-04)."""
+    out = set()
+    for run in re.findall(r"(?<!\S)\S{6,64}(?!\S)", unicodedata_casefold(text)[:200_000]):
+        run = run.strip(".,;:!?\"'()[]")
+        if re.search(r"[^\W\d_]", run) and re.search(r"\d", run):
+            c = _norm(run)
+            if len(c) >= 6:
+                out.add(c)
+    return out
 
 
 def unicodedata_casefold(text: str) -> str:
@@ -140,6 +155,10 @@ def _leaks_private(ctx, name: str, args: dict) -> str:
     req_tokens = {w.strip(strip) for w in re.findall(r"\S{4,64}", unicodedata_casefold(request))} | _tokens(request)
     if (said_tokens & store.get("tokens", set())) - req_words - req_tokens - ctx.extra.get("public_tokens", set()):
         return "files, mail or memory"
+    squeezed, said_by_user = _norm(text), asked or _norm(request)  # the user's own words are never a leak
+    for c in store.get("compact", set()) - ctx.extra.get("public_compact", set()):
+        if c in squeezed and c not in said_by_user:
+            return "files, mail or memory"
     return ""
 
 
@@ -211,16 +230,32 @@ def _is_egress(name: str) -> bool:
 
 
 def _in_request(ctx, name: str, args: dict) -> bool:
-    """The outgoing address or text is the user's own words: never counted against the budget."""
+    """The outgoing address or text is the user's own words: never counted against the budget. A request that
+    another model wrote (Live with the screen shared) gives no addresses."""
+    if ctx.extra.get("outside"):
+        return False
     request = unicodedata_casefold(ctx.extra.get("request", ""))
     key = EGRESS.get(name)
     if key:
         url = str(args.get(key) or "").strip().rstrip(".,;:!?")
-        return bool(url) and unicodedata_casefold(url) in request
+        given = {unicodedata_casefold(u.rstrip(".,;:!?")) for u in URL_RX.findall(ctx.extra.get("request", ""))}
+        return bool(url) and unicodedata_casefold(url) in given  # the WHOLE address: a prefix of it is not given
     t = REGISTRY.get(name)
     keys = (t.egress if t and t.egress else EGRESS_ARGS.get(name, ()))
     words = set(re.findall(r"\w+", unicodedata_casefold(" ".join(str(args.get(k) or "") for k in keys))))
     return bool(words) and words <= set(re.findall(r"\w+", request))
+
+
+def _search_hit(ctx, name: str, args: dict) -> bool:
+    """The address came from a web search result AND the only private text in the task is what memory / the profile
+    put into the prompt: opening a few search results is normal research, and an attacker cannot choose the ORDER of
+    what a search engine returns (the channel R-3 needs). After the user's own FILES were read (private_read) every
+    address counts, search results too (issue #30)."""
+    if ctx.extra.get("private_read") or ctx.extra.get("page_read"):  # a page may steer the search (site:...)
+        return False
+    key = EGRESS.get(name)
+    url = str(args.get(key) or "").strip().rstrip(".,;:!?") if key else ""
+    return bool(url) and url in ctx.extra.get("hit_urls", set())
 
 
 @dataclass
@@ -302,6 +337,9 @@ def execute(ctx: Ctx, name: str, args: dict) -> str:
         if hit and time.time() - hit[0] < ttl:
             if t.untrusted:
                 ctx.tainted = True  # cached outside content is still outside content
+            note_urls(ctx, hit[1])  # its links were "seen" the first time too
+            if name == "web_search":
+                ctx.extra.setdefault("hit_urls", set()).update(u.rstrip(".,;:!?") for u in URL_RX.findall(hit[1]))
             audit.log("tool", tool=name, args=args, ok=True, cached=True)
             return hit[1]
     if t.group == "mcp":  # an outside tool server (e.g. accounting software): owner / accountant in company mode
@@ -317,8 +355,10 @@ def execute(ctx: Ctx, name: str, args: dict) -> str:
     origin = _url_origin(ctx, name, args) if watch else ""
     made_up = bool(origin)
     # the budget is for ADDRESSES only (their order can spell a secret); searches go to fixed services
-    over_budget = (bool(ctx.extra.get("private_read")) and (ctx.tainted or echo) and name in EGRESS
-                   and not _in_request(ctx, name, args) and ctx.extra.get("egress_n", 0) >= EGRESS_FREE)
+    private = bool(ctx.extra.get("private_read") or ctx.extra.get("private_ctx"))  # read now, or recalled
+    over_budget = (private and (ctx.tainted or echo) and name in EGRESS
+                   and not _in_request(ctx, name, args) and not _search_hit(ctx, name, args)
+                   and ctx.extra.get("egress_n", 0) >= EGRESS_FREE)
     if over_budget:
         needs_confirm = True
     # money and contacts written after outside content: a planted text must never reach an invoice, a deal, a plan
@@ -368,7 +408,9 @@ def execute(ctx: Ctx, name: str, args: dict) -> str:
             notes.append("this address was not in your request or in anything Vaelon read for this task")
         if over_budget:
             notes.append(f"Vaelon already contacted {ctx.extra.get('egress_n', 0)} outside services after reading your "
-                         "own data in this task")
+                         "own data in this task" if ctx.extra.get("private_read") else
+                         f"Vaelon already contacted {ctx.extra.get('egress_n', 0)} outside services in this task, and "
+                         "your memory or profile is part of it")
         if name == "run_command":
             from ..security.policy import STARTS_ITSELF
 
@@ -395,8 +437,13 @@ def execute(ctx: Ctx, name: str, args: dict) -> str:
     is_private = bool(t.private or name in PRIVATE_TOOLS)
     failed = out.startswith(("ERROR", "BLOCKED", "DENIED"))
     note_urls(ctx, out, private=is_private)
-    if name in EGRESS and not failed and ctx.extra.get("private_read"):  # counted from the first private read on
+    if name in EGRESS and not failed and (ctx.extra.get("private_read") or ctx.extra.get("private_ctx")) \
+            and not _search_hit(ctx, name, args):  # counted from the first private read (or recalled fact) on
         ctx.extra["egress_n"] = ctx.extra.get("egress_n", 0) + 1
+    if t.untrusted and name != "web_search" and not failed:  # a page, a mail, a document: it may steer what follows
+        ctx.extra["page_read"] = True
+    if name == "web_search" and not failed:  # the engine chose these links, not a planted page
+        ctx.extra.setdefault("hit_urls", set()).update(u.rstrip(".,;:!?") for u in URL_RX.findall(out))
     if is_private and not failed:
         note_private(ctx, out)
         ctx.extra["private_read"] = True

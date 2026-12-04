@@ -84,7 +84,7 @@ class SpokenRequest(unittest.TestCase):
         class Svc:
             jobs = {"j1": Job()}
 
-            def start(self, request, spoken=False, screen=False):
+            def start(self, request, spoken=False, screen=False, outside=False):
                 return "j1"
 
         notes = []

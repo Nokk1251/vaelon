@@ -37,7 +37,10 @@ PROTECTED_FILES = {"evolution.py", "tools/registry.py", "server.py", "config.py"
                    "__init__.py", "providers.py", "tools/system.py", "tools/__init__.py", "channels/telegram.py",
                    "tts.py", "voicestream.py", "focus.py", "scheduler.py", "updates.py",
                    "aimark.py", "tools/create.py", "texts.py", "research.py",  # the AI marks (#56)
-                   "crisis.py", "advice.py"}  # the safe answer to crisis messages (#55), not advice (#57)
+                   "crisis.py", "advice.py",  # the safe answer to crisis messages (#55), not advice (#57)
+                   # where keys, the screen and speech leave the computer (audit 2026-12-04)
+                   "llm.py", "tools/perception.py", "stt.py", "speed.py", "tools/github.py", "intents.py",
+                   "receipts.py", "library.py"}
 # Defence in depth only: any module that is imported can in principle patch another at run time - the owner's
 # approval of the shown diff (and the full test run) is the real gate.
 CARD_LIMIT = 6000  # the approval card shows the whole diff; a bigger change is refused (ask for smaller steps)
@@ -107,7 +110,7 @@ def apply_change(rel: Path, new: str, reason: str, runner=run_tests) -> str:
         shutil.copy2(REPO / "pyproject.toml", sandbox / "pyproject.toml")
         sb_file = sandbox / "src" / "vaelon" / rel
         sb_file.parent.mkdir(parents=True, exist_ok=True)
-        sb_file.write_text(new, "utf-8")
+        sb_file.write_bytes(new.encode("utf-8"))  # write_text would put Windows line ends into the source
         ok, report = runner(sandbox)
     if not ok:
         audit.log("self_modify_rejected", file=rel.as_posix(), reason=reason)
@@ -123,7 +126,7 @@ def apply_change(rel: Path, new: str, reason: str, runner=run_tests) -> str:
         {"file": rel.as_posix(), "existed": existed, "reason": reason, "time": stamp}, ensure_ascii=False), "utf-8")
     _only_this_changed(rel)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(new, "utf-8")
+    target.write_bytes(new.encode("utf-8"))  # the repository keeps LF line ends (.gitattributes)
     audit.log("self_modify", file=rel.as_posix(), reason=reason, backup=stamp)
     integrity.sign_code()  # the approved change becomes the new trusted baseline
     return f"APPLIED to {rel.as_posix()} (all tests passed; backup {stamp}). Restart `vaelon daemon` to load it."

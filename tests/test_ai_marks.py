@@ -180,6 +180,32 @@ class Package(unittest.TestCase):
     def test_markdown_front_matter_stays_first(self):
         md = aimark.text_file("---\ntitle: Post\n---\n# Hi\n", "md")
         self.assertTrue(md.startswith("---\ntitle: Post\n---\n<!-- AI-generated"))
+        # audit 2026-12-03: Windows line ends, and front matter that is the whole text
+        md = aimark.text_file("---\r\ntitle: Post\r\n---\r\n# Hi\r\n", "md")
+        self.assertTrue(md.startswith("---\ntitle: Post\n---\n<!-- AI-generated"))
+        md = aimark.text_file("---\ntitle: x\n---", "md")
+        self.assertTrue(md.startswith("---\ntitle: x\n---\n<!-- AI-generated"))
+
+
+class KeptOnFailure(unittest.TestCase):
+    @unittest.skipUnless(has("openpyxl"), "openpyxl not installed")
+    def test_a_document_is_kept_when_its_metadata_cannot_be_written(self):
+        # audit 2026-12-03: a scanner holding the file made the whole tool fail and delete the finished document
+        from unittest import mock
+
+        from vaelon.config import Config
+        from vaelon.security import vault
+        from vaelon.tools import registry
+
+        d = Path(tempfile.mkdtemp())
+        ctx = registry.Ctx(Config(provider="mock", allowed_roots=[str(d)], output_dir=str(d / "Vaelon")),
+                           extra={"emit": lambda k, v: None})
+        with mock.patch.object(vault, "replace", side_effect=PermissionError("held by another program")):
+            out = create.create_spreadsheet(ctx, "Sales", "Month,Sales\nJan,10")
+        self.assertTrue(out.startswith("created "), out)
+        files = list((d / "Vaelon").glob("*.xlsx"))
+        self.assertEqual(len(files), 1)
+        self.assertEqual(aimark.custom_properties(files[0]), {})  # unmarked metadata, but the file is there
 
 
 class ThroughTheTools(unittest.TestCase):

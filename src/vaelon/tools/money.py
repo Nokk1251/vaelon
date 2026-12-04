@@ -40,7 +40,7 @@ def _flat(v, n: int = 160) -> str:
 def _undo(label: str, before: dict) -> None:
     from ..security import undo
 
-    undo.push(label, lambda: B.restore_all(before))
+    undo.push(label, lambda: B.restore_all(before), B.state)
 
 
 def _date(text: str, field: str) -> _dtm.date | None:
@@ -55,7 +55,7 @@ def _date(text: str, field: str) -> _dtm.date | None:
 def _amount(text) -> tuple[int, str]:
     hit = B.find_amount(str(text))
     if not hit:
-        raise ValueError("I could not read the amount. Use e.g. '45.20', '45,20 евро', '€30'.")
+        raise ValueError("I could not read the amount. Use e.g. '45.20', '45,20 EUR', '€30'.")
     return hit[0], hit[1]
 
 
@@ -164,6 +164,8 @@ def bill_from_file(ctx, path, repeat=""):
     from .perception import _read_any
 
     p = resolve_path(str(path), ctx.cfg.allowed_roots)
+    if not _rx.may_read(ctx.cfg, p):  # company mode: never another person's upload or a file the role may not see
+        return "ERROR: your role may not read that file"
     if not p.is_file():
         return "ERROR: no such file"
     if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"):
@@ -353,7 +355,7 @@ from .. import budget as _bu
 def _undo_budget(label: str, before: dict) -> None:
     from ..security import undo
 
-    undo.push(label, lambda: _bu.restore_all(before))
+    undo.push(label, lambda: _bu.restore_all(before), _bu.snapshot)
 
 
 @tool("expense_add", "Record money the user spent (groceries, fuel, a coffee ...) in the budget. A bill marked paid is "
@@ -500,7 +502,7 @@ def _deal(key: str) -> dict:
 def _undo_deals(label: str, before: list) -> None:
     from ..security import undo
 
-    undo.push(label, lambda: _dl.restore_all(before))
+    undo.push(label, lambda: _dl.restore_all(before), _dl.snapshot)
 
 
 @tool("deal_add", "Record a sales deal / opportunity: who the client is, what it is about, its value and stage "
@@ -592,6 +594,11 @@ def deal_lost(ctx, deal, reason=""):
     return f"lost: {_dl.deal_line(d, _bg(ctx), ids=False)}"
 
 
+import threading as _threading  # noqa: E402
+
+_invoice_lock = _threading.RLock()  # invoices made from deals and quotes: one at a time (RLock: safe if one ever calls the other)
+
+
 @tool("deal_invoice", "Issue the invoice for a won deal (needs the business details and the deal's value)",
       {"deal": "id or client name"}, risk=Risk.REVERSIBLE, group="money")
 def deal_invoice(ctx, deal):
@@ -599,14 +606,15 @@ def deal_invoice(ctx, deal):
 
     company.require("invoices.write")
     company.require("deals.write")  # the invoice number is written on the deal: both rights, checked first
-    d = _deal(deal)
-    if d["stage"] != "won":
-        return "ERROR: only a won deal is invoiced - mark it won first"
-    if d.get("invoice"):
-        return f"ERROR: it already has invoice no. {d['invoice']}"
-    inv, msg = make_invoice(ctx, {"name": d["client"]}, _dl.invoice_items(d), None, 14, d["currency"],
-                            src=d.get("src", ""))
-    _dl.update(d["id"], invoice=inv["number"], note=f"invoice {inv['number']}")
+    with _invoice_lock:  # check + issue + link as ONE step: a double click must never issue two invoices
+        d = _deal(deal)  # read again under the lock - another request may have invoiced it a moment ago
+        if d["stage"] != "won":
+            return "ERROR: only a won deal is invoiced - mark it won first"
+        if d.get("invoice"):
+            return f"ERROR: it already has invoice no. {d['invoice']}"
+        inv, msg = make_invoice(ctx, {"name": d["client"]}, _dl.invoice_items(d), None, 14, d["currency"],
+                                src=d.get("src", ""))
+        _dl.update(d["id"], invoice=inv["number"], note=f"invoice {inv['number']}")
     return f"invoice no. {inv['number']} for {d['client']}: {B.money(B.invoice_totals(inv)[2], inv['currency'])}. {msg}"
 
 
@@ -614,9 +622,7 @@ def deal_invoice(ctx, deal):
 from .. import quotes as _q  # noqa: E402
 
 
-import threading as _threading  # noqa: E402
-
-_accept_lock = _threading.Lock()  # one accept at a time: a double click or two tasks never make two invoices
+_accept_lock = _invoice_lock  # one accept at a time: a double click or two tasks never make two invoices
 
 
 def _quote(key: str) -> dict:
@@ -640,7 +646,7 @@ def _accept_card(a: dict) -> str:
 def _undo_quotes(label: str, before: dict) -> None:
     from ..security import undo
 
-    undo.push(label, lambda: _q.restore_all(before))
+    undo.push(label, lambda: _q.restore_all(before), _q.snapshot)
 
 
 def make_quote(ctx, client: dict, items: list[dict], vat_rate=None, valid_days=30, currency="", notes="", lang="",
@@ -812,6 +818,8 @@ def bank_import(ctx, path, preview=""):
     from ..security.policy import resolve_path
 
     p = resolve_path(str(path), ctx.cfg.allowed_roots)
+    if not _rx.may_read(ctx.cfg, p):  # company mode: never another person's upload or a file the role may not see
+        return "ERROR: your role may not read that file"
     if p.suffix.lower() not in (".csv", ".txt") or not p.is_file():
         return "ERROR: give the statement as a .csv file"
     _s, text = bankcsv.import_file(p, apply=str(preview).strip().lower() not in ("yes", "y", "true", "да", "1"), bg=_bg(ctx))
@@ -858,13 +866,13 @@ def _recurring_card(a: dict) -> str:
 def _undo_recurring(label: str, before: dict) -> None:
     from ..security import undo
 
-    undo.push(label, lambda: _rc.restore_all(before))
+    undo.push(label, lambda: _rc.restore_all(before), _rc.snapshot)
 
 
 def _undo_reminders(label: str, before: dict) -> None:
     from ..security import undo
 
-    undo.push(label, lambda: _pr.restore_all(before))
+    undo.push(label, lambda: _pr.restore_all(before), _pr.snapshot)
 
 
 @tool("recurring_add", "Set up a recurring invoice (a retainer, rent): on its day every month / quarter / year Vaelon "
@@ -1046,9 +1054,12 @@ def receipts_from_folder(ctx, folder):
         return "ERROR: no such folder"
     if not _rx.may_touch(ctx.cfg, d / "x"):
         return "ERROR: that folder holds what someone else attached"
-    files = sorted(p for p in d.iterdir() if p.is_file() and p.suffix.lower() in _rx.KINDS)[:20]
+    found = sorted(p for p in d.iterdir() if p.is_file() and p.suffix.lower() in _rx.KINDS)
+    files = [p for p in found if _rx.may_read(ctx.cfg, p)][:20]  # a colleague: never an invoice PDF they may not see
+    hidden = len(found) - len(files) if len(files) < 20 else 0
     if not files:
-        return "no receipt files (photos, PDFs) in that folder"
+        return "no receipt files (photos, PDFs) in that folder" + (
+            f" you may read ({hidden} other files are not for your role)" if hidden else "")
     out = []
     for p in files:
         try:
@@ -1057,6 +1068,8 @@ def receipts_from_folder(ctx, folder):
             out.append(_receipt_text(r))
         except Exception as e:
             out.append(f"{p.name}: could not be read ({e})")
+    if hidden:
+        out.append(f"({hidden} other files in that folder are not for your role - skipped)")
     return fence("\n".join(out) + "\nNothing was saved yet: ask the user which to save, with any corrections.",
                  f"receipts:{d.name}")[0]
 
@@ -1140,7 +1153,7 @@ def receipt_add(ctx, path, amount, currency="", date="", shop="", vat="", catego
     except _rx.Duplicate as d:
         return "NOT SAVED: " + str(d) + "\n" + "\n".join(
             f"  {x['why']}: {x['date']} {B.money(x['amount'], x['currency'])} {x['note']} [id {x['id']}]" for x in d.found)
-    undo.push(f"receipt {e.get('shop') or e['note']}", lambda: _rx.undo_save(ctx.cfg, before, e))
+    undo.push(f"receipt {e.get('shop') or e['note']}", lambda: _rx.undo_save(ctx.cfg, before, e), _bu.snapshot)
     vat_txt = f", VAT {B.money(e['vat'], e['currency'])}" if e.get("vat") else ""
     return (f"saved: {e['date']} {e.get('shop') or e['note']} {B.money(e['amount'], e['currency'])}{vat_txt} "
             f"({e['category']}); the receipt is kept at {e['file']}")

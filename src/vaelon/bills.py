@@ -112,6 +112,13 @@ def snapshot() -> dict:
     return json.loads(json.dumps(load(strict=True)))
 
 
+def state() -> dict:
+    """What an undo of the bills puts back (restore_all): the bills and the business details. Invoices and the
+    counter are never taken back, so a new invoice must not make an older undo look "changed by someone"."""
+    data = snapshot()
+    return {"bills": data.get("bills", []), "me": data.get("me", {})}
+
+
 def restore_all(data: dict) -> None:
     """Undo: the bills and the business details go back to the snapshot - but an invoice is NEVER taken back (the
     numbering must stay unbroken and a number is never issued twice): invoices made since are kept, the counter only
@@ -444,6 +451,8 @@ def mark_paid(bid: str, on: date | None = None) -> tuple[dict, dict | None] | No
             nxt = _bill(b["vendor"], b["amount"], b["currency"], _shift(base, b["repeat"], day), b["category"], "",
                         b.get("notes", ""), b["repeat"], b.get("remind"), estimate=True)
             nxt["day"] = day
+            if b.get("demo"):  # "remove the demo data" must also remove the next bill of a demo series
+                nxt["demo"] = True
             if b.get("file") or b.get("src"):
                 nxt["src"] = "file"  # its vendor and notes came from that file (registry.outside_shown)
             data["bills"].append(nxt)
@@ -460,7 +469,7 @@ def mark_unpaid(bid: str) -> dict | None:
             return None
         if b.get("repeat") and b["status"] == "paid":
             base = date.fromisoformat(b["due"]) if b["due"] else date.fromisoformat(b["paid_on"] or date.today().isoformat())
-            nd = _shift(base, b["repeat"]).isoformat()
+            nd = _shift(base, b["repeat"], int(b.get("day") or base.day)).isoformat()  # the same day mark_paid used
             for x in list(data["bills"]):
                 if x.get("estimate") and x["status"] == "unpaid" and x["vendor"] == b["vendor"] and x["due"] == nd:
                     data["bills"].remove(x)

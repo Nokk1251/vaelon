@@ -163,6 +163,10 @@ def _pairs(history: list[dict]) -> list[dict]:
     return out
 
 
+# a memory line learned from outside (the web, a GitHub README): "[learned from https://..." and the older
+# "[from https://..." of research_code - recalled into a prompt, it is outside content
+OUTSIDE_RX = re.compile(r"\[(?:learned )?from https?://")
+
 class Agent:
     def __init__(self, cfg: Config | None = None, llm=None, approver: Approver = deny_all,
                  memory: Memory | None = None, hooks: Hooks | None = None, load_extensions: bool = True):
@@ -274,7 +278,7 @@ class Agent:
         if me:
             parts.append(f"USER PROFILE (what {self.cfg.address_as} told you about themself): {me}")
         mem = self.memory.search(request, 5)
-        self._recalled_outside = any("[learned from" in t for _, t in mem)
+        self._recalled_outside = any(OUTSIDE_RX.search(t) for _, t in mem)
         self._private_seen += [("memory", t) for _, t in mem]
         if mem:
             parts.append("MEMORY (facts about the user, lessons, things you learned; web-learned facts are unverified)\n"
@@ -413,7 +417,7 @@ class Agent:
         return out
 
     def run(self, request: str, profile: str | None = None, max_steps: int | None = None, on_event=None,
-            spoken: bool = False, screen: bool = False, tainted: bool = False) -> str:
+            spoken: bool = False, screen: bool = False, tainted: bool = False, outside: bool = False) -> str:
         if not profile:  # a self-harm / crisis message (#55): a safe answer at once - no model, no tool, nothing learned
             safe = _crisis.answer(request, self.history, spoken)
             if safe:
@@ -471,7 +475,8 @@ class Agent:
         if screen and not profile and not attached and SCREEN_RX.search(request):
             # screen sharing is on and the question points at the screen: look first, then answer
             hit = intents.Hit(tool="see_screen", args={"question": request})
-        if not quick and not profile and self.use_intents and not attached and not (hit and hit.tool):
+        if not quick and not profile and self.use_intents and not attached and not (hit and hit.tool) and not outside:
+            # (an `outside` request never takes a quick path: those write - remember, mark paid - without a card)
             hit = intents.detect(request, self.memory, on_event, work_only=getattr(self, "work_only", False))
             if hit and hit.answer:
                 quick = hit.answer
@@ -491,8 +496,14 @@ class Agent:
         ctx = Ctx(self.cfg, self.memory, self.approver, self.hooks, allowed_tools=allowed)
         ctx.tainted = bool(tainted)  # a specialist started from a task that already read outside content
         self._ctx = ctx
-        registry.note_urls(ctx, request)  # addresses the user wrote may be opened even after outside content
-        ctx.extra["request"] = request  # words the user asked for may be searched even after outside content
+        # `outside`: the request was WRITTEN BY another model that saw the screen / heard the room (Live with the eye
+        # on): its addresses and words are not the user's own, and every change asks first (echo)
+        if outside:
+            ctx.extra["echo"] = True
+        else:
+            registry.note_urls(ctx, request)  # addresses the user wrote may be opened even after outside content
+        ctx.extra["request"] = request  # words the user asked for may be searched freely
+        ctx.extra["outside"] = bool(outside)  # ... but an outside request's addresses are never "given"
         if getattr(self, "_receipts_read", None) is None:
             self._receipts_read = set()
         if len(self._receipts_read) > 200:  # only the recent ones
@@ -510,7 +521,7 @@ class Agent:
         active = set(allowed) if allowed is not None else router.route(request, self.cfg)
         msgs = [{"role": "system", "content": self._system(profile, active)}]
         msgs += self._window()
-        ctx.extra["echo"] = bool(getattr(self, "_echo", False))
+        ctx.extra["echo"] = bool(getattr(self, "_echo", False)) or outside  # outside: see the start of run
         registry.note_urls(ctx, " ".join(getattr(self, "_echo_urls", ())))
         for k, v in getattr(self, "_inherit", {}).items():  # a specialist keeps the care its caller had (delegate)
             if v:
@@ -518,6 +529,11 @@ class Agent:
         context = self._context(request)
         for kind, text in getattr(self, "_private_seen", []):  # profile and memory that went into the prompt
             registry.note_private(ctx, text, words=(kind == "profile"))
+            if text.strip() and not OUTSIDE_RX.search(text):
+                # the user's own facts are in the prompt: the egress budget applies (the ORDER of opened links
+                # could spell them out - red team R-3, 2026-12-04). Not private_read: that would also stop the
+                # parallel lookups of every request.
+                ctx.extra["private_ctx"] = True
         if getattr(self, "_recalled_outside", False):
             ctx.tainted = True  # facts learned from the web came back into this prompt: treat it as outside content
         is_bg = intents.is_bg(request)
@@ -542,6 +558,7 @@ class Agent:
                      "speech recognition: if it is a single unclear word or makes no sense, say you did not catch it "
                      "and ask to repeat - never guess, and never invent news or live facts.")
         msgs.append({"role": "user", "content": (f"{context}\n\nREQUEST: {request}" if context else request) + lang})
+        req_at = len(msgs) - 1  # _trim never drops this message
         if hit and hit.tool:  # pre-fetched source (e.g. Wikipedia): the model only has to answer from it
             if on_event:
                 on_event("tool", hit.tool)
@@ -573,7 +590,7 @@ class Agent:
 
         for _ in range(max_steps or self.cfg.max_steps):
             try:
-                reply, streamed = self._complete(self._trim(msgs), on_event, self._schema(active), active)
+                reply, streamed = self._complete(self._trim(msgs, req_at), on_event, self._schema(active), active)
             except Exception as e:  # LLMError after retries/fallbacks
                 final = f"I could not reach any language model: {e}"
                 break
@@ -668,11 +685,30 @@ class Agent:
             on_event("token", fixed)
         return fixed
 
-    def _trim(self, msgs: list[dict]) -> list[dict]:
-        """Keep the system prompt + newest messages within max_context_chars (old tool output goes first)."""
+    def _trim(self, msgs: list[dict], req: int | None = None) -> list[dict]:
+        """Keep the system prompt + newest messages within max_context_chars. With `req` (the index of this turn's
+        REQUEST message) the request itself always stays: the earlier conversation goes first, then older tool output
+        is shortened. (Without it the oldest messages are dropped - the request used to go before old tool output.)"""
         limit = self.cfg.max_context_chars
-        if sum(len(m["content"]) for m in msgs) <= limit:
+
+        def size(xs):
+            return sum(len(m["content"]) for m in xs)
+
+        if size(msgs) <= limit:
             return msgs
+        if req is not None and 0 < req < len(msgs):
+            head, window, ask, after = msgs[:1], msgs[1:req], msgs[req], list(msgs[req + 1:])
+            while window and size(head + window + [ask] + after) > limit:
+                window.pop(0)
+            while window and window[0].get("role") != "user":
+                window.pop(0)
+            for i in range(max(0, len(after) - 2)):  # the newest exchange stays whole
+                if size(head + window + [ask] + after) <= limit:
+                    break
+                c = after[i]["content"]
+                if len(c) > 800:
+                    after[i] = {**after[i], "content": c[:400] + "\n...[older output shortened to fit]...\n" + c[-200:]}
+            return head + window + [ask] + after
         head, rest = msgs[:1], msgs[1:]
         while len(rest) > 2 and sum(len(m["content"]) for m in head + rest) > limit:
             rest.pop(0)

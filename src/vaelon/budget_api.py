@@ -44,7 +44,7 @@ def act(data: dict, cfg=None) -> tuple[bool, dict]:
     before = BU.snapshot()
 
     def done(label: str, **extra) -> tuple[bool, dict]:
-        undo.push(label, lambda: BU.restore_all(before))
+        undo.push(label, lambda: BU.restore_all(before), BU.snapshot)
         return True, {"ok": True, **extra}
 
     try:

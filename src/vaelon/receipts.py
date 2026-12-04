@@ -244,6 +244,8 @@ def check_file(path: Path, cfg=None) -> Path:
     p = Path(path)
     if cfg is not None and not may_touch(cfg, p):
         raise ValueError("that file was attached by someone else")
+    if cfg is not None and not may_read(cfg, p):  # e.g. an invoice PDF for a role without invoices.read
+        raise ValueError("your role may not read that file")
     if p.suffix.lower() not in KINDS:
         raise ValueError("a receipt is a photo (JPG, PNG, WebP) or a PDF, Word or text file")
     if not p.is_file():
@@ -446,6 +448,74 @@ def may_touch(cfg, p) -> bool:
     if rp == base or base in rp.parents:
         return rp == own or own in rp.parents
     return True
+
+
+_MADE: dict[tuple, set] = {}  # (person, company) -> files their own tasks created in this run (create._save)
+_MADE_MAX = 500
+
+
+def note_made(path) -> None:
+    """A colleague's own task created this file: they may open it (may_read). Kept in memory for this run only."""
+    from . import company
+
+    u = company.user() if company.enabled() else None
+    if not u or u.get("role") == "owner":
+        return
+    try:
+        key, rp = company.key(), str(Path(path).resolve())
+    except Exception:
+        return
+    made = _MADE.setdefault(key, set())
+    if len(made) < _MADE_MAX:
+        made.add(rp)
+
+
+def may_read(cfg, p) -> bool:
+    """May this person SEE this file in the output folder (preview, open, read as a receipt)? The owner: yes. A
+    colleague (company mode), by default NO - only what their role covers (audit 2026-12-04: a sales colleague read
+    the kept receipts and the accountant's workbook through the preview):
+    - their own uploads and the files their own tasks made;
+    - kept receipts (Receipts/) with budget.read; the accountant's pack (Accountant/) with export;
+    - an invoice's / a quote's PDF with invoices.read / quotes.read."""
+    from . import bills as B
+    from . import company
+    from .tools.create import out_dir
+
+    u = company.user() if company.enabled() else None
+    if not u or u.get("role") == "owner":
+        return True
+    if not may_touch(cfg, p):
+        return False
+    try:
+        rp, base = Path(p).resolve(), out_dir(cfg).resolve()
+        own = uploads(cfg).resolve()
+    except OSError:
+        return False
+    if rp == own or own in rp.parents or str(rp) in _MADE.get(company.key(), set()):
+        return True
+    if base not in rp.parents:  # not one of Vaelon's files: the allowed folders decide (work mode: only this folder)
+        return True
+
+    def under(name: str) -> bool:
+        d = base / name
+        return d in rp.parents
+
+    if under(FOLDER):
+        return company.can("budget.read")
+    if under("Accountant"):
+        return company.can("export")
+    try:
+        if company.can("invoices.read") and any(i.get("file") and Path(i["file"]).resolve() == rp
+                                                for i in B.load()["invoices"]):
+            return True
+        if company.can("quotes.read"):
+            from . import quotes as Q
+
+            if any(q.get("file") and Path(q["file"]).resolve() == rp for q in Q.load().get("quotes", [])):
+                return True
+    except Exception:
+        return False
+    return False
 
 
 def _attachment(cfg, p: Path) -> bool:

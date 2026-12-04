@@ -204,6 +204,11 @@ export class VaelonApi {
     });
     const data = (await res.json().catch(() => ({}))) as T;
     if (res.status === 401) throw new Error("BAD TOKEN");
+    if (res.status === 423) {
+      // company mode: locked meanwhile (e.g. in another window) - show the sign-in, as `req` does
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("vaelon-locked"));
+      throw new Error("LOCKED");
+    }
     if (!res.ok && !data.error) throw new Error(`HTTP ${res.status}`);
     return data;
   }

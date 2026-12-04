@@ -182,7 +182,7 @@ def save(agent, topic: str, report: str, on_event=None) -> str:
     try:
         try:
             return create.create_document(ctx, title, report, "docx")
-        except RuntimeError:
+        except Exception:  # no Word support, or the .docx could not be written: keep the report as Markdown
             return create.create_document(ctx, title, report, "md")
     except Exception as e:
         return f"ERROR: {e}"

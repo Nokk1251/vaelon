@@ -80,7 +80,7 @@ def act(cfg, data: dict) -> tuple[bool, dict]:
                             force=bool(data.get("force")))
             except RX.Duplicate as d:
                 return False, {"ok": False, "error": str(d), "duplicates": d.found}
-            undo.push(f"receipt {e.get('shop') or e['note']}", lambda: RX.undo_save(cfg, before, e))
+            undo.push(f"receipt {e.get('shop') or e['note']}", lambda: RX.undo_save(cfg, before, e), BU.snapshot)
             return True, {"ok": True, "entry": {k: e.get(k) for k in ("id", "date", "amount", "currency", "category", "file")},
                           "warning": BU.warning(e["category"], texts.lang() == "bg", on=e["date"], de=texts.lang() == "de").strip()}
         if action == "discard":

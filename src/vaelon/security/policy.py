@@ -69,7 +69,7 @@ def odd_path(p: str) -> bool:
         return True
     if sys.platform == "win32" and _trailing(s):
         return True  # Windows drops trailing dots and spaces of a name: "run.bat." is saved as run.bat
-    if s.startswith(("\\\\", "//")):
+    if s.replace("/", "\\").startswith("\\\\"):  # also mixed: "\/host/share" and "/\host\share" are network shares
         return True
     stem = s.replace("/", "\\").rsplit("\\", 1)[-1].split(".")[0].upper()
     return stem in {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"} or bool(re.fullmatch(r"(COM|LPT)[0-9]", stem))

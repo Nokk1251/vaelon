@@ -150,6 +150,32 @@ class Tools(unittest.TestCase):
         c.extra["lang"] = "en"
         return registry.execute(c, name, args)
 
+    def test_a_double_click_makes_one_invoice(self):
+        # audit 2026-12-03: two requests at once both passed the "already invoiced?" check and used two numbers
+        from unittest import mock
+
+        from vaelon.tools import create
+
+        self.run_tool("deal_add", {"client": "Acme Ltd", "title": "Website", "value": "5000 EUR"})
+        self.run_tool("deal_won", {"deal": "acme"})
+        B.set_profile(name="Test Studio Ltd", vat_rate="20")
+        real = create._save
+
+        def slow(*a, **k):  # widen the window between the check and the link
+            import time
+
+            time.sleep(0.3)
+            return real(*a, **k)
+
+        outs = []
+        with mock.patch.object(create, "_save", slow):
+            ts = [threading.Thread(target=lambda: outs.append(self.run_tool("deal_invoice", {"deal": "acme"})))
+                  for _ in range(2)]
+            [t.start() for t in ts]
+            [t.join() for t in ts]
+        self.assertEqual(len(B.load()["invoices"]), 1, outs)
+        self.assertEqual(sum("already has invoice" in o for o in outs), 1, outs)
+
     def test_from_lead_to_invoice(self):
         out = self.run_tool("deal_add", {"client": "Acme Ltd", "title": "Website", "value": "5000 EUR", "next_date": "in 3 days",
                                          "next_step": "call"})

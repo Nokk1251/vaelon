@@ -56,9 +56,9 @@ Nothing is switched off: every other tool still works. A profile never gives ext
     body: `- **Microphone button**: say one request.
 - **Hands-free** (\`/talk\`): a conversation. Talk, listen, interrupt it by speaking. Say *"stop"* to end.
 - **Companion**: the small round window that stays on top of other programs. It can listen, talk and, if you turn on the eye, look at your screen.
-- **Live voice (the bolt ⚡ in the companion)**: real-time conversation through Google Gemini Live. It needs a Gemini key, and your voice goes to Google while it is on.
+- **Live voice (the bolt ⚡ in the companion)**: real-time conversation through Google Gemini Live. It needs a Gemini key, and your voice goes to Google while it is on. With the eye on (screen sharing), what Live passes to Vaelon counts as outside text, because the cloud model wrote it after seeing your screen: changes (remember, a bill paid ...) then ask in the small window first.
 - **Eye**: lets Vaelon look at your screen when a question is about it. It works only while it is switched on.
-- **Voice designer** (◉): pitch, speed and effects of Vaelon's voice. The local voices are free and private. ElevenLabs voices are cloud and have a monthly cap (Settings → Voice).
+- **Voice designer** (Voice in the side menu, or \`/voice\`): pitch, speed and effects of Vaelon's voice. The local voices are free and private. ElevenLabs voices are cloud and have a monthly cap (Settings → Voice).
 
 The installed app speaks with your computer's own voice. If a language has no voice, add one: Windows Settings > Time & language > Speech; Mac: System Settings > Accessibility > Spoken Content > System voice > Manage voices. (With a source install, \`vaelon voice-setup\` adds the private neural voices.)`,
   },
@@ -177,7 +177,7 @@ Every tool of a server is fingerprinted. If the server later changes a tool, Vae
     body: `- Settings → **Memory and folders** → Your folders → add a folder (it must be inside the folders Vaelon may use). Vaelon reads the PDF, Word, Excel, PowerPoint, text and Markdown files in it.
 - Then just ask: *"When does my lease end?"*, *"What do my course notes say about photosynthesis?"*, *"Which contract mentions a notice period?"*. The answer names the file it came from - and says so when the documents do not contain it.
 - **Private:** the index is kept on this computer, encrypted. With the local model nothing leaves the computer. With a cloud model, the few passages that answer a question are sent to it together with the question.
-- **Safe:** text inside a document is treated like a web page - it can inform an answer but never give Vaelon orders. Hidden files, links pointing elsewhere, files that are only in the cloud (OneDrive) and sensitive files (keys, passwords, recovery codes, wallets) are skipped; keys and card numbers inside a document are blanked.
+- **Safe:** text inside a document is treated like a web page - it can inform an answer but never give Vaelon orders. Hidden files, links pointing elsewhere, files that are only in the cloud (OneDrive) and sensitive files (keys, passwords, recovery codes, wallets) are skipped; keys, card numbers and labelled values ("password: ...", "PIN = ...", "login: ...") inside a document are blanked, so Ask your folder does not tell passwords or PINs from your notes.
 - **Your own links:** a link that appears only in your files or mail is opened only after you say yes - a planted document could use links to carry your data out.
 - Changed files are read again in the background (at most every few minutes; the question being asked uses what was read before), or at once with **Read changes now**. **Remove** deletes the folder's index (not your files).
 - Search is by words for now, so use words that appear in the documents.

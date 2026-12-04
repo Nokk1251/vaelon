@@ -118,6 +118,7 @@ class Evolution(unittest.TestCase):
         rel = evolution.resolve("data/skills/research.md")
         target = evolution.PKG / rel
         before = target.read_text("utf-8")
+        original = target.read_bytes()  # restored byte for byte: write_text put CRLF into the repository on Windows
         seen = {}
 
         def runner(root):
@@ -131,9 +132,10 @@ class Evolution(unittest.TestCase):
             self.assertIn("Cite sources", target.read_text("utf-8"))
             self.assertEqual(evolution.history()[-1]["reason"], "better research")
             self.assertIn("rolled back", evolution.rollback())
-            self.assertEqual(target.read_text("utf-8"), before)
+            self.assertEqual(target.read_bytes(), original)
+            self.assertNotIn(b"\r\n", target.read_bytes())
         finally:
-            target.write_text(before, "utf-8")
+            target.write_bytes(original)
 
     def test_self_modify_needs_human_approval(self):
         rel = "data/skills/research.md"

@@ -12,18 +12,25 @@ machine, and when.
 | Budget: income, expenses, limits | `~/.vaelon/budget.enc` | AES-256-GCM |
 | Deals: clients, values, notes | `~/.vaelon/deals.enc` | AES-256-GCM |
 | Company mode: people (PIN hashes), companies | `~/.vaelon/company.enc` | AES-256-GCM |
+| Quotes, recurring invoices, payment reminder drafts | `~/.vaelon/quotes.enc`, `recurring.enc`, `payreminders.enc` | AES-256-GCM |
+| Ask your folder: the index of your documents' passages | `~/.vaelon/library.enc` | AES-256-GCM |
+| The last update check (only the newest version number and when) | `~/.vaelon/update_check.json` | nothing personal inside |
 | Each company's money data and journal | `~/.vaelon/workspaces/<id>/` | AES-256-GCM (journal: + HMAC chain) |
 | Long-term memory, your profile | `~/.vaelon/memory.db`, `profile.enc` | AES-256-GCM, search over a blind index |
 | API keys | `~/.vaelon/secrets` | AES-256-GCM; sealed by Windows DPAPI (bound to your Windows account) or, on a Mac, by a key kept in the macOS Keychain |
 | Audit log of what Vaelon did | `~/.vaelon/audit.jsonl` | HMAC-chained; what you wrote (requests, answers, tool arguments) AES-256-GCM, secrets scrubbed |
 | Scheduled tasks and their results | `~/.vaelon/schedule.enc`, `inbox.enc` | AES-256-GCM |
 | Receipts you save, and the monthly pack for your accountant | `Documents\Vaelon\Receipts\`, `Documents\Vaelon\Accountant\` | ordinary files, so you can open them and pass them on - never sent by Vaelon. A **photo** of a receipt is read by your vision model: the local one, or your cloud model if you chose one (then the picture goes to it, and the Receipts tab says so); a PDF is read on this computer |
+| Files you attach in the app (pictures, documents, bank statements) | `Documents\Vaelon\Attachments\` (in company mode a colleague's own subfolder) | ordinary, **unencrypted** copies, marked as coming from outside (Windows "from the internet" mark). They stay until you delete them - a receipt's copy is moved to `Receipts` when you save it |
 | Feedback notes you write in Help | `Documents\Vaelon\Feedback\*.txt` | plain text you can read before sharing - never sent by itself |
 | Voice profile, settings | `~/.vaelon/config.json` | no secrets inside |
 
 Microphone audio is kept in memory only while it is being transcribed. It is never written to disk.
-Erase at any time: `/clear` in the app (the open conversation), the ❏ list (any conversation), the ▦ calendar
-(any appointment), `vaelon memory wipe` (memory and every conversation), or delete `~/.vaelon`.
+Erase at any time: `/clear` in the app (the open conversation), **Conversations** in the side menu (any
+conversation), the **Calendar** (any appointment), `vaelon memory wipe` (memory and every conversation), or delete
+`~/.vaelon`. The files Vaelon made or kept for you are ordinary files in your output folder (`Documents\Vaelon` by
+default: `Attachments`, `Receipts`, `Accountant`, `Feedback` and the documents you asked for) - deleting `~/.vaelon`
+does not remove them; delete them like any other file.
 
 ## What can leave your computer - only if you turn it on
 | You chose | What is sent | To whom |
@@ -33,7 +40,7 @@ Erase at any time: `/clear` in the app (the open conversation), the ❏ list (an
 | ElevenLabs voice | The text that is spoken (at most ~600 characters per answer) | ElevenLabs |
 | Live voice (the bolt in the companion) | Your microphone audio, continuously while it is on; with the eye on, a picture of your screen every few seconds | Google (Gemini Live) |
 | Screen sharing (the eye) without Live | A screenshot, only when you ask about the screen | Your cloud model |
-| Ask your folder (Settings > Your folders) with a cloud model | The few passages of your documents that answer a question, with the question. The index itself stays on this computer, encrypted (`library.enc`) | Your cloud model |
+| Ask your folder (Settings > Memory and folders > Your folders) with a cloud model | The few passages of your documents that answer a question, with the question. The index itself stays on this computer, encrypted (`library.enc`) | Your cloud model |
 | A search key you stored (Tavily or Brave Search) | The search words of a web search - never the conversation | That search service |
 | An MCP server you added (`vaelon mcp add`) | What Vaelon passes to its tools - shown to you before every call unless you allowed that tool | That program or service |
 | Telegram, email, SMS, calls | The messages you ask Vaelon to send | Telegram / your mail server / Twilio |
@@ -62,8 +69,8 @@ Yahoo Finance or - with your own key - Twelve Data / Finnhub, CoinGecko, Wikiped
 ## What Vaelon never does
 - No telemetry, analytics, crash reports or advertising IDs.
 - No account, no registration, no cloud sync.
-- No background uploads. The update check (`vaelon update`) is one anonymous request to the public release page,
-  and only after the project has a public repository.
+- No background uploads. The update check is off by default; when you turn it on (or press **Check now**) it is
+  one request for the newest version number (see the table above).
 
 ## Your keys, your accounts
 Vaelon does not come with shared keys. If you use a cloud service you use your own key, under that service's own

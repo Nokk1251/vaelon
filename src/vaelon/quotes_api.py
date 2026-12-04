@@ -75,12 +75,12 @@ def act(cfg, data: dict) -> tuple[bool, dict]:
         if action == "status":
             before = Q.snapshot()
             out = Q.set_status(q["id"], str(data.get("status", "")))
-            undo.push(f"quote {q['number']} {out['status']}", lambda: Q.restore_all(before))
+            undo.push(f"quote {q['number']} {out['status']}", lambda: Q.restore_all(before), Q.snapshot)
             return True, {"ok": True}
         if action == "delete":
             before = Q.snapshot()
             Q.remove(q["id"])
-            undo.push(f"delete quote {q['number']}", lambda: Q.restore_all(before))
+            undo.push(f"delete quote {q['number']}", lambda: Q.restore_all(before), Q.snapshot)
             return True, {"ok": True}
         if action == "accept":
             q2, inv, _ = accept_quote(ctx_for(cfg), q["id"])

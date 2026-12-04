@@ -260,7 +260,7 @@ def month_of(text: str = "", today: date | None = None) -> date:
     today = today or date.today()
     low = (text or "").lower()
     m = re.search(r"(20\d\d)-(\d{1,2})(?!\d)", low)
-    if m:
+    if m and 1 <= int(m.group(2)) <= 12:  # "2026-13" is no month
         return date(int(m.group(1)), int(m.group(2)), 1)
     if re.search(r"last month|previous month|миналия месец|предния месец", low):
         return (today.replace(day=1) - timedelta(days=1)).replace(day=1)

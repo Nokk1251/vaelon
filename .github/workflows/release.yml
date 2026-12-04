@@ -30,6 +30,19 @@ jobs:
         id: ver
         shell: bash
         run: echo "version=$(python -c "import re; print(re.search(r'__version__ = \"(.+?)\"', open('src/vaelon/__init__.py').read()).group(1))")" >> "$GITHUB_OUTPUT"
+      - name: The tag matches the version
+        # a tag v0.20.0 on code that still says 0.19.0 would add files to the PUBLISHED 0.19.0 release (signatures and
+        # the winget hash would no longer match); a manual run builds only from main
+        shell: bash
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match __version__ $VERSION"; exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::run the release by hand only from main"; exit 1
+          fi
       - name: Install
         run: |
           pip install -e ".[system,search,docs,vision,app,live]" "piper-tts>=1.2" numpy pyinstaller cyclonedx-bom

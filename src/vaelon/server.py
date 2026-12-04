@@ -1,6 +1,7 @@
 """Local HTTP API + the built web UI (desktop app / browser), same origin.
 
-Security: binds 127.0.0.1 only, requires a random bearer token (~/.vaelon/api_token), validates the Host
+Security: binds 127.0.0.1 only, requires a random bearer token (sealed in the vault; `vaelon token` prints it),
+validates the Host
 header (DNS-rebinding defence), allows CORS only from localhost origins. Dangerous actions appear as a
 pending approval that only an authenticated client can accept.
 
@@ -79,7 +80,7 @@ LOCAL_ORIGINS = ("http://localhost:", "http://127.0.0.1:")
 
 def get_token() -> str:
     """Access key for the local API. Sealed in the vault (DPAPI on Windows); `vaelon token` prints it.
-    A plaintext copy is kept in ~/.vaelon/api_token only for the developer UI (`npm run dev`)."""
+    An old plain api_token file (from the developer UI) is moved into the vault once and deleted."""
     from .security import vault
 
     sealed = vault.read_secret("api_token")
@@ -164,7 +165,7 @@ class Service:
     def open_jobs(self) -> int:
         return sum(1 for j in list(self.jobs.values()) if j.status != "done")
 
-    def start(self, text: str, spoken: bool = False, screen: bool = False) -> str:
+    def start(self, text: str, spoken: bool = False, screen: bool = False, outside: bool = False) -> str:
         from . import company
 
         who = company.user() if company.enabled() else None  # read ONCE: a lock right now must not make it the owner
@@ -232,6 +233,8 @@ class Service:
                     kw = {"spoken": True} if spoken else {}
                     if screen and not guest:
                         kw["screen"] = True
+                    if outside:  # written by Live's cloud model, not typed by the person (live.ask_vaelon)
+                        kw["outside"] = True
                     if hasattr(main, "fork") and guest:
                         twin = main.fork(approver)
                         twin.work_mode(self.work_history.setdefault(who["id"], []),
@@ -330,10 +333,12 @@ def open_created(cfg, path: str, reveal: bool = False, launch=None) -> tuple[boo
         return False, "bad path"
     if folder not in p.parents or not p.is_file():
         return False, "only files in Vaelon's output folder can be opened"
-    from .receipts import may_touch
+    from .receipts import may_read, may_touch
 
     if not may_touch(cfg, p):  # a colleague never reaches another person's uploads (also the /file preview)
         return False, "that file was attached by someone else"
+    if not may_read(cfg, p):  # ... nor files their role does not cover (receipts, the accountant's pack, invoices)
+        return False, "your role may not read that file"
     if p.suffix.lower() not in OPENABLE:
         return False, "this file type is not opened from the app"
     try:
@@ -508,6 +513,12 @@ def make_handler(service: Service, token: str, port: int):
             if root is None or host not in ("127.0.0.1", "localhost"):
                 return self._send(404, {"error": "not found"})
             rel = unquote(self.path.split("?")[0].split("#")[0]).lstrip("/") or "index.html"
+            from .security.policy import odd_path
+
+            # no key is needed here: refuse every network-share / drive / stream trick BEFORE resolve() - resolving a
+            # UNC path already makes Windows send the user's login hash to that server. Page paths never hold "\".
+            if "\\" in rel or ":" in rel or odd_path(rel) or Path(rel).anchor:
+                return self._send(404, {"error": "not found"})
             f = (root / rel).resolve()
             if root not in f.parents and f != root:
                 return self._send(404, {"error": "not found"})
@@ -853,6 +864,10 @@ def make_handler(service: Service, token: str, port: int):
                 from .receipts import FOLDER
                 from .tools.create import out_dir
 
+                from .security.policy import odd_path
+
+                if odd_path(str(data.get("path", ""))):  # a network share: never resolved (that alone authenticates)
+                    return self._send(403, {"ok": False, "error": "that kind of path is not allowed (streams, devices, network shares)"})
                 try:
                     rp = Path(data["path"]).resolve()  # resolved: "..", 8.3 short names and junctions change nothing
                     outside = [(out_dir(service.cfg) / x).resolve() for x in ("Attachments", FOLDER, "Accountant")]
@@ -1065,5 +1080,5 @@ def serve(cfg, port: int | None = None, service: Service | None = None):
         live.start(service, token, srv.server_address[1] + 1)
     except Exception:
         pass
-    print(f"Vaelon API on http://127.0.0.1:{srv.server_address[1]}  (token file: {config.HOME / 'api_token'})")
+    print(f"Vaelon API on http://127.0.0.1:{srv.server_address[1]}  (access key: `vaelon token`)")
     return srv

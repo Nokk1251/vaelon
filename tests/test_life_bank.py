@@ -86,6 +86,20 @@ class Statements(unittest.TestCase):
         undo.undo()  # the Revolut import as a whole
         self.assertEqual(B.find_invoice(inv["number"])["status"], "unpaid")
 
+    def test_a_bill_paid_by_hand_is_not_counted_again(self):
+        # audit 2026-12-03: "I paid the electricity", then the statement with the same payment -> the month had it twice
+        bill = B.add_bill("EVN", 6252, "EUR", D1 + timedelta(days=5))
+        B.mark_paid(bill["id"], D1 + timedelta(days=1))
+        p = OUT / "bg2.csv"
+        p.write_bytes(BG_BANK.encode("cp1251"))
+        s, _ = bankcsv.import_file(p, apply=True, bg=True)
+        self.assertEqual([(b["vendor"], b.get("already")) for b in s["bills"]], [("EVN", True)])
+        self.assertEqual(s["expenses"], 2)  # only the two shop lines, not the electricity again
+        self.assertTrue(B.get_bill(bill["id"])["ref"])
+        self.assertEqual(B.get_bill(bill["id"])["paid_on"], (D1 + timedelta(days=1)).isoformat())  # the user's day stays
+        s, _ = bankcsv.import_file(p, apply=True, bg=True)
+        self.assertEqual((s["skipped"], s["added"]), (4, 0))
+
     def test_the_tool_and_formula_text_in_excel(self):
         p = OUT / "signed.csv"
         p.write_bytes(SIGNED.encode())
