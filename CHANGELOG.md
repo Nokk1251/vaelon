@@ -44,13 +44,31 @@
   (estimates) - with the balance you type in, the lowest point and a warning when money may run short. Open deals are
   shown apart and never counted. "How does my cash flow look?" and "can I afford 2000 EUR next month?" are answered
   without the model. Read only: nothing is paid and no bank is connected.
-- **Ask your folder**: Settings > Your folders (or `vaelon library add <folder>`) indexes the PDF, Word, Excel,
+- **Ask your folder**: Settings > Memory and folders > Your folders (or `vaelon library add <folder>`) indexes the PDF, Word, Excel,
   PowerPoint, text and Markdown files of a folder into an encrypted index on this computer; Vaelon then answers
   questions from the best passages and names the file. Keyword search, no model download. Document text is outside
   content (fenced, the task is tainted); hidden, linked-out and sensitive files are skipped; owner only.
+- **Signed releases**: once the project's release key is published (`release-key.pub`), every download carries a
+  `.minisig` signature made with an offline, password-protected key (never in GitHub): `minisign -H -Vm FILE -P KEY`.
+### Security
+A full audit (2026-12-03/04: three senior reviews of every module, a red team and a white-hat) - fixed:
+- Network-share paths in every spelling (also "\/host/share") are refused before Windows touches them; the page
+  route of the local app (which needs no key) could otherwise make Windows send the login hash to another computer.
+- Mail checks the server's certificate and name (it accepted any certificate before), sends to exactly one address,
+  and the mail servers are guarded settings like the model address (an update keeps your current values).
+- Company mode: a colleague sees only their own uploads and files and what their role covers - no longer the kept
+  receipts, the accountant's workbook or invoice PDFs through the preview or the receipt tools.
+- Facts from memory and the profile in the prompt put planted links under the same budget as private files; a
+  prefix of an address you wrote no longer counts as given; insights learned from GitHub count as outside content.
+- Ask your folder finds secret file names in any spelling (other languages, look-alike letters, glued words) and
+  blanks labelled values ("password: ...", "PIN = ...", "login: ...") before indexing; a short private value
+  is recognised in any spelling before it goes to a search service.
+- With the Live voice and screen sharing on, the requests Live passes to Vaelon are treated as outside text (no
+  quick writing answers; changes ask first). File names in folder listings are fenced as data.
+- An unreadable contacts file is never replaced by an almost empty one.
 ### Changed
 - **New home page and navigation**: a calm home screen with today's calendar and money at a glance, big section
-  buttons and a menu that stays out of the way until needed. Money sections (pay, receive, plan, business), the
+  buttons and a menu that stays out of the way until needed. Money sections (Paying, Getting paid, Planning, Business), the
   calendar (month, week and list views) and Settings (in sections) open as full pages with a Back button; forms hide
   behind "+ New". The cash flow shows cards that open their lists, and Business explains what the business details
   are for and guides the first steps of company mode. All of it works at phone width.
@@ -60,16 +78,34 @@
   written after outside content keep that mark, so listing them later counts as outside content too.
 - Approval cards treat every kind of line break and wide or no-break space as one, so padding cannot push a line out
   of view.
-- English answers and the Deals tab write "no." before a bill or invoice number instead of the numero sign
-  (Bulgarian answers and the Bulgarian invoice keep it).
-- The README shows a short demo of the app instead of a still picture.
 ### Fixed
+- Health, legal and money notes are no longer added to coding and everyday sentences ("the SVG path has stroke",
+  "illegal instruction", "investment in unit tests").
+- Crisis messages: an answer about someone else no longer makes the person's own message a "repeat"; the Live
+  voice now runs the same check on what was said and gives the same safe answer.
+- A document is kept when its AI-made metadata cannot be written (a scanner holding the file); Markdown front
+  matter with Windows line ends keeps its place.
+- A double click on Invoice for a deal can no longer issue two invoices.
+- Undo no longer throws away a change made after it by a colleague, another task or the bank import - it says so
+  and leaves the data as it is.
+- A bank statement no longer counts a bill you had marked paid by hand a second time.
+- Repeating bills on the 29th-31st, the next bill of a demo series, very long nested error texts, a month like
+  2026-13, and long tool results that pushed your question out of the model's view.
+- Deleting two files with the same name in the same second keeps both in the trash.
+- The money tabs show only the newest answer when you page through months quickly; a locked app shows the sign-in
+  from every form; microphone and Live errors and "Describe this" follow the interface language.
+- Self-modification and the tests no longer write Windows line ends into the source; a test no longer shows a real
+  notification.
 - Check boxes line up with the other fields in form rows, and placeholders are no longer cut off.
 - When the graphics cannot be used (very little free memory, a graphics driver reset) the window shows a calm glow
   instead of an empty space where the swarm should be, says why in the console, and brings the swarm back by itself
   as soon as it can; Help > "When something does not work" explains what to try.
 
 ## 0.19.0 - 2026-11-23
+### Changed
+- English answers and the Deals tab write "no." before a bill or invoice number instead of the numero sign
+  (Bulgarian answers and the Bulgarian invoice keep it).
+- The README shows a short demo of the app instead of a still picture.
 ### Added
 - **Update check (off by default)**: Settings > Updates can check once a day whether a newer Vaelon is
   available, or once with **Check now** (`vaelon update` from a source install). It asks GitHub only for the
