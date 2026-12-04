@@ -112,6 +112,13 @@ def snapshot() -> dict:
     return json.loads(json.dumps(load(strict=True)))
 
 
+def state() -> dict:
+    """What an undo of the bills puts back (restore_all): the bills and the business details. Invoices and the
+    counter are never taken back, so a new invoice must not make an older undo look "changed by someone"."""
+    data = snapshot()
+    return {"bills": data.get("bills", []), "me": data.get("me", {})}
+
+
 def restore_all(data: dict) -> None:
     """Undo: the bills and the business details go back to the snapshot - but an invoice is NEVER taken back (the
     numbering must stay unbroken and a number is never issued twice): invoices made since are kept, the counter only

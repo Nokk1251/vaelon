@@ -311,6 +311,18 @@ class Tools(unittest.TestCase):
         self.assertTrue(undo.undo().startswith("Undone"))
         self.assertNotIn("Water", [x["vendor"] for x in B.load()["bills"]])
 
+    def test_undo_still_works_after_an_invoice(self):
+        # second review M1: invoices are never taken back, so an older undo must not look "changed by someone"
+        while undo.pending():
+            undo.undo()
+        me()
+        self.run_tool("bill_add", {"vendor": "Water", "amount": "5 EUR"})
+        self.run_tool("invoice_create", {"client": "Acme Ltd", "items": "Design | 1 | 500"})
+        outs = [undo.undo() for _ in range(3)]
+        self.assertTrue(any(o.startswith("Undone: add bill Water") for o in outs), outs)
+        self.assertNotIn("Water", [b["vendor"] for b in B.load()["bills"]])
+        self.assertEqual(len(B.load()["invoices"]), 1)  # the invoice itself stays (void it to take it back)
+
     def test_add_pay_update_delete(self):
         due = (date.today() + timedelta(days=5)).strftime("%d.%m")
         out = self.run_tool("bill_add", {"vendor": "Rent", "amount": "400 EUR", "due": due, "repeat": "monthly"})

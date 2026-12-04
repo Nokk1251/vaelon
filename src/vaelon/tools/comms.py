@@ -3,7 +3,7 @@
 Set up in the app (Settings > Phone and email) or with `vaelon key set`; values live in the encrypted vault:
   VAELON_SMTP_USER (your address), VAELON_SMTP_PASS (app password), VAELON_IMAP_USER/PASS (fallback to SMTP ones)
   TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM (the Twilio number)
-  smtp_host / smtp_port / imap_host are ordinary settings.
+  smtp_host / smtp_port / imap_host are guarded settings (config.GUARDED): the mail password goes to them.
 Contacts are personal data: kept ENCRYPTED in ~/.vaelon/contacts.enc (an older plain contacts.json is moved in once).
 """
 from __future__ import annotations

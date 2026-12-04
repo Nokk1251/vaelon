@@ -476,7 +476,7 @@ def _bills(request: str, bg: bool) -> str | None:
             return None
         before = B.snapshot()
         b = B.add_bill(vendor, amount, cur, due, "", "", "", repeat, 3)
-        undo.push(f"add bill {b['vendor']}", lambda: B.restore_all(before), B.snapshot)
+        undo.push(f"add bill {b['vendor']}", lambda: B.restore_all(before), B.state)
         tail = ("" if not due else (" Ще ти напомня 3 дни преди срока." if bg else " I will remind you 3 days before it is due."))
         return ("Записах сметка: " if bg else "Bill added: ") + B.bill_line(b, bg, ids=False) + "." + tail
     m = PAID_RX.match(request)
@@ -492,7 +492,7 @@ def _bills(request: str, bg: bool) -> str | None:
             return None
         before = B.snapshot()
         b, nxt = B.mark_paid(hits[0]["id"])
-        undo.push(f"mark {b['vendor']} paid", lambda: B.restore_all(before), B.snapshot)
+        undo.push(f"mark {b['vendor']} paid", lambda: B.restore_all(before), B.state)
         out = ("Отбелязах като платена: " if bg else "Marked as paid: ") + B.bill_line(b, bg, ids=False) + "."
         if nxt:
             out += (f" Следващата се очаква {B.day_text(B.date.fromisoformat(nxt['due']), True)} (~{B.money(nxt['amount'], nxt['currency'], True)})."

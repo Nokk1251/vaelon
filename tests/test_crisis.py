@@ -181,6 +181,27 @@ class InTheAgent(unittest.TestCase):
         for text in EVERYDAY:
             self.assertIsNone(live.crisis_check(text, []))
 
+    def test_the_live_watch_sees_late_fragments_and_function_calls(self):
+        # second review M3: a fragment that arrives after the first audio, or a turn with a function call, is checked
+        from vaelon import live
+
+        phrase = SELF["en"][0]
+        half = len(phrase) // 2
+        w = live.CrisisWatch()
+        self.assertIsNone(w.model())  # audio first, nothing heard yet
+        self.assertIsNone(w.you(phrase[:half]))
+        safe = w.you(phrase[half:])  # the late second half completes the sentence
+        self.assertEqual(safe, texts.T["crisis.self.spoken"]["en"])
+        self.assertIsNone(w.model())  # at most once per turn
+        self.assertIsNone(w.turn())
+        w2 = live.CrisisWatch()
+        w2.you(phrase)
+        self.assertEqual(w2.model(), texts.T["crisis.self.spoken"]["en"])  # a call counts as the model answering
+        w3 = live.CrisisWatch()
+        w3.you(EVERYDAY[0])
+        self.assertIsNone(w3.turn())
+        self.assertIsNone(w3.you("hello"))  # a new turn, not answered yet
+
 
 if __name__ == "__main__":
     unittest.main()

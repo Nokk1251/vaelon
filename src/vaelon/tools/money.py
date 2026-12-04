@@ -40,7 +40,7 @@ def _flat(v, n: int = 160) -> str:
 def _undo(label: str, before: dict) -> None:
     from ..security import undo
 
-    undo.push(label, lambda: B.restore_all(before), B.snapshot)
+    undo.push(label, lambda: B.restore_all(before), B.state)
 
 
 def _date(text: str, field: str) -> _dtm.date | None:

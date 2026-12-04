@@ -502,13 +502,14 @@ class Agent:
             ctx.extra["echo"] = True
         else:
             registry.note_urls(ctx, request)  # addresses the user wrote may be opened even after outside content
-        ctx.extra["request"] = "" if outside else request  # words the user asked for may be searched freely
+        ctx.extra["request"] = request  # words the user asked for may be searched freely
+        ctx.extra["outside"] = bool(outside)  # ... but an outside request's addresses are never "given"
         if getattr(self, "_receipts_read", None) is None:
             self._receipts_read = set()
         if len(self._receipts_read) > 200:  # only the recent ones
             self._receipts_read.clear()
         ctx.extra["receipts_read"] = self._receipts_read  # receipts read in this conversation (receipt_add may save them)
-        ctx.extra["request_norm"] = "" if outside else registry._norm(request)
+        ctx.extra["request_norm"] = registry._norm(request)
         ctx.extra["agent"] = self
         ctx.extra["lang"] = intents.lang_of(request)
         ctx.extra["cache"] = getattr(self, "tool_cache", None)

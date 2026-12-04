@@ -45,7 +45,7 @@ Nichts wird abgeschaltet: jedes andere Werkzeug funktioniert weiter. Ein Profil 
     body: `- **Mikrofontaste**: sprich eine Anfrage.
 - **Freihändig** (\`/talk\`): ein Gespräch. Sprich, hör zu, unterbrich durch Reden. Sag *„stopp“* zum Beenden.
 - **Begleiter**: das kleine runde Fenster, das über anderen Programmen bleibt. Es kann zuhören, sprechen und, wenn du das Auge einschaltest, deinen Bildschirm ansehen.
-- **Live-Stimme (der Blitz ⚡ im Begleiter)**: Gespräch in Echtzeit über Google Gemini Live. Sie braucht einen Gemini-Schlüssel, und deine Stimme geht an Google, solange sie an ist.
+- **Live-Stimme (der Blitz ⚡ im Begleiter)**: Gespräch in Echtzeit über Google Gemini Live. Sie braucht einen Gemini-Schlüssel, und deine Stimme geht an Google, solange sie an ist. Mit dem Auge (Bildschirm teilen) gilt, was Live an Vaelon weitergibt, als fremder Text, weil das Cloud-Modell es nach dem Blick auf deinen Bildschirm geschrieben hat: Änderungen („merk dir“, eine bezahlte Rechnung ...) fragen dann zuerst im kleinen Fenster.
 - **Auge**: lässt Vaelon auf deinen Bildschirm schauen, wenn eine Frage ihn betrifft. Es funktioniert nur, solange es eingeschaltet ist.
 - **Stimmdesigner** („Stimme“ im Seitenmenü oder \`/voice\`): Tonhöhe, Tempo und Effekte von Vaelons Stimme. Die lokalen Stimmen sind kostenlos und privat. ElevenLabs-Stimmen laufen in der Cloud und haben ein Monatslimit (Einstellungen → Stimme).
 

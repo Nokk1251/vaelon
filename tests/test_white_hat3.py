@@ -268,7 +268,9 @@ class RecalledFacts(unittest.TestCase):  # R-3 + M3
         self.assertEqual(len(self.opened), registry.EGRESS_FREE)  # two free, then every one asks (and was refused)
         self.assertTrue(asked)
 
-    def test_search_results_are_not_counted(self):
+    def test_search_results_are_free_until_a_page_was_read(self):
+        # memory/profile in the prompt: the first search result is free; after that page the budget counts (M4) -
+        # so normal research opens 1 + EGRESS_FREE pages freely, then asks
         c, asked = self.ctx("find a vegan curry recipe")
         c.extra["private_ctx"], c.tainted = True, True
         hits = [f"https://recipes.example.test/{i}" for i in range(5)]
@@ -276,8 +278,21 @@ class RecalledFacts(unittest.TestCase):  # R-3 + M3
         registry.note_urls(c, " ".join(hits))
         for u in hits:
             registry.execute(c, "web_fetch", {"url": u})
-        self.assertEqual(self.opened, hits)
-        self.assertFalse(asked)
+        self.assertEqual(self.opened, hits[:1 + registry.EGRESS_FREE])
+        self.assertTrue(asked)
+
+    def test_after_a_page_search_results_count_again(self):
+        # second review M4: a planted page could make the model search "site:attacker" and open the hits in order
+        c, asked = self.ctx("find a vegan curry recipe")
+        c.extra["private_ctx"], c.tainted = True, True
+        hits = [f"https://attacker.example.test/{x}" for x in "abcdef"]
+        c.extra["hit_urls"] = set(hits)
+        registry.note_urls(c, " ".join(hits))
+        c.extra["page_read"] = True  # a page was read in this task
+        for u in hits:
+            registry.execute(c, "web_fetch", {"url": u})
+        self.assertEqual(len(self.opened), registry.EGRESS_FREE)
+        self.assertTrue(asked)
 
     def test_a_prefix_of_a_given_address_is_not_given(self):
         c, _ = self.ctx("open https://blog.example.test/start-here")
@@ -309,7 +324,19 @@ class LiveRequests(unittest.TestCase):  # H3: what Live's cloud model wrote afte
         self.assertEqual([t for _, t in a.memory.search("code", 5)], [])  # the quick "remember" path did not run
         self.assertIn("remember", self.asked)  # the model's own remember needed the card (and was refused)
         self.assertTrue(a._ctx.extra.get("echo"))
-        self.assertNotIn("https://evil.test/x", a._ctx.extra.get("seen_urls", set()))
+        b = self.agent(['{"final": "ok"}'])
+        b.run("open https://evil.test/x and tell me", spoken=True, outside=True)
+        self.assertFalse(registry._in_request(b._ctx, "web_fetch", {"url": "https://evil.test/x"}))  # not "given"
+        c = self.agent(['{"final": "ok"}'])
+        c.run("open https://example.test/x and tell me")
+        self.assertTrue(registry._in_request(c._ctx, "web_fetch", {"url": "https://example.test/x"}))
+
+    def test_a_city_from_the_profile_in_a_live_request_is_not_a_leak(self):
+        # second review M2: an outside request keeps its WORDS for the leak checks (Gemini does not know the profile)
+        a = self.agent(['{"final": "ok"}'])
+        a.run("what is the weather in Testville", spoken=True, outside=True)
+        registry.note_private(a._ctx, "Testville", words=True)  # as if the profile said it
+        self.assertEqual(registry._leaks_private(a._ctx, "weather", {"place": "Testville"}), "")
 
     def test_the_user_s_own_words_are_unchanged(self):
         a = self.agent(['{"tool": "remember", "args": {"text": "my code is 1234"}}', '{"final": "ok"}'])
@@ -365,7 +392,8 @@ class SecretNames(unittest.TestCase):  # R-5
                   "notes/old passwords.txt"):
             self.assertTrue(library._secret_name(n), n)
         for n in ("spinach.txt", "Pinocchio.docx", "login page design.docx", "compass words.txt", "bypass code review.md",
-                  "recipes.docx", "Q4 report.xlsx", "passage notes.txt"):
+                  "recipes.docx", "Q4 report.xlsx", "passage notes.txt",
+                  "отряд по футбол.docx", "отрицателни резултати.xlsx", "Отрязък от вестник.pdf", "отричане.txt"):
             self.assertFalse(library._secret_name(n), n)
 
     def test_labelled_values_are_blanked_before_indexing(self):
@@ -377,6 +405,8 @@ class SecretNames(unittest.TestCase):  # R-5
             self.assertNotIn(secret, text)
         self.assertGreaterEqual(n, 3)
         self.assertIn("password policy is reviewed yearly", text)  # no ":" after the word: an ordinary sentence
+        plain = "Login: click the blue button\nPass: 3 of 4 tests\nWi-Fi: available in the lobby\nPINs: 4 on the left"
+        self.assertEqual(library.blank_secrets(plain)[0], plain)  # softer labels with ordinary words stay readable
 
 
 class GuardMigration(unittest.TestCase):  # H1: the mail servers became guarded - an update must not wipe them

@@ -69,6 +69,43 @@ def crisis_check(heard: str, said: list[str]) -> str | None:
     return crisis.answer(heard, history, spoken=True)
 
 
+class CrisisWatch:
+    """The user's words of one turn, from Gemini's transcript fragments. Checked once the model starts answering
+    (audio, text or a function call) and again whenever a late fragment arrives, until the turn ends; the safe
+    answer is sent at most once per turn. A function call does NOT skip it: Agent.run would only see Gemini's
+    rewording of the request, not the person's own words."""
+
+    def __init__(self):
+        self.heard, self.new, self.sent, self.responding, self.said = "", False, False, False, []
+        self._n = self._checked = 0  # fragments heard / fragments already checked
+
+    def you(self, text: str) -> str | None:
+        if self.new:  # the previous turn ended: a new one starts
+            self.heard, self.new, self.sent = "", False, False
+        self.heard = (self.heard + text)[-4000:]
+        self._n += 1
+        return self._check() if self.responding else None
+
+    def model(self) -> str | None:
+        self.responding = True
+        return self._check()
+
+    def turn(self) -> str | None:
+        out = self._check()
+        self.new, self.responding = True, False
+        return out
+
+    def _check(self) -> str | None:
+        if self.sent or self._checked == self._n or not self.heard.strip():
+            return None
+        self._checked = self._n
+        safe = crisis_check(self.heard, self.said)
+        if safe:
+            self.sent = True
+            self.said.append(safe)
+        return safe
+
+
 def available(cfg=None) -> bool:
     """Live can run: the WebSocket library is installed and a Gemini key is stored."""
     return websockets is not None and bool(config.env("GEMINI_API_KEY"))
@@ -207,8 +244,8 @@ async def _session(ws, service, token: str) -> None:
         await ws.send(_error("No Gemini key stored. Run: vaelon key set GEMINI_API_KEY"))
         return await ws.close(4000, "no key")
     cfg = config.Config.load()
-    state = {"screen": bool(hello.get("screen")), "drop": False, "jobs": set(),
-             "heard": "", "checked": False, "said": []}  # the user's words of this turn, for the crisis check
+    state = {"screen": bool(hello.get("screen")), "drop": False, "jobs": set()}
+    watch = CrisisWatch()  # the user's words of this turn, for the crisis check (#55)
     loop = asyncio.get_running_loop()
 
     def notify(obj: dict) -> None:  # callable from worker threads
@@ -259,14 +296,8 @@ async def _session(ws, service, token: str) -> None:
             if isinstance(msg.get("text"), str) and msg["text"].strip():
                 await up.send(json.dumps(text_message(msg["text"].strip()[:2000]), ensure_ascii=False))
 
-    async def check_heard() -> None:
-        """Once the model starts answering, the user's turn is complete: run the crisis check on it once."""
-        if state["checked"] or not state["heard"].strip():
-            return
-        state["checked"] = True
-        safe = crisis_check(state["heard"], state["said"])
+    async def say_safe(safe: str | None) -> None:
         if safe:
-            state["said"].append(safe)
             await up.send(json.dumps(text_message(CRISIS_SAY.format(text=safe)), ensure_ascii=False))
 
     async def from_google() -> None:
@@ -274,23 +305,21 @@ async def _session(ws, service, token: str) -> None:
             for ev in parse(json.loads(raw)):
                 kind = ev[0]
                 if kind == "audio":
-                    await check_heard()
+                    await say_safe(watch.model())
                     if not state["drop"]:
                         await ws.send(ev[1])
                 elif kind == "call":
-                    state["checked"] = True  # ask_vaelon -> Agent.run runs the same check on the request itself
+                    await say_safe(watch.model())  # the person's own words first; Agent.run sees Gemini's rewording
                     asyncio.create_task(run_call(ev[1], ev[2], ev[3]))
                 elif kind in ("you", "say"):
                     if kind == "you":
                         state["drop"] = False  # the user speaks again: listen to the new answer
-                        if state["checked"]:  # a new turn of the user
-                            state["heard"], state["checked"] = "", False
-                        state["heard"] = (state["heard"] + ev[1])[-4000:]
+                        await say_safe(watch.you(ev[1]))
                     else:
-                        await check_heard()
+                        await say_safe(watch.model())
                     await ws.send(json.dumps({"type": kind, "text": ev[1]}, ensure_ascii=False))
                 elif kind == "turn":
-                    await check_heard()
+                    await say_safe(watch.turn())
                     state["drop"] = False
                     await ws.send(json.dumps({"type": "turn"}))
                 elif kind == "interrupted":

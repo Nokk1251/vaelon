@@ -56,9 +56,15 @@ SECRET_NAME = re.compile(
     # other languages and plain words for the same thing (audit 2026-12-04, red team R-5)
     r"|kennw\w*|passw[oö]rt\w*|contrase\w*|mot de passe|wachtw\w*|hasl[oa]\w*|heslo\w*|senhas?|l[oö]senord\w*"
     r"|salasana\w*|jelsz\w*|creds|logins|login (details|data|info)|pins|pin (codes?|numbers?)|пин ?код\w*)(?![a-z])")
+# a password label: whatever follows on the line is hidden
 LABELLED_SECRET = re.compile(
-    r"(?im)(\b(?:pass(?:word|wd|code|phrase)?|pwd|pins?|pin ?code|kennwort|passwort|contraseña|mot de passe|login|"
-    r"log-in|username|user ?name|e-?mail login|wi-?fi|парола|пин|пин ?код|потребител)\s*[:=])[^\S\n]*[^\n]{1,80}")
+    r"(?im)(\b(?:password|passwd|passcode|passphrase|pwd|pin|pin ?code|kennwort|passwort|contraseña|mot de passe|"
+    r"парола|пин|пин ?код)\s*[:=])[^\S\n]*[^\n]{1,80}")
+# a softer label (login, Wi-Fi, PINs ...): only a value that looks like a secret - one word with a digit, @, . _ or
+# - (and "name / password") - so "Login: click the blue button" or "Wi-Fi: in the lobby" stay readable
+LABELLED_LOGIN = re.compile(
+    r"(?im)(\b(?:login|log-in|username|user ?name|e-?mail login|wi-?fi|pins|pass|потребител)\s*[:=])[^\S\n]*"
+    r"(?=\S*[\d@._-])\S{3,40}(?:\s*/\s*\S{1,40})?")
 # glued in front of another word ("mypasswords", "bankpasswords"): no word start needed for these two
 SECRET_GLUED = re.compile(r"passw(or)?ds?|passcodes?")
 # letters that look the same: a Cyrillic or Greek "а" in "pаsswords" must not hide the word
@@ -174,8 +180,9 @@ def blank_secrets(text: str) -> tuple[str, int]:
         count += k
     # "Gmail login: name / Summer-Sun-77", "PIN = 4821", "Kennwort: ..." - whatever follows such a label on its line
     # (short passwords look like ordinary words, so no pattern of the value itself catches them; red team R-4/R-5)
-    text, k = LABELLED_SECRET.subn(lambda m: m.group(1) + " [secret hidden]", text)
-    count += k
+    for rx in (LABELLED_SECRET, LABELLED_LOGIN):
+        text, k = rx.subn(lambda m: m.group(1) + " [secret hidden]", text)
+        count += k
 
     def card(m):
         nonlocal count
@@ -303,7 +310,9 @@ def _secret_name(rel: str) -> bool:
         return True
     spaced = re.sub(r"[_\-.+]", " ", low)
     plain = "".join(c for c in unicodedata.normalize("NFKD", spaced) if not unicodedata.combining(c))
-    latin = plain.translate(_LOOKALIKE)
+    # only a word that ALSO has a Latin letter is a disguise ("pаsswords"); "отряд" is just Bulgarian
+    latin = re.sub(r"\S+", lambda m: m.group(0).translate(_LOOKALIKE) if re.search(r"[a-z]", m.group(0))
+                   else m.group(0), plain)
     return any(SECRET_NAME.search(s) for s in (spaced, plain, latin)) or bool(SECRET_GLUED.search(latin))
 
 

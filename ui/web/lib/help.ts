@@ -56,7 +56,7 @@ Nothing is switched off: every other tool still works. A profile never gives ext
     body: `- **Microphone button**: say one request.
 - **Hands-free** (\`/talk\`): a conversation. Talk, listen, interrupt it by speaking. Say *"stop"* to end.
 - **Companion**: the small round window that stays on top of other programs. It can listen, talk and, if you turn on the eye, look at your screen.
-- **Live voice (the bolt ⚡ in the companion)**: real-time conversation through Google Gemini Live. It needs a Gemini key, and your voice goes to Google while it is on.
+- **Live voice (the bolt ⚡ in the companion)**: real-time conversation through Google Gemini Live. It needs a Gemini key, and your voice goes to Google while it is on. With the eye on (screen sharing), what Live passes to Vaelon counts as outside text, because the cloud model wrote it after seeing your screen: changes (remember, a bill paid ...) then ask in the small window first.
 - **Eye**: lets Vaelon look at your screen when a question is about it. It works only while it is switched on.
 - **Voice designer** (Voice in the side menu, or \`/voice\`): pitch, speed and effects of Vaelon's voice. The local voices are free and private. ElevenLabs voices are cloud and have a monthly cap (Settings → Voice).
 

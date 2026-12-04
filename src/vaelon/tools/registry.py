@@ -230,7 +230,10 @@ def _is_egress(name: str) -> bool:
 
 
 def _in_request(ctx, name: str, args: dict) -> bool:
-    """The outgoing address or text is the user's own words: never counted against the budget."""
+    """The outgoing address or text is the user's own words: never counted against the budget. A request that
+    another model wrote (Live with the screen shared) gives no addresses."""
+    if ctx.extra.get("outside"):
+        return False
     request = unicodedata_casefold(ctx.extra.get("request", ""))
     key = EGRESS.get(name)
     if key:
@@ -248,7 +251,7 @@ def _search_hit(ctx, name: str, args: dict) -> bool:
     put into the prompt: opening a few search results is normal research, and an attacker cannot choose the ORDER of
     what a search engine returns (the channel R-3 needs). After the user's own FILES were read (private_read) every
     address counts, search results too (issue #30)."""
-    if ctx.extra.get("private_read"):
+    if ctx.extra.get("private_read") or ctx.extra.get("page_read"):  # a page may steer the search (site:...)
         return False
     key = EGRESS.get(name)
     url = str(args.get(key) or "").strip().rstrip(".,;:!?") if key else ""
@@ -334,6 +337,9 @@ def execute(ctx: Ctx, name: str, args: dict) -> str:
         if hit and time.time() - hit[0] < ttl:
             if t.untrusted:
                 ctx.tainted = True  # cached outside content is still outside content
+            note_urls(ctx, hit[1])  # its links were "seen" the first time too
+            if name == "web_search":
+                ctx.extra.setdefault("hit_urls", set()).update(u.rstrip(".,;:!?") for u in URL_RX.findall(hit[1]))
             audit.log("tool", tool=name, args=args, ok=True, cached=True)
             return hit[1]
     if t.group == "mcp":  # an outside tool server (e.g. accounting software): owner / accountant in company mode
@@ -402,7 +408,9 @@ def execute(ctx: Ctx, name: str, args: dict) -> str:
             notes.append("this address was not in your request or in anything Vaelon read for this task")
         if over_budget:
             notes.append(f"Vaelon already contacted {ctx.extra.get('egress_n', 0)} outside services after reading your "
-                         "own data in this task")
+                         "own data in this task" if ctx.extra.get("private_read") else
+                         f"Vaelon already contacted {ctx.extra.get('egress_n', 0)} outside services in this task, and "
+                         "your memory or profile is part of it")
         if name == "run_command":
             from ..security.policy import STARTS_ITSELF
 
@@ -432,6 +440,8 @@ def execute(ctx: Ctx, name: str, args: dict) -> str:
     if name in EGRESS and not failed and (ctx.extra.get("private_read") or ctx.extra.get("private_ctx")) \
             and not _search_hit(ctx, name, args):  # counted from the first private read (or recalled fact) on
         ctx.extra["egress_n"] = ctx.extra.get("egress_n", 0) + 1
+    if t.untrusted and name != "web_search" and not failed:  # a page, a mail, a document: it may steer what follows
+        ctx.extra["page_read"] = True
     if name == "web_search" and not failed:  # the engine chose these links, not a planted page
         ctx.extra.setdefault("hit_urls", set()).update(u.rstrip(".,;:!?") for u in URL_RX.findall(out))
     if is_private and not failed:

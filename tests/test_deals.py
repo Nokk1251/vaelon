@@ -192,7 +192,7 @@ class Tools(unittest.TestCase):
         self.assertTrue(Path(pdf).is_file())
         self.assertEqual(D.match("acme")[0]["invoice"], "0000000001")
         self.assertIn("already has invoice", self.run_tool("deal_invoice", {"deal": "acme"}))
-        self.assertIn("lost:",self.run_tool("deal_add", {"client": "Globex"}) and self.run_tool("deal_lost", {"deal": "globex", "reason": "price"}))
+        self.assertIn("lost:", self.run_tool("deal_add", {"client": "Globex"}) and self.run_tool("deal_lost", {"deal": "globex", "reason": "price"}))
         self.assertIn("(price)", self.run_tool("deals_list", {}) + D.deal_line(D.match("globex")[0], False))
         gid = D.match("globex")[0]["id"]
         self.assertTrue(self.run_tool("deal_delete", {"deal": gid}).startswith("removed"))
