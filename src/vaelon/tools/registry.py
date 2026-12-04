@@ -155,9 +155,9 @@ def _leaks_private(ctx, name: str, args: dict) -> str:
     req_tokens = {w.strip(strip) for w in re.findall(r"\S{4,64}", unicodedata_casefold(request))} | _tokens(request)
     if (said_tokens & store.get("tokens", set())) - req_words - req_tokens - ctx.extra.get("public_tokens", set()):
         return "files, mail or memory"
-    squeezed = _norm(text)
+    squeezed, said_by_user = _norm(text), asked or _norm(request)  # the user's own words are never a leak
     for c in store.get("compact", set()) - ctx.extra.get("public_compact", set()):
-        if c in squeezed and c not in asked:
+        if c in squeezed and c not in said_by_user:
             return "files, mail or memory"
     return ""
 
@@ -244,8 +244,12 @@ def _in_request(ctx, name: str, args: dict) -> bool:
 
 
 def _search_hit(ctx, name: str, args: dict) -> bool:
-    """The address came from a web search result: opening a few search results is normal research, and an
-    attacker cannot choose the ORDER of what a search engine returns (the channel R-3 needs)."""
+    """The address came from a web search result AND the only private text in the task is what memory / the profile
+    put into the prompt: opening a few search results is normal research, and an attacker cannot choose the ORDER of
+    what a search engine returns (the channel R-3 needs). After the user's own FILES were read (private_read) every
+    address counts, search results too (issue #30)."""
+    if ctx.extra.get("private_read"):
+        return False
     key = EGRESS.get(name)
     url = str(args.get(key) or "").strip().rstrip(".,;:!?") if key else ""
     return bool(url) and url in ctx.extra.get("hit_urls", set())

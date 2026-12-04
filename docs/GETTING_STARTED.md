@@ -81,7 +81,7 @@ Type `/speed`. After every answer a line shows the seconds from the moment you f
 the first words of the answer, the first sound of the voice. Type `/speed` again to turn it off.
 
 ## Voice
-The ◉ button (or `/voice`) opens the Voice Designer: presets Vaelon, Butler, Titan, Machine, Radio, Ghost, Clean and
+**Voice** in the side menu (or `/voice`) opens the Voice Designer: presets Vaelon, Butler, Titan, Machine, Radio, Ghost, Clean and
 sliders. Studio-quality cloud voice: `vaelon key set` (pick ELEVENLABS_API_KEY) and
 `vaelon config tts_engine elevenlabs`. Vaelon caps its own ElevenLabs use at `elevenlabs_monthly_chars` (8,000 by
 default) and then switches to the free local voice. It streams: you hear a sentence while ElevenLabs is still
@@ -181,7 +181,7 @@ Business > My business holds the details printed on your invoices, quotes and re
 they will look.
 
 ## Conversations
-The ❏ button lists your conversations. `/new` starts a fresh one; the old ones stay in the list.
+**Conversations** in the side menu (or `/chats`) lists your conversations. `/new` starts a fresh one; the old ones stay in the list.
 
 ## Better web search (optional)
 Without a key Vaelon searches through public engines, which sometimes refuse automatic requests. For a dependable

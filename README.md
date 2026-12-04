@@ -131,7 +131,8 @@ the lease end?", "What do my notes say about X?". Vaelon reads the PDF, Word, Ex
 files into an encrypted index on this computer and answers from the best passages, naming the file - or says plainly
 that the documents do not contain it. Search is by words (no model download). Document text is treated as outside
 content: it can inform an answer but never give Vaelon orders. Hidden files, links pointing elsewhere and sensitive
-files (keys, passwords) are skipped. From a source install: `vaelon library add <folder>`, `vaelon library ask "..."`.
+files (keys, passwords) are skipped, and labelled values inside a document ("password: ...", "PIN = ...") are
+blanked before indexing. From a source install: `vaelon library add <folder>`, `vaelon library ask "..."`.
 
 ## Several tasks at once
 You do not have to wait for one answer before asking the next: up to four requests run at the same time, each on its
@@ -212,7 +213,7 @@ Cloud providers receive your messages (secrets are redacted). `fallbacks` can ke
 
 ## Voice Designer
 Shape the voice locally: pitch, speed, metal, robot, radio, echo, space - presets `vaelon`, `butler`, `titan`,
-`machine`, `radio`, `ghost`, `clean`. In the app: ◉ button or `/voice` (live preview). CLI:
+`machine`, `radio`, `ghost`, `clean`. In the app: **Voice** in the side menu or `/voice` (live preview). CLI:
 `vaelon voice-design --preset titan --set pitch=0.85 echo=0.3`. Studio-quality cloud voices (any language):
 `vaelon key set ELEVENLABS_API_KEY` + `vaelon config tts_engine elevenlabs` (+ `elevenlabs_voice <id>` for a voice you
 designed there) - text then goes to ElevenLabs; the designer effects still apply. No real person's voice is cloned.
@@ -275,8 +276,10 @@ whether the model is local or cloud; nothing is sent by itself.
   emergency number (112 in the EU and many other countries, 911 in the USA and Canada), 988 in the USA and Canada,
   [findahelpline.com](https://findahelpline.com) for every other country, and someone they trust. No tool runs and
   nothing is learned into the profile; the turn stays only in the normal encrypted conversation. A message about
-  somebody else gets advice for the helper. Everyday phrases ("this deadline is killing me") are left alone. The
-  model and the Live voice have the same rule for what the patterns miss. Vaelon is not a counselling service: it
+  somebody else gets advice for the helper. Everyday phrases ("this deadline is killing me") are left alone. With
+  the Live voice the cloud model answers small talk itself, so Vaelon runs the same check on the transcript of what
+  you said and has the voice say the same safe answer. The model and the Live voice also have a rule for what the
+  patterns miss. Vaelon is not a counselling service: it
   points to people who can help.
 - **Not a doctor, a lawyer or a financial adviser.** Health, legal and money questions get general information and
   a short note that it is not professional advice, with a professional suggested when it matters; possibly urgent
@@ -405,7 +408,7 @@ software with an MCP server (Xero, QuickBooks Online) can be connected - see `do
 account this guards against mistakes and casual misuse; separate Windows accounts give real separation.
 
 ## Several conversations
-The ❏ button (or `/chats`) lists your conversations: open an earlier one, rename or delete it; `/new` starts a fresh
+**Conversations** in the side menu (or `/chats`) lists your conversations: open an earlier one, rename or delete it; `/new` starts a fresh
 one and `/clear` erases the messages of the open one. Vaelon only sees the open conversation (what it learned about
 you in Memory is shared by all). Every conversation and the list of titles are stored encrypted in `~/.vaelon/chats`.
 Switching is refused while a task is still running, so an answer never lands in the wrong conversation.

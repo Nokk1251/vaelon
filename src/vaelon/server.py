@@ -1,6 +1,7 @@
 """Local HTTP API + the built web UI (desktop app / browser), same origin.
 
-Security: binds 127.0.0.1 only, requires a random bearer token (~/.vaelon/api_token), validates the Host
+Security: binds 127.0.0.1 only, requires a random bearer token (sealed in the vault; `vaelon token` prints it),
+validates the Host
 header (DNS-rebinding defence), allows CORS only from localhost origins. Dangerous actions appear as a
 pending approval that only an authenticated client can accept.
 
@@ -79,7 +80,7 @@ LOCAL_ORIGINS = ("http://localhost:", "http://127.0.0.1:")
 
 def get_token() -> str:
     """Access key for the local API. Sealed in the vault (DPAPI on Windows); `vaelon token` prints it.
-    A plaintext copy is kept in ~/.vaelon/api_token only for the developer UI (`npm run dev`)."""
+    An old plain api_token file (from the developer UI) is moved into the vault once and deleted."""
     from .security import vault
 
     sealed = vault.read_secret("api_token")
@@ -1079,5 +1080,5 @@ def serve(cfg, port: int | None = None, service: Service | None = None):
         live.start(service, token, srv.server_address[1] + 1)
     except Exception:
         pass
-    print(f"Vaelon API on http://127.0.0.1:{srv.server_address[1]}  (token file: {config.HOME / 'api_token'})")
+    print(f"Vaelon API on http://127.0.0.1:{srv.server_address[1]}  (access key: `vaelon token`)")
     return srv
