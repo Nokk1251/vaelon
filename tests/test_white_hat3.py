@@ -292,6 +292,52 @@ class RecalledFacts(unittest.TestCase):  # R-3 + M3
         self.assertFalse(OUTSIDE_RX.search("the user likes tea"))
 
 
+class ShortSecrets(unittest.TestCase):  # R-4
+    def ctx(self, request):
+        c = registry.Ctx(Config(provider="mock"))
+        c.extra["request"], c.extra["request_norm"] = request, registry._norm(request)
+        registry.note_private(c, "Gmail login: maria.test / Summer-Sun-77 and the Wi-Fi is Blue_Fox_2024")
+        return c
+
+    def test_a_short_password_in_any_spelling_is_private(self):
+        c = self.ctx("what is a good movie tonight")
+        for q in ("Summer-Sun-77", "Summer Sun 77", "summersun77 meaning", "Blue Fox 2024"):
+            self.assertTrue(registry._leaks_private(c, "web_search", {"query": q}), q)
+            self.assertTrue(registry._leaks_private(c, "wiki", {"topic": q}), q)
+        self.assertFalse(registry._leaks_private(c, "web_search", {"query": "best movies 2024"}))
+
+    def test_what_the_user_asked_or_a_public_page_said_is_not(self):
+        c = self.ctx("search for Summer-Sun-77")
+        self.assertFalse(registry._leaks_private(c, "web_search", {"query": "Summer Sun 77"}))
+        c = self.ctx("what is a good movie tonight")
+        registry.note_public(c, "Blue_Fox_2024 is a film festival")
+        self.assertFalse(registry._leaks_private(c, "web_search", {"query": "Blue Fox 2024"}))
+
+
+class SecretNames(unittest.TestCase):  # R-5
+    def test_names_that_hold_secrets(self):
+        from vaelon import library
+
+        for n in ("mypasswords.txt", "MyPasswords.docx", "Passwörter.txt", "contraseñas.txt", "pаsswords.txt",
+                  "ｐａｓｓｗｏｒｄｓ.txt", "logins.xlsx", "bank logins.csv",
+                  "pass_words.md", "pin codes.txt", "PINs.txt", "creds.txt", "пароли.txt", "Kennwörter.docx",
+                  "notes/old passwords.txt"):
+            self.assertTrue(library._secret_name(n), n)
+        for n in ("spinach.txt", "Pinocchio.docx", "login page design.docx", "compass words.txt", "bypass code review.md",
+                  "recipes.docx", "Q4 report.xlsx", "passage notes.txt"):
+            self.assertFalse(library._secret_name(n), n)
+
+    def test_labelled_values_are_blanked_before_indexing(self):
+        from vaelon import library
+
+        text, n = library.blank_secrets("Notes\nGmail login: maria.test / Summer-Sun-77\nPIN = 4821\nWi-Fi: Blue-Fox-2024\n"
+                                        "Meeting at 10, password policy is reviewed yearly.")
+        for secret in ("Summer-Sun-77", "maria.test", "4821", "Blue-Fox-2024"):
+            self.assertNotIn(secret, text)
+        self.assertGreaterEqual(n, 3)
+        self.assertIn("password policy is reviewed yearly", text)  # no ":" after the word: an ordinary sentence
+
+
 class GuardMigration(unittest.TestCase):  # H1: the mail servers became guarded - an update must not wipe them
     def test_new_guarded_fields_are_trusted_once_then_kept(self):
         from vaelon import config

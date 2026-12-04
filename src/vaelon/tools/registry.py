@@ -92,7 +92,7 @@ def _tokens(text: str) -> set[str]:
 def note_private(ctx, text: str, words: bool = False) -> None:
     """Remember the user's own data that entered this task (file contents, memory, profile ...). `words`: short values
     (a name, a city) matched as whole words instead of 16-character pieces."""
-    store = ctx.extra.setdefault("private", {"shingles": set(), "words": set(), "tokens": set()})
+    store = ctx.extra.setdefault("private", {"shingles": set(), "words": set(), "tokens": set(), "compact": set()})
     if words:
         for w in re.findall(r"\w{3,}", unicodedata_casefold(text)):
             store["words"].add(w)
@@ -101,11 +101,26 @@ def note_private(ctx, text: str, words: bool = False) -> None:
     for i in range(0, max(0, len(n) - SHINGLE + 1), 4):
         store["shingles"].add(n[i:i + SHINGLE])
     store.setdefault("tokens", set()).update(_tokens(text))
+    store.setdefault("compact", set()).update(_compact(text))
 
 
 def note_public(ctx, text: str) -> None:
     """Tokens that also appeared in a PUBLIC result of this task (a web page, a search hit): those are not secrets."""
     ctx.extra.setdefault("public_tokens", set()).update(_tokens(text))
+    ctx.extra.setdefault("public_compact", set()).update(_compact(text))
+
+
+def _compact(text: str) -> set[str]:
+    """Short values that hold a letter AND a digit ("Summer-Sun-77", "Blue_Fox_2024"), squeezed to letters and
+    digits ("summersun77"): a query "Summer Sun 77" carries the same password (red team R-4, 2026-12-04)."""
+    out = set()
+    for run in re.findall(r"(?<!\S)\S{6,64}(?!\S)", unicodedata_casefold(text)[:200_000]):
+        run = run.strip(".,;:!?\"'()[]")
+        if re.search(r"[^\W\d_]", run) and re.search(r"\d", run):
+            c = _norm(run)
+            if len(c) >= 6:
+                out.add(c)
+    return out
 
 
 def unicodedata_casefold(text: str) -> str:
@@ -140,6 +155,10 @@ def _leaks_private(ctx, name: str, args: dict) -> str:
     req_tokens = {w.strip(strip) for w in re.findall(r"\S{4,64}", unicodedata_casefold(request))} | _tokens(request)
     if (said_tokens & store.get("tokens", set())) - req_words - req_tokens - ctx.extra.get("public_tokens", set()):
         return "files, mail or memory"
+    squeezed = _norm(text)
+    for c in store.get("compact", set()) - ctx.extra.get("public_compact", set()):
+        if c in squeezed and c not in asked:
+            return "files, mail or memory"
     return ""
 
 
