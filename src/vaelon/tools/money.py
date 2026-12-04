@@ -596,7 +596,7 @@ def deal_lost(ctx, deal, reason=""):
 
 import threading as _threading  # noqa: E402
 
-_invoice_lock = _threading.RLock()  # invoices made from deals and quotes: one at a time (RLock: an accept may nest)
+_invoice_lock = _threading.RLock()  # invoices made from deals and quotes: one at a time (RLock: safe if one ever calls the other)
 
 
 @tool("deal_invoice", "Issue the invoice for a won deal (needs the business details and the deal's value)",

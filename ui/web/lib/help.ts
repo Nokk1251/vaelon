@@ -58,7 +58,7 @@ Nothing is switched off: every other tool still works. A profile never gives ext
 - **Companion**: the small round window that stays on top of other programs. It can listen, talk and, if you turn on the eye, look at your screen.
 - **Live voice (the bolt ⚡ in the companion)**: real-time conversation through Google Gemini Live. It needs a Gemini key, and your voice goes to Google while it is on.
 - **Eye**: lets Vaelon look at your screen when a question is about it. It works only while it is switched on.
-- **Voice designer** (Voice in the side menu, or `/voice`): pitch, speed and effects of Vaelon's voice. The local voices are free and private. ElevenLabs voices are cloud and have a monthly cap (Settings → Voice).
+- **Voice designer** (Voice in the side menu, or \`/voice\`): pitch, speed and effects of Vaelon's voice. The local voices are free and private. ElevenLabs voices are cloud and have a monthly cap (Settings → Voice).
 
 The installed app speaks with your computer's own voice. If a language has no voice, add one: Windows Settings > Time & language > Speech; Mac: System Settings > Accessibility > Spoken Content > System voice > Manage voices. (With a source install, \`vaelon voice-setup\` adds the private neural voices.)`,
   },

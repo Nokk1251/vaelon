@@ -493,6 +493,8 @@ def may_read(cfg, p) -> bool:
         return False
     if rp == own or own in rp.parents or str(rp) in _MADE.get(company.key(), set()):
         return True
+    if base not in rp.parents:  # not one of Vaelon's files: the allowed folders decide (work mode: only this folder)
+        return True
 
     def under(name: str) -> bool:
         d = base / name

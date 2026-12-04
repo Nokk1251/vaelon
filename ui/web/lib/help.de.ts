@@ -47,7 +47,7 @@ Nichts wird abgeschaltet: jedes andere Werkzeug funktioniert weiter. Ein Profil 
 - **Begleiter**: das kleine runde Fenster, das über anderen Programmen bleibt. Es kann zuhören, sprechen und, wenn du das Auge einschaltest, deinen Bildschirm ansehen.
 - **Live-Stimme (der Blitz ⚡ im Begleiter)**: Gespräch in Echtzeit über Google Gemini Live. Sie braucht einen Gemini-Schlüssel, und deine Stimme geht an Google, solange sie an ist.
 - **Auge**: lässt Vaelon auf deinen Bildschirm schauen, wenn eine Frage ihn betrifft. Es funktioniert nur, solange es eingeschaltet ist.
-- **Stimmdesigner** („Stimme“ im Seitenmenü oder `/voice`): Tonhöhe, Tempo und Effekte von Vaelons Stimme. Die lokalen Stimmen sind kostenlos und privat. ElevenLabs-Stimmen laufen in der Cloud und haben ein Monatslimit (Einstellungen → Stimme).
+- **Stimmdesigner** („Stimme“ im Seitenmenü oder \`/voice\`): Tonhöhe, Tempo und Effekte von Vaelons Stimme. Die lokalen Stimmen sind kostenlos und privat. ElevenLabs-Stimmen laufen in der Cloud und haben ein Monatslimit (Einstellungen → Stimme).
 
 Die installierte App spricht mit der eigenen Stimme deines Computers. Fehlt für eine Sprache eine Stimme, füge eine hinzu: Windows-Einstellungen > Zeit und Sprache > Spracherkennung; Mac: Systemeinstellungen > Bedienungshilfen > Gesprochene Inhalte > Systemstimme > Stimmen verwalten. (Bei einer Installation aus dem Quellcode fügt \`vaelon voice-setup\` die privaten neuronalen Stimmen hinzu.)`,
   },
