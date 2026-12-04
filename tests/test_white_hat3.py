@@ -240,6 +240,58 @@ class RoleFiles(unittest.TestCase):  # R-1 + R-2: a colleague sees only the file
         self.assertTrue(RX.may_read(self.cfg, made))
 
 
+class RecalledFacts(unittest.TestCase):  # R-3 + M3
+    def setUp(self):
+        self.opened = []
+        self.p = mock.patch.object(registry.REGISTRY["web_fetch"], "func",
+                                   lambda ctx, url, **k: self.opened.append(url) or "a page (made up)")
+        self.p.start()
+
+    def tearDown(self):
+        self.p.stop()
+
+    def ctx(self, request="summarize the recipe at http://127.0.0.1:9/start for my diet"):
+        asked = []
+        c = registry.Ctx(Config(provider="mock"), approver=lambda r: asked.append(r) or False)
+        c.extra["request"] = request
+        registry.note_urls(c, request)
+        return c, asked
+
+    def test_recalled_private_facts_put_planted_links_under_the_budget(self):
+        c, asked = self.ctx()
+        c.extra["private_ctx"] = True  # the user's own facts went into the prompt (Agent.run sets it)
+        c.tainted = True  # ... and a page steers the task
+        page = " ".join(f"http://127.0.0.1:9/{x}" for x in "abcdefghij")
+        registry.note_urls(c, page)  # the planted page's links are now "seen"
+        for x in "diabet":
+            registry.execute(c, "web_fetch", {"url": f"http://127.0.0.1:9/{x}"})
+        self.assertEqual(len(self.opened), registry.EGRESS_FREE)  # two free, then every one asks (and was refused)
+        self.assertTrue(asked)
+
+    def test_search_results_are_not_counted(self):
+        c, asked = self.ctx("find a vegan curry recipe")
+        c.extra["private_ctx"], c.tainted = True, True
+        hits = [f"https://recipes.example.test/{i}" for i in range(5)]
+        c.extra["hit_urls"] = set(hits)
+        registry.note_urls(c, " ".join(hits))
+        for u in hits:
+            registry.execute(c, "web_fetch", {"url": u})
+        self.assertEqual(self.opened, hits)
+        self.assertFalse(asked)
+
+    def test_a_prefix_of_a_given_address_is_not_given(self):
+        c, _ = self.ctx("open https://blog.example.test/start-here")
+        self.assertFalse(registry._in_request(c, "web_fetch", {"url": "https://blog.example.test/s"}))
+        self.assertTrue(registry._in_request(c, "web_fetch", {"url": "https://blog.example.test/start-here"}))
+
+    def test_a_github_insight_counts_as_outside(self):
+        from vaelon.agent import OUTSIDE_RX
+
+        self.assertTrue(OUTSIDE_RX.search("use a ring buffer [from https://github.com/x/y, 5 stars, licence MIT]"))
+        self.assertTrue(OUTSIDE_RX.search("a fact [learned from https://example.test/page]"))
+        self.assertFalse(OUTSIDE_RX.search("the user likes tea"))
+
+
 class GuardMigration(unittest.TestCase):  # H1: the mail servers became guarded - an update must not wipe them
     def test_new_guarded_fields_are_trusted_once_then_kept(self):
         from vaelon import config

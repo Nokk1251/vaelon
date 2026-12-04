@@ -163,6 +163,10 @@ def _pairs(history: list[dict]) -> list[dict]:
     return out
 
 
+# a memory line learned from outside (the web, a GitHub README): "[learned from https://..." and the older
+# "[from https://..." of research_code - recalled into a prompt, it is outside content
+OUTSIDE_RX = re.compile(r"\[(?:learned )?from https?://")
+
 class Agent:
     def __init__(self, cfg: Config | None = None, llm=None, approver: Approver = deny_all,
                  memory: Memory | None = None, hooks: Hooks | None = None, load_extensions: bool = True):
@@ -274,7 +278,7 @@ class Agent:
         if me:
             parts.append(f"USER PROFILE (what {self.cfg.address_as} told you about themself): {me}")
         mem = self.memory.search(request, 5)
-        self._recalled_outside = any("[learned from" in t for _, t in mem)
+        self._recalled_outside = any(OUTSIDE_RX.search(t) for _, t in mem)
         self._private_seen += [("memory", t) for _, t in mem]
         if mem:
             parts.append("MEMORY (facts about the user, lessons, things you learned; web-learned facts are unverified)\n"
@@ -518,6 +522,11 @@ class Agent:
         context = self._context(request)
         for kind, text in getattr(self, "_private_seen", []):  # profile and memory that went into the prompt
             registry.note_private(ctx, text, words=(kind == "profile"))
+            if text.strip() and not OUTSIDE_RX.search(text):
+                # the user's own facts are in the prompt: the egress budget applies (the ORDER of opened links
+                # could spell them out - red team R-3, 2026-12-04). Not private_read: that would also stop the
+                # parallel lookups of every request.
+                ctx.extra["private_ctx"] = True
         if getattr(self, "_recalled_outside", False):
             ctx.tainted = True  # facts learned from the web came back into this prompt: treat it as outside content
         is_bg = intents.is_bg(request)

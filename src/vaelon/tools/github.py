@@ -63,7 +63,7 @@ def research_code(ctx, topic, language=""):
         facts = distill(agent.llm, f"techniques and design ideas for {topic}", readme, n=5)
         reuse = "code reusable with credit" if repo["license"] in PERMISSIVE else "ideas only (licence does not allow copying)"
         for f in facts:
-            ctx.memory.add(f"{f} [from {repo['url']}, {repo['stars']} stars, licence {repo['license']}: {reuse}]",
+            ctx.memory.add(f"{f} [learned from {repo['url']}, {repo['stars']} stars, licence {repo['license']}: {reuse}]",
                            kind="code-insight")
         report.append(f"- {repo['name']} ({repo['stars']}★, {repo['license']}, {reuse}): "
                       + ("; ".join(facts) if facts else "nothing useful extracted"))

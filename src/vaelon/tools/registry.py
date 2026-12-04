@@ -216,11 +216,20 @@ def _in_request(ctx, name: str, args: dict) -> bool:
     key = EGRESS.get(name)
     if key:
         url = str(args.get(key) or "").strip().rstrip(".,;:!?")
-        return bool(url) and unicodedata_casefold(url) in request
+        given = {unicodedata_casefold(u.rstrip(".,;:!?")) for u in URL_RX.findall(ctx.extra.get("request", ""))}
+        return bool(url) and unicodedata_casefold(url) in given  # the WHOLE address: a prefix of it is not given
     t = REGISTRY.get(name)
     keys = (t.egress if t and t.egress else EGRESS_ARGS.get(name, ()))
     words = set(re.findall(r"\w+", unicodedata_casefold(" ".join(str(args.get(k) or "") for k in keys))))
     return bool(words) and words <= set(re.findall(r"\w+", request))
+
+
+def _search_hit(ctx, name: str, args: dict) -> bool:
+    """The address came from a web search result: opening a few search results is normal research, and an
+    attacker cannot choose the ORDER of what a search engine returns (the channel R-3 needs)."""
+    key = EGRESS.get(name)
+    url = str(args.get(key) or "").strip().rstrip(".,;:!?") if key else ""
+    return bool(url) and url in ctx.extra.get("hit_urls", set())
 
 
 @dataclass
@@ -317,8 +326,10 @@ def execute(ctx: Ctx, name: str, args: dict) -> str:
     origin = _url_origin(ctx, name, args) if watch else ""
     made_up = bool(origin)
     # the budget is for ADDRESSES only (their order can spell a secret); searches go to fixed services
-    over_budget = (bool(ctx.extra.get("private_read")) and (ctx.tainted or echo) and name in EGRESS
-                   and not _in_request(ctx, name, args) and ctx.extra.get("egress_n", 0) >= EGRESS_FREE)
+    private = bool(ctx.extra.get("private_read") or ctx.extra.get("private_ctx"))  # read now, or recalled
+    over_budget = (private and (ctx.tainted or echo) and name in EGRESS
+                   and not _in_request(ctx, name, args) and not _search_hit(ctx, name, args)
+                   and ctx.extra.get("egress_n", 0) >= EGRESS_FREE)
     if over_budget:
         needs_confirm = True
     # money and contacts written after outside content: a planted text must never reach an invoice, a deal, a plan
@@ -395,8 +406,11 @@ def execute(ctx: Ctx, name: str, args: dict) -> str:
     is_private = bool(t.private or name in PRIVATE_TOOLS)
     failed = out.startswith(("ERROR", "BLOCKED", "DENIED"))
     note_urls(ctx, out, private=is_private)
-    if name in EGRESS and not failed and ctx.extra.get("private_read"):  # counted from the first private read on
+    if name in EGRESS and not failed and (ctx.extra.get("private_read") or ctx.extra.get("private_ctx")) \
+            and not _search_hit(ctx, name, args):  # counted from the first private read (or recalled fact) on
         ctx.extra["egress_n"] = ctx.extra.get("egress_n", 0) + 1
+    if name == "web_search" and not failed:  # the engine chose these links, not a planted page
+        ctx.extra.setdefault("hit_urls", set()).update(u.rstrip(".,;:!?") for u in URL_RX.findall(out))
     if is_private and not failed:
         note_private(ctx, out)
         ctx.extra["private_read"] = True
