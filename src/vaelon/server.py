@@ -330,10 +330,12 @@ def open_created(cfg, path: str, reveal: bool = False, launch=None) -> tuple[boo
         return False, "bad path"
     if folder not in p.parents or not p.is_file():
         return False, "only files in Vaelon's output folder can be opened"
-    from .receipts import may_touch
+    from .receipts import may_read, may_touch
 
     if not may_touch(cfg, p):  # a colleague never reaches another person's uploads (also the /file preview)
         return False, "that file was attached by someone else"
+    if not may_read(cfg, p):  # ... nor files their role does not cover (receipts, the accountant's pack, invoices)
+        return False, "your role may not read that file"
     if p.suffix.lower() not in OPENABLE:
         return False, "this file type is not opened from the app"
     try:
@@ -508,6 +510,12 @@ def make_handler(service: Service, token: str, port: int):
             if root is None or host not in ("127.0.0.1", "localhost"):
                 return self._send(404, {"error": "not found"})
             rel = unquote(self.path.split("?")[0].split("#")[0]).lstrip("/") or "index.html"
+            from .security.policy import odd_path
+
+            # no key is needed here: refuse every network-share / drive / stream trick BEFORE resolve() - resolving a
+            # UNC path already makes Windows send the user's login hash to that server. Page paths never hold "\".
+            if "\\" in rel or ":" in rel or odd_path(rel) or Path(rel).anchor:
+                return self._send(404, {"error": "not found"})
             f = (root / rel).resolve()
             if root not in f.parents and f != root:
                 return self._send(404, {"error": "not found"})
@@ -853,6 +861,10 @@ def make_handler(service: Service, token: str, port: int):
                 from .receipts import FOLDER
                 from .tools.create import out_dir
 
+                from .security.policy import odd_path
+
+                if odd_path(str(data.get("path", ""))):  # a network share: never resolved (that alone authenticates)
+                    return self._send(403, {"ok": False, "error": "that kind of path is not allowed (streams, devices, network shares)"})
                 try:
                     rp = Path(data["path"]).resolve()  # resolved: "..", 8.3 short names and junctions change nothing
                     outside = [(out_dir(service.cfg) / x).resolve() for x in ("Attachments", FOLDER, "Accountant")]

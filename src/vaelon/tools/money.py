@@ -164,6 +164,8 @@ def bill_from_file(ctx, path, repeat=""):
     from .perception import _read_any
 
     p = resolve_path(str(path), ctx.cfg.allowed_roots)
+    if not _rx.may_read(ctx.cfg, p):  # company mode: never another person's upload or a file the role may not see
+        return "ERROR: your role may not read that file"
     if not p.is_file():
         return "ERROR: no such file"
     if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"):
@@ -816,6 +818,8 @@ def bank_import(ctx, path, preview=""):
     from ..security.policy import resolve_path
 
     p = resolve_path(str(path), ctx.cfg.allowed_roots)
+    if not _rx.may_read(ctx.cfg, p):  # company mode: never another person's upload or a file the role may not see
+        return "ERROR: your role may not read that file"
     if p.suffix.lower() not in (".csv", ".txt") or not p.is_file():
         return "ERROR: give the statement as a .csv file"
     _s, text = bankcsv.import_file(p, apply=str(preview).strip().lower() not in ("yes", "y", "true", "да", "1"), bg=_bg(ctx))
@@ -1050,9 +1054,12 @@ def receipts_from_folder(ctx, folder):
         return "ERROR: no such folder"
     if not _rx.may_touch(ctx.cfg, d / "x"):
         return "ERROR: that folder holds what someone else attached"
-    files = sorted(p for p in d.iterdir() if p.is_file() and p.suffix.lower() in _rx.KINDS)[:20]
+    found = sorted(p for p in d.iterdir() if p.is_file() and p.suffix.lower() in _rx.KINDS)
+    files = [p for p in found if _rx.may_read(ctx.cfg, p)][:20]  # a colleague: never an invoice PDF they may not see
+    hidden = len(found) - len(files) if len(files) < 20 else 0
     if not files:
-        return "no receipt files (photos, PDFs) in that folder"
+        return "no receipt files (photos, PDFs) in that folder" + (
+            f" you may read ({hidden} other files are not for your role)" if hidden else "")
     out = []
     for p in files:
         try:
@@ -1061,6 +1068,8 @@ def receipts_from_folder(ctx, folder):
             out.append(_receipt_text(r))
         except Exception as e:
             out.append(f"{p.name}: could not be read ({e})")
+    if hidden:
+        out.append(f"({hidden} other files in that folder are not for your role - skipped)")
     return fence("\n".join(out) + "\nNothing was saved yet: ask the user which to save, with any corrections.",
                  f"receipts:{d.name}")[0]
 

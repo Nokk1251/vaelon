@@ -447,6 +447,8 @@ ERRORS: dict[str, tuple[str, str]] = {
         "не можах да прочета сумата. Пиши напр. „45,20“, „45,20 евро“, „€30“.",
         "ich konnte den Betrag nicht lesen. Schreib z. B. „45,20“, „45,20 EUR“, „€30“."),
     "say the amount, e.g. '2000 EUR'": ("кажи сумата, напр. „2000 EUR“", "nenn den Betrag, z. B. „2000 EUR“"),
+    "your role may not read that file": ("ролята ти не позволява да четеш този файл",
+                                         "deine Rolle darf diese Datei nicht lesen"),
     "the data changed after '{label}' - undoing it now would also take back that change. Change it back by hand.": (
         "данните са променени след „{label}“ - отмяната сега би върнала и тази промяна. Върни го на ръка.",
         "die Daten wurden nach „{label}“ geändert - das Rückgängigmachen würde auch diese Änderung zurücknehmen. "

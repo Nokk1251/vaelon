@@ -65,6 +65,9 @@ def _save(ctx, name: str, ext: str, write, quiet: bool = False) -> str:
     except Exception:
         path.unlink(missing_ok=True)
         raise
+    from ..receipts import note_made
+
+    note_made(path)  # company mode: the colleague whose task made it may open it (receipts.may_read)
     if quiet:
         return str(path)
     undo.push(f"create {path.name}", lambda: path.unlink(missing_ok=True))

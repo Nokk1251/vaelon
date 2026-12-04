@@ -33,7 +33,7 @@ HOME = _home()
 # of these (vault) - written only by Vaelon's own save. A value changed in the file by something else is not used:
 # the last trusted value is, and the owner is told (Settings banner; `vaelon config confirm` accepts the file).
 GUARDED = ("provider", "base_url", "api_key_env", "allowed_roots", "auto_approve", "output_dir", "api_port", "fallbacks",
-           "telegram_allowed_chats")
+           "telegram_allowed_chats", "smtp_host", "smtp_port", "imap_host")  # the mail servers get the mail password
 ALERTS: list[str] = []  # guarded fields that were changed outside Vaelon (shown to the owner)
 
 
@@ -138,6 +138,12 @@ class Config:
             if sealed is None:
                 guard_seal(data)  # first time: what is there now is the baseline
             else:
+                # a field added to GUARDED later is not in an older seal: trust what is there now ONCE (it was not
+                # guarded before) - comparing it with "missing" would wipe the owner's mail settings on the update
+                new = [k for k in GUARDED if k not in sealed]
+                if new:
+                    sealed = {**sealed, **{k: data.get(k) for k in new}}
+                    guard_seal(sealed)
                 changed = [k for k in GUARDED if data.get(k) != sealed.get(k)]
                 for k in changed:
                     if sealed.get(k) is None:
