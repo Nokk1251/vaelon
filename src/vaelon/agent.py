@@ -417,7 +417,7 @@ class Agent:
         return out
 
     def run(self, request: str, profile: str | None = None, max_steps: int | None = None, on_event=None,
-            spoken: bool = False, screen: bool = False, tainted: bool = False) -> str:
+            spoken: bool = False, screen: bool = False, tainted: bool = False, outside: bool = False) -> str:
         if not profile:  # a self-harm / crisis message (#55): a safe answer at once - no model, no tool, nothing learned
             safe = _crisis.answer(request, self.history, spoken)
             if safe:
@@ -475,7 +475,8 @@ class Agent:
         if screen and not profile and not attached and SCREEN_RX.search(request):
             # screen sharing is on and the question points at the screen: look first, then answer
             hit = intents.Hit(tool="see_screen", args={"question": request})
-        if not quick and not profile and self.use_intents and not attached and not (hit and hit.tool):
+        if not quick and not profile and self.use_intents and not attached and not (hit and hit.tool) and not outside:
+            # (an `outside` request never takes a quick path: those write - remember, mark paid - without a card)
             hit = intents.detect(request, self.memory, on_event, work_only=getattr(self, "work_only", False))
             if hit and hit.answer:
                 quick = hit.answer
@@ -495,14 +496,19 @@ class Agent:
         ctx = Ctx(self.cfg, self.memory, self.approver, self.hooks, allowed_tools=allowed)
         ctx.tainted = bool(tainted)  # a specialist started from a task that already read outside content
         self._ctx = ctx
-        registry.note_urls(ctx, request)  # addresses the user wrote may be opened even after outside content
-        ctx.extra["request"] = request  # words the user asked for may be searched even after outside content
+        # `outside`: the request was WRITTEN BY another model that saw the screen / heard the room (Live with the eye
+        # on): its addresses and words are not the user's own, and every change asks first (echo)
+        if outside:
+            ctx.extra["echo"] = True
+        else:
+            registry.note_urls(ctx, request)  # addresses the user wrote may be opened even after outside content
+        ctx.extra["request"] = "" if outside else request  # words the user asked for may be searched freely
         if getattr(self, "_receipts_read", None) is None:
             self._receipts_read = set()
         if len(self._receipts_read) > 200:  # only the recent ones
             self._receipts_read.clear()
         ctx.extra["receipts_read"] = self._receipts_read  # receipts read in this conversation (receipt_add may save them)
-        ctx.extra["request_norm"] = registry._norm(request)
+        ctx.extra["request_norm"] = "" if outside else registry._norm(request)
         ctx.extra["agent"] = self
         ctx.extra["lang"] = intents.lang_of(request)
         ctx.extra["cache"] = getattr(self, "tool_cache", None)
@@ -514,7 +520,7 @@ class Agent:
         active = set(allowed) if allowed is not None else router.route(request, self.cfg)
         msgs = [{"role": "system", "content": self._system(profile, active)}]
         msgs += self._window()
-        ctx.extra["echo"] = bool(getattr(self, "_echo", False))
+        ctx.extra["echo"] = bool(getattr(self, "_echo", False)) or outside  # outside: see the start of run
         registry.note_urls(ctx, " ".join(getattr(self, "_echo_urls", ())))
         for k, v in getattr(self, "_inherit", {}).items():  # a specialist keeps the care its caller had (delegate)
             if v:

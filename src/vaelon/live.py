@@ -141,7 +141,9 @@ def screen_jpeg(max_w: int = 1024) -> bytes:
 
 def ask_vaelon(service, request: str, screen: bool, notify) -> str:
     """Run a request through the normal agent (its own job: steps, approvals, files) and return the answer."""
-    jid = service.start(request, spoken=True, screen=screen)
+    # with the eye on, Gemini saw the screen before it wrote this request: a page or a document on it may have
+    # steered it - Vaelon treats the request as outside text (audit 2026-12-04, H3)
+    jid = service.start(request, spoken=True, screen=screen, outside=screen)
     job = service.jobs[jid]
     rev, tool, asked = -1, "", False
     notify({"type": "task", "job": jid, "text": request[:200]})

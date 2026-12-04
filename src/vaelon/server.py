@@ -164,7 +164,7 @@ class Service:
     def open_jobs(self) -> int:
         return sum(1 for j in list(self.jobs.values()) if j.status != "done")
 
-    def start(self, text: str, spoken: bool = False, screen: bool = False) -> str:
+    def start(self, text: str, spoken: bool = False, screen: bool = False, outside: bool = False) -> str:
         from . import company
 
         who = company.user() if company.enabled() else None  # read ONCE: a lock right now must not make it the owner
@@ -232,6 +232,8 @@ class Service:
                     kw = {"spoken": True} if spoken else {}
                     if screen and not guest:
                         kw["screen"] = True
+                    if outside:  # written by Live's cloud model, not typed by the person (live.ask_vaelon)
+                        kw["outside"] = True
                     if hasattr(main, "fork") and guest:
                         twin = main.fork(approver)
                         twin.work_mode(self.work_history.setdefault(who["id"], []),
