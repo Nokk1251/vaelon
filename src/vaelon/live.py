@@ -92,6 +92,8 @@ class CrisisWatch:
 
     def turn(self) -> str | None:
         out = self._check()
+        if not self.sent and self.heard.strip():  # a turn the person spoke in, answered normally: the next crisis
+            self.said.clear()  # message is not "a second one in a row" (the same rule as crisis.after in the chat)
         self.new, self.responding = True, False
         return out
 

@@ -66,6 +66,10 @@ A full audit (2026-12-03/04: three senior reviews of every module, a red team an
 - With the Live voice and screen sharing on, the requests Live passes to Vaelon are treated as outside text (no
   quick writing answers; changes ask first). File names in folder listings are fenced as data.
 - An unreadable contacts file is never replaced by an almost empty one.
+- A second review of these fixes (2026-12-09) closed what they missed: a Live request with screen sharing on no
+  longer teaches the profile (a name or a city on the screen went in without asking); a page read from the 5-minute
+  cache counts as a read page for the link budget, like a fresh one; the bank statement upload in the app follows
+  the role's file rules like the import tool; the Polish word for password ("hasło") marks a secret file name.
 ### Changed
 - **New home page and navigation**: a calm home screen with today's calendar and money at a glance, big section
   buttons and a menu that stays out of the way until needed. Money sections (Paying, Getting paid, Planning, Business), the
@@ -87,7 +91,13 @@ A full audit (2026-12-03/04: three senior reviews of every module, a red team an
   matter with Windows line ends keeps its place.
 - A double click on Invoice for a deal can no longer issue two invoices.
 - Undo no longer throws away a change made after it by a colleague, another task or the bank import - it says so
-  and leaves the data as it is.
+  and leaves the data as it is. This now covers invoices too: undoing "invoice 1 paid" keeps the payment of invoice 2
+  recorded after it, and refuses when the same invoice was changed since.
+- "Can you make the stroke thicker" and other design sentences with "stroke" no longer get the emergency note; a
+  person having a stroke still does.
+- Crisis messages: in the Live voice the short "I'm still here" comes only right after a safe answer, as in the chat;
+  the Bulgarian and German answers name the 988 line like the English ones; `vaelon run --agent` gives the same
+  safe answer first.
 - A bank statement no longer counts a bill you had marked paid by hand a second time.
 - Repeating bills on the 29th-31st, the next bill of a demo series, very long nested error texts, a month like
   2026-13, and long tool results that pushed your question out of the model's view.

@@ -54,7 +54,7 @@ SECRET_NAME = re.compile(
     r"|aws[ _-]?(access|secret|keys?|credentials?)|mnemonic|wallet|keystore|keychain|bitwarden|1password|lastpass|keepass(xc)?|dashlane|nordpass|enpass|authy"
     r"|authenticator|парол\w*"
     # other languages and plain words for the same thing (audit 2026-12-04, red team R-5)
-    r"|kennw\w*|passw[oö]rt\w*|contrase\w*|mot de passe|wachtw\w*|hasl[oa]\w*|heslo\w*|senhas?|l[oö]senord\w*"
+    r"|kennw\w*|passw[oö]rt\w*|contrase\w*|mot de passe|wachtw\w*|has[lł][oa]\w*|heslo\w*|senhas?|l[oö]senord\w*"
     r"|salasana\w*|jelsz\w*|creds|logins|login (details|data|info)|pins|pin (codes?|numbers?)|пин ?код\w*)(?![a-z])")
 # a password label: whatever follows on the line is hidden
 LABELLED_SECRET = re.compile(

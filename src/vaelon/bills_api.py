@@ -71,13 +71,11 @@ def _with_size(answer: dict) -> dict:
 def act(cfg, data: dict) -> tuple[bool, dict]:
     """add / paid / unpaid / delete / invoice / invoice_paid / invoice_unpaid / invoice_void / profile / export."""
     from .registry_ctx import ctx_for
-    from .security import undo
-
     action = data.get("action")
     before = B.snapshot()
 
     def done(label: str, **extra) -> tuple[bool, dict]:
-        undo.push(label, lambda: B.restore_all(before), B.state)
+        B.push_undo(label, before)
         return True, {"ok": True, **extra}
 
     try:

@@ -202,6 +202,46 @@ class InTheAgent(unittest.TestCase):
         self.assertIsNone(w3.turn())
         self.assertIsNone(w3.you("hello"))  # a new turn, not answered yet
 
+    def test_live_second_in_a_row_only_right_after(self):
+        # second review 2026-12-09: the short "still here" only right after a safe answer, as in the chat
+        from vaelon import live
+
+        phrase = SELF["en"][0]
+        w = live.CrisisWatch()
+        w.you(phrase)
+        self.assertEqual(w.model(), texts.T["crisis.self.spoken"]["en"])
+        w.turn()
+        w.you(phrase)  # straight after: the short answer
+        self.assertEqual(w.model(), texts.T["crisis.again"]["en"])
+        w.turn()
+        w.you(EVERYDAY[0])  # a normal turn in between
+        w.model()
+        w.turn()
+        w.you(phrase)
+        self.assertEqual(w.model(), texts.T["crisis.self.spoken"]["en"])  # the full spoken answer again
+
+    def test_every_language_gives_the_same_numbers(self):
+        import re as _re
+
+        for key in [k for k in texts.T if k.startswith("crisis.")]:
+            want = set(_re.findall(r"\b(?:112|911|988)\b|findahelpline\.com", texts.T[key]["en"]))
+            for lang in ("bg", "de"):
+                have = set(_re.findall(r"\b(?:112|911|988)\b|findahelpline\.com", texts.T[key][lang]))
+                self.assertEqual(have, want, (key, lang))
+
+    def test_the_command_line_specialist_gets_the_safe_answer_too(self):
+        import io
+        from contextlib import redirect_stdout
+        from types import SimpleNamespace
+
+        from vaelon import cli
+
+        buf = io.StringIO()
+        with mock.patch.object(cli, "_agent", side_effect=AssertionError("the model must not be asked")), \
+                redirect_stdout(buf):
+            cli.cmd_run(SimpleNamespace(text=[SELF["en"][0]], agent="coder"), None)
+        self.assertEqual(buf.getvalue().strip(), texts.T["crisis.self"]["en"])
+
 
 if __name__ == "__main__":
     unittest.main()

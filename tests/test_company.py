@@ -113,8 +113,10 @@ class Mode(unittest.TestCase):
         with self.assertRaises(ValueError):
             company.add_user("Short", "member", "12", [self.acme["id"]])
         raw = (config.HOME / company.FILE).read_text("utf-8")
-        self.assertNotIn("2222", raw)
-        self.assertNotIn("Ann", raw)  # the whole file is sealed
+        # the whole file is sealed: no plain JSON at all (a bare "Ann" can turn up by chance in the random
+        # ciphertext - CI failed once on 2026-12-04 - but a quote is not in the base64 alphabet)
+        self.assertTrue(raw.startswith("enc1:"), raw[:20])
+        self.assertNotIn('"', raw)
 
     def test_journal_records_and_notices_tampering(self):
         company.switch(self.acme["id"])
@@ -135,10 +137,12 @@ class Mode(unittest.TestCase):
         self.assertIn("line 2", what)
 
     def test_reminders_cover_every_company(self):
+        # cleared BEFORE the bill exists: the Api tests' server leaves the reminder thread running (reminders.watch),
+        # and it may fire this reminder first - clearing after it made the test fail now and then
+        caught.clear()
         company.switch(self.acme["id"])
         B.add_bill("Acme rent", 90000, "EUR", T + timedelta(days=1), remind=3)
         company.switch(company.PERSONAL)
-        caught.clear()
         company.system(True)
         try:
             for d in company.all_dirs():

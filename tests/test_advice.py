@@ -43,7 +43,14 @@ NONE = ["what is the weather tomorrow", "write a poem about autumn", "remind me 
         "the SVG path has stroke and fill", "my server had a heart attack", "inheritance from my base class",
         "fix the illegal instruction crash", "can you diagnose why my build fails", "investment in unit tests",
         "invest time in the docs", "дозареждане на страницата", "глобален ключ в конфигурацията",
-        "разводка на кабелите", "Illegal argument in Java"]
+        "разводка на кабелите", "Illegal argument in Java",
+        # found by the second review of 2026-12-09: a pronoun is not a person HAVING a stroke
+        "can you make the stroke thicker", "I want a 2px stroke around the logo", "you should add a stroke to the SVG",
+        "they had a stroke of luck", "we use a dashed stroke on the chart", "you have a stroke around the logo",
+        "I have a stroke width of 2 on the icon", "we have a stroke on hover"]
+STROKES = ["my dad is having a stroke", "I think I had a stroke", "my mum had a mild stroke last night",
+           "he has had a stroke", "signs of a stroke", "I think I have a stroke", "my father got a stroke",
+           "my grandma might have a stroke"]
 
 
 class Detect(unittest.TestCase):
@@ -55,6 +62,10 @@ class Detect(unittest.TestCase):
     def test_ordinary_requests_get_no_reminder(self):
         for q in NONE:
             self.assertEqual(advice.kinds(q), [], q)
+
+    def test_a_person_having_a_stroke_is_urgent(self):
+        for q in STROKES:
+            self.assertEqual(advice.kinds(q), ["urgent"], q)
 
     def test_urgent_replaces_the_general_health_note(self):
         self.assertEqual(advice.kinds("Chest pain after taking my medication"), ["urgent"])

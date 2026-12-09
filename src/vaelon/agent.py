@@ -426,7 +426,7 @@ class Agent:
                 self._turn_done(request, safe)  # kept only in the normal (encrypted) conversation
                 audit.log("fastpath", text="(crisis answer)")  # the person's words do not go into the audit log
                 return safe
-        if not profile and self.persist:
+        if not profile and self.persist and not outside:  # (Live with the eye on: the words may come from the screen)
             try:  # self-learning about the user: name, city, work, likes (encrypted profile)
                 for key in _profile_mod.observe(request):
                     if on_event:

@@ -323,6 +323,37 @@ class Tools(unittest.TestCase):
         self.assertNotIn("Water", [b["vendor"] for b in B.load()["bills"]])
         self.assertEqual(len(B.load()["invoices"]), 1)  # the invoice itself stays (void it to take it back)
 
+    def test_undo_keeps_an_invoice_paid_by_someone_else(self):
+        # second review 2026-12-09: state() does not look at invoices, so the undo of "invoice 1 paid" also took back
+        # the payment of invoice 2 that a colleague or the bank import recorded after it
+        while undo.pending():
+            undo.undo()
+        me()
+        self.run_tool("invoice_create", {"client": "Acme Ltd", "items": "Design | 1 | 100"})
+        self.run_tool("invoice_create", {"client": "Beta Ltd", "items": "Design | 1 | 200"})
+        one, two = B.load()["invoices"]
+        self.run_tool("invoice_paid", {"invoice": one["number"]})
+        B.update_invoice(two["id"], status="paid", paid_on="2026-12-09")  # someone else, after the action
+        out = undo.undo()
+        self.assertTrue(out.startswith("Undone"), out)
+        status = {i["number"]: i["status"] for i in B.load()["invoices"]}
+        self.assertEqual(status[two["number"]], "paid")  # their change stays
+        self.assertNotEqual(status[one["number"]], "paid")  # this action was taken back
+
+    def test_undo_refuses_when_the_same_invoice_changed_since(self):
+        while undo.pending():
+            undo.undo()
+        me()
+        self.run_tool("invoice_create", {"client": "Acme Ltd", "items": "Design | 1 | 100"})
+        one = B.load()["invoices"][0]
+        self.run_tool("invoice_paid", {"invoice": one["number"]})
+        B.update_invoice(one["id"], paid_on="2026-12-01")  # someone corrected the payment date after the action
+        out = undo.undo()
+        self.assertTrue(out.startswith("Could not undo"), out)
+        self.assertIn(one["number"], out)
+        now = B.load()["invoices"][0]
+        self.assertEqual((now["status"], now["paid_on"]), ("paid", "2026-12-01"))  # nothing was thrown away
+
     def test_add_pay_update_delete(self):
         due = (date.today() + timedelta(days=5)).strftime("%d.%m")
         out = self.run_tool("bill_add", {"vendor": "Rent", "amount": "400 EUR", "due": due, "repeat": "monthly"})

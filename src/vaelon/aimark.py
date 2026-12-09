@@ -1,15 +1,16 @@
 """Marks on what Vaelon's AI makes (EU AI Act, article 50(2), applicable from 2 August 2026).
 
 Article 50(2) asks the provider of an AI system that generates text or audio to mark the output "in a machine-readable
-format" so it can be detected as AI-generated. Vaelon marks every file its AI writes (create_document, the research
-report, create_spreadsheet, create_presentation, create_audio):
+format" so it can be detected as AI-generated. Vaelon marks the files its create tools make (create_document, the
+research report, create_spreadsheet, create_presentation, create_audio); files written with the file and code tools,
+invoices, exports and messages are not marked (see README):
 
 - machine-readable, in English (one fixed form tools can search for):
   * Word / Excel / PowerPoint: the document's own properties (author, comments, keywords, category) plus custom
     properties `AIGenerated`, `DigitalSourceType` and `Generator` (docProps/custom.xml);
   * PDF: the info dictionary (creator, producer, subject, keywords) plus XMP metadata with the IPTC digital source type;
   * WAV: a RIFF LIST/INFO chunk (ISFT software, ICMT comment, IKEY keywords);
-  * Markdown: an HTML comment on the first line (invisible when rendered);
+  * Markdown: an HTML comment at the top, after the front matter if there is one (invisible when rendered);
 - visible, in the interface language: one short line ("Created with Vaelon, an AI assistant.") where it fits - the
   footer of a Word file, the end of a PDF / Markdown / text file, the subtitle row of a sheet, the cover of a deck.
 

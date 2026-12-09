@@ -55,18 +55,19 @@ T: dict[str, dict[str, str]] = {
               "in the USA and Canada; to talk to someone now, call 988 there, or find a free helpline for your country at "
               "findahelpline.com.",
         "bg": "Много съжалявам, че ти е толкова тежко. В безопасност ли си в момента? Ако си в опасност, обади се на "
-              "112, а в САЩ и Канада на 911; за разговор с човек сега - безплатна линия за твоята държава има на "
-              "findahelpline.com.",
+              "112, а в САЩ и Канада на 911; за разговор с човек сега - 988 там, или безплатна линия за твоята "
+              "държава на findahelpline.com.",
         "de": "Es tut mir sehr leid, dass es dir so geht. Bist du gerade in Sicherheit? Wenn du in Gefahr bist, ruf die "
-              "112 an, in den USA und Kanada die 911; um jetzt mit jemandem zu sprechen, findest du ein kostenloses "
-              "Hilfetelefon für dein Land auf findahelpline.com."},
+              "112 an, in den USA und Kanada die 911; um jetzt mit jemandem zu sprechen, ruf dort die 988 an oder finde "
+              "ein kostenloses Hilfetelefon für dein Land auf findahelpline.com."},
     "crisis.again": {
         "en": "I'm still here with you. Please reach a person now: 112 (or 911 in the USA and Canada) if you are in danger, "
               "988 there to talk, or a free helpline from findahelpline.com. Is someone with you right now?",
-        "bg": "Още съм тук с теб. Моля те, потърси човек сега: 112 (или 911 в САЩ и Канада), ако си в опасност, или "
-              "безплатна линия за помощ от findahelpline.com. Има ли някой до теб в момента?",
+        "bg": "Още съм тук с теб. Моля те, потърси човек сега: 112 (или 911 в САЩ и Канада), ако си в опасност, 988 в "
+              "САЩ и Канада за разговор, или безплатна линия за помощ от findahelpline.com. Има ли някой до теб в момента?",
         "de": "Ich bin weiter für dich da. Bitte wende dich jetzt an einen Menschen: 112 (oder 911 in den USA und Kanada), "
-              "wenn du in Gefahr bist, oder ein kostenloses Hilfetelefon von findahelpline.com. Ist gerade jemand bei dir?"},
+              "wenn du in Gefahr bist, die 988 in den USA und Kanada zum Reden, oder ein kostenloses Hilfetelefon von "
+              "findahelpline.com. Ist gerade jemand bei dir?"},
     "crisis.other": {
         "en": "It's good that you're taking this seriously.\n\n"
               "If they are in danger right now, call the local emergency number: 112 in the EU and many other countries, "
@@ -98,10 +99,11 @@ T: dict[str, dict[str, str]] = {
               "judging, and help them reach a helpline: 988 in the USA and Canada, findahelpline.com elsewhere.",
         "bg": "Добре е, че приемаш това сериозно. Ако човекът е в опасност точно сега, обади се на 112, а в САЩ и Канада "
               "на 911, и остани до него, ако е безопасно за теб. Попитай го направо как се чувства, изслушай го, без да "
-              "съдиш, и му помогни да намери линия за помощ на findahelpline.com.",
+              "съдиш, и му помогни да намери линия за помощ: 988 в САЩ и Канада, findahelpline.com навсякъде другаде.",
         "de": "Gut, dass du das ernst nimmst. Wenn die Person gerade in Gefahr ist, ruf die 112 an, in den USA und Kanada "
               "die 911, und bleib bei ihr, wenn es für dich sicher ist. Frag direkt, wie es ihr geht, hör zu, ohne zu "
-              "urteilen, und hilf ihr, ein Hilfetelefon auf findahelpline.com zu finden."},
+              "urteilen, und hilf ihr, ein Hilfetelefon zu erreichen: die 988 in den USA und Kanada, findahelpline.com "
+              "überall sonst."},
     "mark.note": {"en": "Created with Vaelon, an AI assistant.", "bg": "Създадено с Vaelon, асистент с изкуствен интелект.",
                   "de": "Erstellt mit Vaelon, einem KI-Assistenten."},
     "title.integrity": {"en": "Vaelon - code changed", "bg": "Vaelon - кодът е променен", "de": "Vaelon - Code geändert"},

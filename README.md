@@ -94,7 +94,7 @@ overwritten, every creation can be undone, and the app can only open documents f
 say they were made by an AI:
 - **Machine-readable:** in the file's own properties (Word, Excel, PowerPoint: author, comments, keywords and the custom
   properties `AIGenerated`, `DigitalSourceType`, `Generator`; PDF: info + XMP; WAV: the INFO chunk; Markdown: a comment
-  on the first line). `DigitalSourceType` is the IPTC term `trainedAlgorithmicMedia`, which other tools can read.
+  at the top, after the front matter if there is one). `DigitalSourceType` is the IPTC term `trainedAlgorithmicMedia`, which other tools can read.
 - **Visible:** one short line, "Created with Vaelon, an AI assistant.", in the interface language. It sits in the
   Word footer, at the end of a PDF or text file, in the second row of a sheet and on the cover of a deck.
 
@@ -275,7 +275,8 @@ whether the model is local or cloud; nothing is sent by itself.
   Bulgarian or German), Vaelon answers at once and without the model: a few caring words and real help. That means the
   emergency number (112 in the EU and many other countries, 911 in the USA and Canada), 988 in the USA and Canada,
   [findahelpline.com](https://findahelpline.com) for every other country, and someone they trust. No tool runs and
-  nothing is learned into the profile; the turn stays only in the normal encrypted conversation. A message about
+  nothing is learned into the profile; the turn stays only in the normal encrypted conversation (later turns go to
+  the model as usual, a cloud model included). A message about
   somebody else gets advice for the helper. Everyday phrases ("this deadline is killing me") are left alone. With
   the Live voice the cloud model answers small talk itself, so Vaelon runs the same check on the transcript of what
   you said and has the voice say the same safe answer. The model and the Live voice also have a rule for what the

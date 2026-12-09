@@ -449,6 +449,12 @@ ERRORS: dict[str, tuple[str, str]] = {
     "say the amount, e.g. '2000 EUR'": ("кажи сумата, напр. „2000 EUR“", "nenn den Betrag, z. B. „2000 EUR“"),
     "your role may not read that file": ("ролята ти не позволява да четеш този файл",
                                          "deine Rolle darf diese Datei nicht lesen"),
+    "invoice {number} changed after this action - undoing it now would also take back that change. Change it back by "
+    "hand.": (
+        "фактура {number} е променена след това действие - отмяната сега би върнала и тази промяна. Върни я на ръка.",
+        "Ausgangsrechnung {number} wurde nach dieser Aktion geändert - das Rückgängigmachen würde auch diese Änderung "
+        "zurücknehmen. Ändere es von Hand zurück."),
+    "Could not undo: {why}": ("Отмяната не е възможна: {why}", "Rückgängig machen nicht möglich: {why}"),
     "the data changed after '{label}' - undoing it now would also take back that change. Change it back by hand.": (
         "данните са променени след „{label}“ - отмяната сега би върнала и тази промяна. Върни го на ръка.",
         "die Daten wurden nach „{label}“ geändert - das Rückgängigmachen würde auch diese Änderung zurücknehmen. "
