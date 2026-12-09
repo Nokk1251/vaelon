@@ -49,7 +49,11 @@ _PATTERNS = {
     "urgent": [
         rf"chest\s+(?:pain|hurts|feels\s+tight|tightness)|pain\s+in\s+my\s+chest|my\s+chest\s+(?:hurts|is\s+tight)|"
         rf"can{_A}?t\s+breathe|cannot\s+breathe|(?:trouble|hard|struggling\s+to|difficulty)\s+breath(?:e|ing)|"
-        rf"short(?:ness)?\s+of\s+breath|{_WHO}(?:a\s+)?(?:heart\s+attack|stroke\b)|(?:during|in\s+case\s+of)\s+a\s+"
+        rf"short(?:ness)?\s+of\s+breath|{_WHO}(?:a\s+)?heart\s+attack|"
+        # "stroke" is also a line in a drawing ("can you make the stroke thicker"): a person HAVING one
+        rf"{_WHO}(?:have|had|has|having|got|gets|getting|suffered|suffering)\s+(?:a\s+)?"
+        rf"(?:(?:mild|minor|small|major)\s+)?stroke\b(?!\s+(?:of|on|around|to|width|color|colour)\b)|"
+        rf"(?:during|in\s+case\s+of)\s+a\s+"
         rf"(?:heart\s+attack|stroke\b)|(?:signs|symptoms)\s+of\s+a\s+heart\s+attack|heart\s+attack\s+(?:symptoms|signs)|"
         rf"stroke\s+symptoms|"
         rf"signs\s+of\s+(?:a\s+)?stroke|face\s+(?:is\s+)?drooping|(?:is|was)\s+unconscious|passed\s+out|"

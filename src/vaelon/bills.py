@@ -119,20 +119,50 @@ def state() -> dict:
     return {"bills": data.get("bills", []), "me": data.get("me", {})}
 
 
-def restore_all(data: dict) -> None:
+def restore_all(data: dict, after: dict | None = None) -> None:
     """Undo: the bills and the business details go back to the snapshot - but an invoice is NEVER taken back (the
     numbering must stay unbroken and a number is never issued twice): invoices made since are kept, the counter only
-    moves forward. Taking back an invoice means voiding it."""
+    moves forward. Taking back an invoice means voiding it.
+
+    `after` = the data right after the action (push_undo keeps it). `state()` does not look at invoices, so an
+    invoice is compared here, one by one: changed since the action by someone else (a colleague, the bank import)
+    and not by this action -> their version stays; changed by this action AND since -> the undo is refused (Stale)
+    instead of throwing their change away (second review 2026-12-09)."""
+    from .security.undo import Stale, calm
+
     with _lock:
         now = load(strict=True)
         data = json.loads(json.dumps(data))
         have = {i["id"] for i in data.get("invoices", [])}
         data["invoices"] = data.get("invoices", []) + [i for i in now.get("invoices", []) if i["id"] not in have]
         current = {i["id"]: i for i in now.get("invoices", [])}
-        data["invoices"] = [current.get(i["id"], i) if i.get("status") == "void" or current.get(i["id"], {}).get("status") == "void"
-                            else i for i in data["invoices"]]
+        later = None if after is None else {i["id"]: i for i in after.get("invoices", [])}
+        kept = []
+        for i in data["invoices"]:
+            cur = current.get(i["id"])
+            if cur is None:
+                kept.append(i)
+            elif i.get("status") == "void" or cur.get("status") == "void":
+                kept.append(cur)  # a void invoice stays void
+            elif later is not None and i["id"] in have and i["id"] in later and calm(cur) != calm(later[i["id"]]):
+                # (an invoice made by this action or later is kept as it is now anyway: never taken back)
+                if calm(i) != calm(later[i["id"]]) and calm(cur) != calm(i):  # (already back as it was: no conflict)
+                    raise Stale(f"invoice {cur.get('number')} changed after this action - undoing it now would also "
+                                "take back that change. Change it back by hand.")
+                kept.append(cur)  # this action did not touch it: the later change stays
+            else:
+                kept.append(i)
+        data["invoices"] = kept
         data["next"] = max(int(data.get("next") or 1), int(now.get("next") or 1))
         _store(data)
+
+
+def push_undo(label: str, before: dict) -> None:
+    """Register the undo of an action that changed the bills file (call it right AFTER the action)."""
+    from .security import undo
+
+    after = snapshot()
+    undo.push(label, lambda: restore_all(before, after), state)
 
 
 # ---------------------------------------------------------------- money

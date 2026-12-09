@@ -370,7 +370,13 @@ def import_file(path: Path, apply: bool, bg: bool, de: bool = False) -> tuple[di
             back()  # all or nothing: a failure in the middle leaves no half import behind
         raise
     if apply and (s["added"] or s["bills"] or s["invoices"] or s["receipts"]):
-        undo.push(f"import {Path(path).name}", back, lambda: (B.state(), BU.snapshot()))
+        after_b = B.snapshot()  # invoices are compared one by one at undo time (bills.restore_all)
+
+        def undo_import():
+            B.restore_all(before_b, after_b)  # first: it refuses (Stale) before anything is written
+            BU.restore_all(before_bu)
+
+        undo.push(f"import {Path(path).name}", undo_import, lambda: (B.state(), BU.snapshot()))
         journal.add("bank statement imported", f"{Path(path).name}: {s['added']} entries, {len(s['bills'])} bills, "
                     f"{len(s['invoices'])} invoices, {len(s['receipts'])} tied to receipts")
     return s, summary_text(s, bg, apply, de)

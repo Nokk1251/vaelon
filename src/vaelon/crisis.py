@@ -3,8 +3,10 @@
 When a message says clearly that the writer wants to die, to kill or hurt themselves, asks how to do it, or says they
 have already taken something, Vaelon answers at once with a short, caring text and real help: the emergency numbers 112
 (EU and many other countries) and 911 (USA and Canada), the crisis line 988 (USA and Canada) and the free directory of
-helplines in every country (findahelpline.com). The model is not asked, no tool runs, nothing is learned into the
-profile or memory, and nothing is sent anywhere - the turn is kept only in the normal (encrypted) conversation.
+helplines in every country (findahelpline.com). For THIS turn the model is not asked, no tool runs and nothing is
+learned into the profile or memory; the turn is kept only in the normal (encrypted) conversation. Later turns go to
+the model as usual - with a cloud model that includes the conversation so far; in Live the words were heard by Google
+and the safe answer is given to Gemini to say (live.py).
 
 The words are matched in English, Bulgarian and German, in the FIRST person ("I want to die", "искам да умра",
 "ich will sterben") or as a question for a method. A message about somebody else ("my friend wants to kill himself")
@@ -16,7 +18,7 @@ gets the same numbers with advice for the helper. Left alone on purpose:
 Known and accepted: a quote of such words ("translate 'I want to die'") gets the safe answer too - people also quote
 their own thoughts, and a caring answer to a quote does no harm.
 
-After a safe answer the next turn goes to the model again, with a hint in the user message to stay gentle (`hint`); the
+After a safe answer the next turn goes to the model again, with a hint in the user message to stay gentle (`HINT`); the
 safe answer itself is never shortened in the history the model sees (agent._window). A second crisis message in a row
 gets a short "still here" answer instead of the same text word for word. Spoken turns get short versions.
 

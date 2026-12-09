@@ -337,6 +337,8 @@ def execute(ctx: Ctx, name: str, args: dict) -> str:
         if hit and time.time() - hit[0] < ttl:
             if t.untrusted:
                 ctx.tainted = True  # cached outside content is still outside content
+                if name != "web_search":
+                    ctx.extra["page_read"] = True  # a cached page may steer what follows just like a fresh one
             note_urls(ctx, hit[1])  # its links were "seen" the first time too
             if name == "web_search":
                 ctx.extra.setdefault("hit_urls", set()).update(u.rstrip(".,;:!?") for u in URL_RX.findall(hit[1]))

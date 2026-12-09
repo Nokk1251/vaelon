@@ -224,6 +224,14 @@ class RoleFiles(unittest.TestCase):  # R-1 + R-2: a colleague sees only the file
         self.assertIn("ERROR", registry.execute(ctx, "bill_from_file", {"path": str(self.invoice)}))
         self.as_("accountant")
         self.assertTrue(RX.may_read(self.cfg, self.pack))
+        # second review 2026-12-09: the app's statement upload follows the same rule as the bank_import tool
+        from vaelon import budget_api
+        from vaelon.tools.create import out_dir
+
+        stray = out_dir(self.cfg) / "someone else's statement.csv"
+        stray.write_text("date,amount\n2026-12-01,-10\n", "utf-8")
+        ok, out = budget_api.act({"action": "import", "path": str(stray), "preview": True}, self.cfg)
+        self.assertEqual((ok, out.get("error")), (False, "your role may not read that file"))
         self.as_("viewer")
         self.assertTrue(RX.may_read(self.cfg, self.invoice))
         self.assertFalse(RX.may_read(self.cfg, self.pack))
@@ -294,6 +302,18 @@ class RecalledFacts(unittest.TestCase):  # R-3 + M3
         self.assertEqual(len(self.opened), registry.EGRESS_FREE)
         self.assertTrue(asked)
 
+    def test_a_page_from_the_cache_counts_as_a_page_read(self):
+        # second review 2026-12-09: a cached web_fetch tainted the task but did not set page_read
+        c, _ = self.ctx("find a vegan curry recipe")
+        c.extra["cache"] = {}
+        registry.execute(c, "web_fetch", {"url": "https://recipes.example.test/a"})  # fresh: fills the cache
+        d, _ = self.ctx("find a vegan curry recipe")
+        d.extra["cache"] = c.extra["cache"]
+        registry.execute(d, "web_fetch", {"url": "https://recipes.example.test/a"})  # the same page from the cache
+        self.assertEqual(len(self.opened), 1)  # really from the cache
+        self.assertTrue(d.tainted)
+        self.assertTrue(d.extra.get("page_read"))
+
     def test_a_prefix_of_a_given_address_is_not_given(self):
         c, _ = self.ctx("open https://blog.example.test/start-here")
         self.assertFalse(registry._in_request(c, "web_fetch", {"url": "https://blog.example.test/s"}))
@@ -337,6 +357,16 @@ class LiveRequests(unittest.TestCase):  # H3: what Live's cloud model wrote afte
         a.run("what is the weather in Testville", spoken=True, outside=True)
         registry.note_private(a._ctx, "Testville", words=True)  # as if the profile said it
         self.assertEqual(registry._leaks_private(a._ctx, "weather", {"place": "Testville"}), "")
+
+    def test_an_outside_request_teaches_the_profile_nothing(self):
+        # second review 2026-12-09: profile.observe ran before the `outside` check - a page on the screen could make
+        # Gemini say "my name is ..." and it went into the profile without a card
+        from vaelon import profile
+
+        a = self.agent(['{"final": "ok"}'])
+        a.persist = True
+        a.run("I live in Mallorytown and my name is Mallory", spoken=True, outside=True)
+        self.assertNotIn("Mallory", json.dumps(profile.load(), ensure_ascii=False))
 
     def test_the_user_s_own_words_are_unchanged(self):
         a = self.agent(['{"tool": "remember", "args": {"text": "my code is 1234"}}', '{"final": "ok"}'])
@@ -389,7 +419,7 @@ class SecretNames(unittest.TestCase):  # R-5
         for n in ("mypasswords.txt", "MyPasswords.docx", "Passwörter.txt", "contraseñas.txt", "pаsswords.txt",
                   "ｐａｓｓｗｏｒｄｓ.txt", "logins.xlsx", "bank logins.csv",
                   "pass_words.md", "pin codes.txt", "PINs.txt", "creds.txt", "пароли.txt", "Kennwörter.docx",
-                  "notes/old passwords.txt"):
+                  "notes/old passwords.txt", "docs/hasło.txt", "hasła bankowe.docx"):
             self.assertTrue(library._secret_name(n), n)
         for n in ("spinach.txt", "Pinocchio.docx", "login page design.docx", "compass words.txt", "bypass code review.md",
                   "recipes.docx", "Q4 report.xlsx", "passage notes.txt",

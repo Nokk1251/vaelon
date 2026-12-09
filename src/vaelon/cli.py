@@ -36,7 +36,15 @@ def cmd_chat(a, cfg):
 
 
 def cmd_run(a, cfg):
-    print(_agent(cfg).run(" ".join(a.text), profile=a.agent))
+    text = " ".join(a.text)
+    if a.agent:  # Agent.run checks crisis messages only without a profile (a specialist's task comes from the agent)
+        from . import crisis
+
+        safe = crisis.answer(text)  # here the words are the person's own: the same safe answer first (#55)
+        if safe:
+            print(safe)
+            return
+    print(_agent(cfg).run(text, profile=a.agent))
 
 
 def cmd_voice(a, cfg):
