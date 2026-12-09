@@ -492,7 +492,7 @@ code.grow { font-size: 12.5px; word-break: break-all; }
 .scrollbox { max-height: 320px; overflow-y: auto; padding-right: 6px; }
 
 /* conversations */
-.chatrow { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.chatrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 0; }
 .chatrow .keyform { flex: 1; }
 .chatopen { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 9px 12px; cursor: pointer;
   background: none; border: 0; border-radius: 10px; }
@@ -503,6 +503,7 @@ code.grow { font-size: 12.5px; word-break: break-all; }
 .chattools { display: flex; opacity: 0.5; }
 .chatrow:hover .chattools, .chattools:focus-within { opacity: 1; }
 .chatask { display: flex; gap: 6px; }
+.chatask.wide { flex: 1 0 100%; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
 
 /* task inspector */
 .panel.task .panel-title { color: var(--task); display: inline-flex; align-items: center; gap: 9px; }

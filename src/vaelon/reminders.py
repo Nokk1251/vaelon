@@ -324,6 +324,13 @@ def watch(poll_seconds: float = 5.0, cfg=None) -> None:
                 agenda.fire_due()
             except Exception:
                 pass
+            if conf is not None:
+                try:  # attached files older than the owner chose (off by default; at most once an hour)
+                    from . import attachments
+
+                    attachments.auto_clean(conf)
+                except Exception:
+                    pass
             for d in company.all_dirs():  # every company's bills and deals, not only the one that is open
                 try:  # bound to that company and its owner: its PDFs go to its own output folder
                     company.bind(company.owner_id() if company.enabled() else None,

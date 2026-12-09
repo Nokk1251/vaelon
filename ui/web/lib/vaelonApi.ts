@@ -62,7 +62,7 @@ export type Settings = {
   version: string; first_run: boolean; address_as: string; preset: string | null; model: string; local: boolean; ollama_used?: boolean;
   presets: ModelPreset[]; keys: KeyRow[]; tts_engine: string; stt_engine: string; auto_learn: boolean;
   elevenlabs_monthly_chars: number; output_dir: string; stock_sources: string[]; search_sources: string[];
-  update_check?: boolean;
+  update_check?: boolean; attachments_days?: number;
   mcp: { name: string; enabled: boolean; tools: number; trusted: boolean }[];
   comms: { provider: string; smtp_host: string; smtp_port: number; imap_host: string; email_ready: boolean;
     phone_ready: boolean; contacts: number; providers: string[] };
@@ -73,7 +73,8 @@ export type Profile = { name: string; title: string; blurb: string; on: boolean 
 export type FeedbackAnswer = { ok: boolean; error?: string | null; path?: string; mailto?: string };
 export type SettingsChange = Partial<{ address_as: string; provider: string; model: string; tts_engine: string;
   stt_engine: string; auto_learn: boolean; elevenlabs_monthly_chars: number; setup_done: true; mail_provider: string;
-  smtp_host: string; smtp_port: number; imap_host: string; profiles: string[]; update_check: boolean; ui_lang: string }>;
+  smtp_host: string; smtp_port: number; imap_host: string; profiles: string[]; update_check: boolean; ui_lang: string;
+  attachments_days: number }>;
 /** Cash flow (issue #42): amounts in cents of `currency`; balance null = the user has not given one. */
 export type CashFlow = { currency: string; days: number; today: string; balance: number | null; balance_on: string;
   weeks: { from: string; to: string; in: number; out: number; net: number; balance: number }[];
@@ -172,8 +173,16 @@ export type BillsAnswer = { ok: boolean; error?: string | null; path?: string; k
 
 export type ChatRow = { id: string; title: string; updated: number; count: number; current: boolean };
 export type ChatMessage = { role: "user" | "assistant"; content: string };
+/** Files attached in the app (issue #58): ordinary copies in <output>/Attachments (and each company's). `where` is the
+ *  folder relative to the output folder; `days` = the automatic cleanup (0 = off). */
+export type AttachedFile = { path: string; name: string; where: string; kb: number; modified: number; openable: boolean;
+  in_use: boolean };
+export type AttachedFiles = { files: AttachedFile[]; count: number; kb: number; folders: string[]; days: number;
+  older: Record<string, number>; records_unread: boolean; unmarked: { path: string; count: number; auto: number }[];
+  kept: number };
 /** error_en: the core's English reason when `error` was translated into the interface language (for checks). */
-export type ChatsAnswer = { ok: boolean; error?: string | null; error_en?: string; chats: ChatRow[]; current: string; messages: ChatMessage[] };
+export type ChatsAnswer = { ok: boolean; error?: string | null; error_en?: string; chats: ChatRow[]; current: string; messages: ChatMessage[];
+  files_deleted?: number; files_kept?: number };
 
 export type PullStatus = { ok?: boolean; running: boolean; model: string; status: string; completed: number; total: number;
   percent: number; error: string; done: boolean };
@@ -374,9 +383,26 @@ export class VaelonApi {
     return (await this.req<{ messages: ChatMessage[] }>("GET", `/chats/${encodeURIComponent(id)}`)).messages;
   }
 
-  /** new / open / delete / rename. Switching is refused while tasks are running. */
-  chatAction(action: "new" | "open" | "delete" | "rename", id?: string, title?: string): Promise<ChatsAnswer> {
-    return this.ask("/chats", { action, id, title });
+  /** new / open / delete / rename. Switching is refused while tasks are running. `files`: deleting a conversation also
+   *  deletes the files attached in it that no other conversation names. */
+  chatAction(action: "new" | "open" | "delete" | "rename", id?: string, title?: string, files = false): Promise<ChatsAnswer> {
+    return this.ask("/chats", files ? { action, id, title, files: true } : { action, id, title });
+  }
+
+  /** The files attached in one conversation that deleting it could also delete (nothing is changed). */
+  chatFiles(id: string): Promise<{ ok: boolean; error?: string | null; files?: { name: string; kb: number }[] }> {
+    return this.ask("/chats", { action: "files", id });
+  }
+
+  /** Settings > Memory and folders > Attached files. */
+  attachments(): Promise<AttachedFiles> {
+    return this.req("GET", "/attachments");
+  }
+
+  /** delete (these paths) / clear (all, or `days` > 0: those older than that). Only attached files are ever removed. */
+  attachmentsAct(body: { action: "delete"; paths: string[] } | { action: "clear"; days: number } | { action: "adopt"; path: string }): Promise<
+    Partial<AttachedFiles> & { ok: boolean; error?: string | null; deleted?: number; refused?: number }> {
+    return this.ask("/attachments", body);
   }
 
   models(): Promise<{ models: string[]; error: string | null }> {

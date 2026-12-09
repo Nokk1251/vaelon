@@ -112,6 +112,36 @@ def cmd_skills(a, cfg):
         print(f"- {s.name}: {s.description}  (triggers: {', '.join(s.triggers)})")
 
 
+def _wipe_attachments(cfg, ask=None) -> int:
+    """Files you attached are ordinary copies outside ~/.vaelon: name them, and in a terminal offer to delete them."""
+    from . import attachments
+
+    seen = attachments.listing(cfg)
+    for f in seen["unmarked"]:  # not shown as Vaelon's yet: named, never deleted from here
+        print(f"Attached files may also be in {f['path']} (not marked as Vaelon's folder - see Settings > Memory and folders).")
+    if not seen["count"]:
+        return 0
+    print(f"{seen['count']} attached file(s), {seen['kb']} KB, are kept as ordinary files in:")
+    for f in seen["folders"]:
+        print(f"  {f}")
+    if ask is None:
+        if not sys.stdin.isatty():
+            print("Delete them in the app (Settings > Memory and folders) or run this command in a terminal.")
+            return 0
+        ask = input
+    if ask("Delete them too? [y/N] ").strip().lower() not in ("y", "yes"):
+        print("kept")
+        return 0
+    try:
+        n = attachments.clean(cfg, 0, how="cli")
+    except ValueError as e:
+        print(e)
+        return 0
+    kept = seen["kept"]
+    print(f"{n} attached file(s) deleted" + (f"; {kept} kept because a bill or an expense uses it" if kept else ""))
+    return n
+
+
 def cmd_memory(a, cfg):
     from .memory import Memory
 
@@ -123,6 +153,7 @@ def cmd_memory(a, cfg):
         profile.wipe()
         conversation.wipe()
         print("memory, profile and every conversation wiped")
+        _wipe_attachments(cfg)
     elif a.action == "search":
         for i, t in m.search(" ".join(a.text)):
             print(f"#{i}: {t}")

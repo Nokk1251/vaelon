@@ -2,6 +2,18 @@
 
 ## Unreleased
 ### Added
+- **Attached files can be seen and deleted** (issue #58): Settings > Memory and folders > Attached files lists the
+  copies of every file attached in the app (personal, each company's, colleagues'), opens them and deletes one, all or
+  those older than N days; an optional automatic cleanup deletes them after 7, 30, 90 or 365 days (off by default;
+  turning it on says how many files go now and asks first; then it runs at start and hourly, never while a task
+  runs). Deleting a conversation offers to delete the files attached in it (those no other conversation names);
+  `vaelon memory wipe` names them and asks. Only regular files inside Vaelon's own Attachments folders are ever
+  deleted - never links, junctions, folders, network paths or anything else. A folder counts as Vaelon's in the
+  default `Documents/Vaelon` (a company's only if that company exists) or, for another output folder, once Vaelon has
+  saved an attachment into it while it was new or empty (it leaves a `.vaelon-attachments` note) or the owner said so
+  in Settings; a link or junction in its place is refused. A file that a bill, an expense, an invoice or a quote uses
+  (e.g. a bill added from an attached PDF) is kept, and nothing is deleted when those records cannot be read.
+  Colleagues in company mode cannot list or delete them.
 - **Interface in English, Bulgarian or German** (Settings > Look and sound > Interface language). The menus, the Help
   page, the examples menu, the notifications, the error messages of the forms, the longer texts of the screens (bank
   import preview, accountant's pack, recurring invoices, skipped library files) and amounts on screen follow it.

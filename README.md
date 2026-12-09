@@ -124,6 +124,12 @@ docx, xlsx, pptx, txt, csv ...). Vaelon looks at the picture or reads the docume
 - With a **cloud** model the picture or document text goes to that same provider. On Groq the vision model
   `qwen/qwen3.8-27b` is used automatically (`vaelon config vision_cloud_model <name>` to change it).
 - Vaelon never invents the content of a file or picture it was not shown - it asks for it.
+- Each attached file is kept as an ordinary, unencrypted copy in `Documents/Vaelon/Attachments` (in company mode
+  each company has its own) so the tools can read it. Settings > **Memory and folders** > **Attached files** lists
+  them, opens or deletes them - one, all, or those older than N days - and can delete them automatically after 7, 30,
+  90 or 365 days (off by default). Deleting a conversation offers to delete the files attached in it;
+  `vaelon memory wipe` names them and asks. Only files inside Vaelon's Attachments folders are ever deleted this way,
+  and never a file that a bill, an expense, an invoice or a quote uses.
 
 ## Ask your folder
 Settings > **Memory and folders**: add a folder (inside the folders Vaelon may use) and ask about what is in it - "When does
