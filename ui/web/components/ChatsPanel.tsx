@@ -23,6 +23,8 @@ export default function ChatsPanel(props: { token: string; lang: Lang; onClose: 
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [files, setFiles] = useState<{ id: string; names: string[] } | null>(null); // the chat's own attached files (#58)
+  const [withFiles, setWithFiles] = useState(false); // "also delete them": off until the user ticks it
 
   useEffect(() => {
     new VaelonApi(token)
@@ -41,9 +43,10 @@ export default function ChatsPanel(props: { token: string; lang: Lang; onClose: 
     setBusy(true);
     try {
       const was = rows?.find((r) => r.current)?.id;
-      const r = await new VaelonApi(token).chatAction(action, id, title);
+      const r = await new VaelonApi(token).chatAction(action, id, title, action === "delete" && withFiles && files?.id === id);
       if (!r.ok) onNote((r.error_en ?? r.error) === "wait for the running tasks to finish first" ? t.chatBusy : r.error || t.chatsFail);
       else {
+        if (r.files_kept) onNote(t.chatFilesKept.replace("{n}", String(r.files_kept)));
         setRows(r.chats);
         if (r.current !== was || action === "new") {
           onShow(r.messages, action === "new");
@@ -55,7 +58,20 @@ export default function ChatsPanel(props: { token: string; lang: Lang; onClose: 
     }
     setEditing(null);
     setConfirm(null);
+    setFiles(null);
+    setWithFiles(false);
     setBusy(false);
+  };
+
+  /** "Delete?" for one chat: also ask the core which attached files only this chat names. */
+  const askDelete = (id: string) => {
+    setConfirm(id);
+    setFiles(null);
+    setWithFiles(false);
+    new VaelonApi(token)
+      .chatFiles(id)
+      .then((r) => setFiles({ id, names: (r.files ?? []).map((f) => f.name) }))
+      .catch(() => undefined); // no answer: the chat can still be deleted, its files stay
   };
 
   return (
@@ -98,11 +114,20 @@ export default function ChatsPanel(props: { token: string; lang: Lang; onClose: 
                 </button>
               )}
               {confirm === c.id ? (
-                <span className="chatask">
+                <span className={`chatask ${files?.id === c.id && files.names.length > 0 ? "wide" : ""}`}>
+                  {files?.id === c.id && files.names.length > 0 && (
+                    <label className="check small" title={files.names.join("\n")}>
+                      <input type="checkbox" checked={withFiles} onChange={(e) => setWithFiles(e.target.checked)} />
+                      <span>
+                        {t.chatDeleteFiles.replace("{n}", String(files.names.length))}: {files.names.slice(0, 3).join(", ")}
+                        {files.names.length > 3 ? ", …" : ""}
+                      </span>
+                    </label>
+                  )}
                   <button type="button" className="btn" disabled={busy} onClick={() => void act("delete", c.id)}>
                     {t.chatDelete}
                   </button>
-                  <button type="button" className="btn ghost" onClick={() => setConfirm(null)}>
+                  <button type="button" className="btn ghost" onClick={() => { setConfirm(null); setFiles(null); setWithFiles(false); }}>
                     {t.chatKeep}
                   </button>
                 </span>
@@ -118,7 +143,7 @@ export default function ChatsPanel(props: { token: string; lang: Lang; onClose: 
                       ✎
                     </button>
                     <button type="button" className="x" title={t.chatDelete} aria-label={`${t.chatDelete}: ${c.title || t.chatUntitled}`}
-                      onClick={() => setConfirm(c.id)}>
+                      onClick={() => askDelete(c.id)}>
                       🗑
                     </button>
                   </span>

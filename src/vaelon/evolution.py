@@ -40,7 +40,8 @@ PROTECTED_FILES = {"evolution.py", "tools/registry.py", "server.py", "config.py"
                    "crisis.py", "advice.py",  # the safe answer to crisis messages (#55), not advice (#57)
                    # where keys, the screen and speech leave the computer (audit 2026-12-04)
                    "llm.py", "tools/perception.py", "stt.py", "speed.py", "tools/github.py", "intents.py",
-                   "receipts.py", "library.py"}
+                   "receipts.py", "library.py",
+                   "attachments.py"}  # the only module that deletes the files you attached (#58)
 # Defence in depth only: any module that is imported can in principle patch another at run time - the owner's
 # approval of the shown diff (and the full test run) is the real gate.
 CARD_LIMIT = 6000  # the approval card shows the whole diff; a bigger change is refused (ask for smaller steps)

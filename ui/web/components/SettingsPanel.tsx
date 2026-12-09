@@ -10,6 +10,7 @@ import GetOllama from "./GetOllama";
 import ModelPicker from "./ModelPicker";
 import UpdateCheck from "./UpdateCheck";
 import LibraryFolders from "./LibraryFolders";
+import AttachmentsList from "./AttachmentsList";
 import ProfilePicker from "./ProfilePicker";
 import { HOME_STYLES, readPrefs, writePrefs, type HomeStyle, type Prefs } from "@/lib/prefs";
 import { keyRowNote, presetNote, sourceName } from "@/lib/coreText";
@@ -493,6 +494,10 @@ export default function SettingsPanel(props: { token: string; lang: Lang; start?
                 <code>{t.setFiles}</code>
                 <p className="url">{s.output_dir}</p>
               </div>
+
+              <h3>{t.attTitle}</h3>
+              <AttachmentsList token={token} t={t} days={s.attachments_days ?? 0} busy={busy}
+                onDays={(d) => void change({ attachments_days: d })} />
 
               </>
               )}

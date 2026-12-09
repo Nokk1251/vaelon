@@ -287,6 +287,17 @@ ERRORS: dict[str, tuple[str, str]] = {
     "the monthly limit is a number from 0 to 1000000": ("месечният лимит е число от 0 до 1000000",
                                                         "das Monatslimit ist eine Zahl von 0 bis 1000000"),
     "unknown email provider": ("непознат доставчик на поща", "unbekannter E-Mail-Anbieter"),
+    "attached files are kept for ever (0) or 7, 30, 90 or 365 days": (
+        "прикачените файлове се пазят завинаги (0) или 7, 30, 90 или 365 дни",
+        "angehängte Dateien bleiben für immer (0) oder 7, 30, 90 oder 365 Tage"),
+    # attached files (issue #58)
+    "paths must be a list": ("пътищата трябва да са списък", "die Pfade müssen eine Liste sein"),
+    "your bills or budget could not be read, so no attached file was deleted": (
+        "сметките или бюджетът не можаха да се прочетат, затова не е изтрит нито един прикачен файл",
+        "Rechnungen oder Budget konnten nicht gelesen werden, daher wurde keine angehängte Datei gelöscht"),
+    "that is not a folder of attached files": ("това не е папка с прикачени файлове",
+                                               "das ist kein Ordner mit angehängten Dateien"),
+    "days is a whole number, 0 or more": ("дните са цяло число, 0 или повече", "die Tage sind eine ganze Zahl, 0 oder mehr"),
     "that is not a server name": ("това не е име на сървър", "das ist kein Servername"),
     "the mail port is 587 (most) or 465": ("портът за поща е 587 (най-често) или 465", "der Mail-Port ist 587 (meistens) oder 465"),
     "unknown interface language": ("непознат език на интерфейса", "unbekannte Sprache der Oberfläche"),

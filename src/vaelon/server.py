@@ -308,7 +308,13 @@ def save_upload(cfg, name: str, data: bytes) -> dict:
         path = folder / f"{stem} ({k}){ext}"
         k += 1
     path = resolve_path(str(path), cfg.allowed_roots)
+    from . import attachments
+
+    att = out_dir(cfg) / "Attachments"
+    ours = attachments.fresh(att)  # new, empty or already Vaelon's - an existing folder of other files is not taken
     path.parent.mkdir(parents=True, exist_ok=True)
+    if ours:
+        attachments.mark(att)  # Vaelon's own folder: Settings may list and delete in it (#58)
     path.write_bytes(data)
     from . import guardian
 
@@ -561,7 +567,7 @@ def make_handler(service: Service, token: str, port: int):
                 if not proof.valid_nonce(n):
                     return self._send(400, {"error": "bad nonce"})
                 return self._send(200, {"proof": proof.proof(token, "vaelon-core", n)})
-            if not (route.startswith(("/job/", "/chats/")) or route in ("/chats", "/calendar", "/bills", "/budget", "/deals", "/quotes", "/recurring", "/payment-reminders", "/receipts", "/company", "/journal") or route in ("/catalog", "/voice", "/jobs", "/notices", "/file", "/settings", "/models", "/ollama/pull", "/models/local", "/update", "/library")):
+            if not (route.startswith(("/job/", "/chats/")) or route in ("/chats", "/calendar", "/bills", "/budget", "/deals", "/quotes", "/recurring", "/payment-reminders", "/receipts", "/company", "/journal") or route in ("/catalog", "/voice", "/jobs", "/notices", "/file", "/settings", "/models", "/ollama/pull", "/models/local", "/update", "/library", "/attachments")):
                 return self._static()
             if not self._authed():
                 return self._send(403 if self._foreign() else 401, {"error": "unauthorized"})
@@ -644,6 +650,10 @@ def make_handler(service: Service, token: str, port: int):
                 from . import bills_api
 
                 return self._send(200, bills_api.overview())
+            if route == "/attachments":  # Settings > Attached files (owner only: not in the company allow-list)
+                from . import attachments
+
+                return self._send(200, attachments.listing(service.cfg))
             if route == "/library":  # Settings > Your folders (owner only: not in the company allow-list)
                 from . import library
 
@@ -973,6 +983,28 @@ def make_handler(service: Service, token: str, port: int):
                     return self._send(403, {"error": "only the app itself may change bills and invoices"})
                 ok, body = bills_api.act(service.cfg, data)
                 return self._send(200 if ok else 400, body)
+            if self.path == "/attachments":  # delete attached files (only inside the Attachments folders)
+                from . import attachments
+
+                origin = self.headers.get("Origin", "")
+                if origin and not origin.startswith(LOCAL_ORIGINS):
+                    return self._send(403, {"error": "only the app itself may delete attached files"})
+                if service.open_jobs():  # a running task may be reading the very file
+                    return self._send(409, {"ok": False, "error": "wait for the running tasks to finish first"})
+                try:
+                    if data.get("action") == "delete":
+                        done = attachments.delete(service.cfg, data.get("paths"))
+                    elif data.get("action") == "clear":
+                        done = {"deleted": attachments.clean(service.cfg, data.get("days", 0)), "refused": 0}
+                    elif data.get("action") == "adopt":  # "this folder is Vaelon's" (one the list showed as unmarked)
+                        if not attachments.adopt(service.cfg, data.get("path")):
+                            return self._send(400, {"ok": False, "error": "that is not a folder of attached files"})
+                        done = {"deleted": 0, "refused": 0}
+                    else:
+                        return self._send(400, {"ok": False, "error": "unknown action"})
+                except ValueError as e:
+                    return self._send(400, {"ok": False, "error": str(e)})
+                return self._send(200, {"ok": True, **done, **attachments.listing(service.cfg)})
             if self.path == "/chats":
                 from . import conversation
 
@@ -981,12 +1013,24 @@ def make_handler(service: Service, token: str, port: int):
                 if switches and service.open_jobs():
                     # a running task writes its answer into the open chat: it must not land in another one
                     return self._send(409, {"ok": False, "error": "wait for the running tasks to finish first"})
+                files, extra = [], {}
+                if action == "files" or (action == "delete" and data.get("files") is True):
+                    from . import attachments
+
+                    if action == "delete" and service.open_jobs():  # a running task may be reading one of them
+                        return self._send(409, {"ok": False, "error": "wait for the running tasks to finish first"})
+                    files = attachments.of_conversation(service.cfg, cid)  # the ones no other conversation names
+                if action == "files":  # what deleting this conversation could also delete (nothing is changed)
+                    return self._send(200, {"ok": True, "files": attachments.brief(files)})
                 if action == "new":
                     ok = bool(conversation.new())
                 elif action == "open":
                     ok = conversation.open_chat(cid)
                 elif action == "delete":
                     ok = conversation.delete(cid)
+                    if ok and files:  # said back: a file open in another program is not deleted (Windows)
+                        gone = attachments.delete(service.cfg, [str(p) for p in files], how="chat")
+                        extra = {"files_deleted": gone["deleted"], "files_kept": gone["refused"]}
                 elif action == "rename":
                     ok = conversation.rename(cid, str(data.get("title", "")))
                 else:
@@ -995,7 +1039,7 @@ def make_handler(service: Service, token: str, port: int):
                     service._agent.history[:] = conversation.load(12)  # in place: every fork shares this list
                 now = conversation.current()
                 return self._send(200 if ok else 404, {"ok": ok, "chats": conversation.chats(), "current": now,
-                                                       "messages": conversation.messages(now) or []})
+                                                       "messages": conversation.messages(now) or [], **extra})
             if self.path == "/history/clear":
                 from . import conversation
 
@@ -1066,6 +1110,9 @@ def serve(cfg, port: int | None = None, service: Service | None = None):
 
     reminders.watch(cfg=cfg)  # fires reminders: a Windows notification + a notice in the app
     service = service or Service(cfg)
+    from . import attachments
+
+    attachments.busy = lambda: service.open_jobs() > 0  # the automatic cleanup waits while tasks run (#58)
     try:
         service.agent().warmup()  # model in RAM + prompt cached before the first question
     except Exception:

@@ -21,16 +21,17 @@ machine, and when.
 | Audit log of what Vaelon did | `~/.vaelon/audit.jsonl` | HMAC-chained; what you wrote (requests, answers, tool arguments) AES-256-GCM, secrets scrubbed |
 | Scheduled tasks and their results | `~/.vaelon/schedule.enc`, `inbox.enc` | AES-256-GCM |
 | Receipts you save, and the monthly pack for your accountant | `Documents\Vaelon\Receipts\`, `Documents\Vaelon\Accountant\` | ordinary files, so you can open them and pass them on - never sent by Vaelon. A **photo** of a receipt is read by your vision model: the local one, or your cloud model if you chose one (then the picture goes to it, and the Receipts tab says so); a PDF is read on this computer |
-| Files you attach in the app (pictures, documents, bank statements) | `Documents\Vaelon\Attachments\` (in company mode a colleague's own subfolder) | ordinary, **unencrypted** copies, marked as coming from outside (Windows "from the internet" mark). They stay until you delete them - a receipt's copy is moved to `Receipts` when you save it |
+| Files you attach in the app (pictures, documents, bank statements) | `Documents\Vaelon\Attachments\` (in company mode a colleague's own subfolder) | ordinary, **unencrypted** copies, marked as coming from outside (Windows "from the internet" mark). They stay until you delete them: Settings > **Memory and folders** > **Attached files** (one, all, those older than N days, or automatically after 7, 30, 90 or 365 days - off by default). Deleting a conversation offers to delete the files attached in it. A file that a bill or an expense uses (e.g. a bill added from an attached PDF) is kept until you delete that record. A receipt's copy is moved to `Receipts` when you save it |
 | Feedback notes you write in Help | `Documents\Vaelon\Feedback\*.txt` | plain text you can read before sharing - never sent by itself |
 | Voice profile, settings | `~/.vaelon/config.json` | no secrets inside |
 
 Microphone audio is kept in memory only while it is being transcribed. It is never written to disk.
 Erase at any time: `/clear` in the app (the open conversation), **Conversations** in the side menu (any
-conversation), the **Calendar** (any appointment), `vaelon memory wipe` (memory and every conversation), or delete
-`~/.vaelon`. The files Vaelon made or kept for you are ordinary files in your output folder (`Documents\Vaelon` by
+conversation, and if you tick it, the files attached in it), the **Calendar** (any appointment), Settings > **Memory and
+folders** > **Attached files** (the copies of files you attached), `vaelon memory wipe` (memory and every conversation;
+it names the attached files and asks whether to delete them too), or delete `~/.vaelon`. The files Vaelon made or kept for you are ordinary files in your output folder (`Documents\Vaelon` by
 default: `Attachments`, `Receipts`, `Accountant`, `Feedback` and the documents you asked for) - deleting `~/.vaelon`
-does not remove them; delete them like any other file.
+does not remove them; delete them like any other file (the attached copies also from Settings, see above).
 
 ## What can leave your computer - only if you turn it on
 | You chose | What is sent | To whom |

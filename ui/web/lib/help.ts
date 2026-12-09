@@ -74,6 +74,7 @@ Keys are entered **only** in Settings (or with \`vaelon key set NAME\` in a term
     body: `- *"Write a report about ... and save it as PDF"*, *"Make an Excel table ..."*, *"Create a 6-slide presentation ..."*: Vaelon makes the file and shows a card with **Open** and **Show in folder**.
 - Created files go to **Documents/Vaelon** (in company mode: *Documents/Vaelon/Companies/<company>*). Nothing is ever overwritten.
 - **Paperclip**: attach a document or a picture. *"What is in this picture?"*, *"Summarise this PDF"*, *"Add this bill"*.
+- Each attached file is kept as an ordinary copy in *Documents/Vaelon/Attachments*. **Settings → Memory and folders → Attached files** shows them and deletes them (one, all, or older than N days), or deletes them automatically after 7, 30, 90 or 365 days. Deleting a conversation offers to delete the files attached in it. A file a bill or an expense uses is kept.
 - Vaelon asks before it deletes, moves or overwrites anything outside its own folder.
 - Documents, sheets, slides, audio and research reports that Vaelon makes are **marked as AI-made**, following article 50 of the EU AI Act: in the file's properties (machine-readable) and with one short visible line, *"Created with Vaelon, an AI assistant."* Not marked: invoices, quotes and exports (plain code builds them from your own records), files written with the file and code tools, the chat answers and messages sent in your name.`,
   },
@@ -170,7 +171,7 @@ Every tool of a server is fingerprinted. If the server later changes a tool, Vae
 - Vaelon notices your name, city, work and likes when you mention them (Menu → Memory shows it).
 - **Self-learning** (Settings → Memory and folders): after longer tasks Vaelon saves reusable skills and lessons. It never does this from tasks that read outside content.
 - *"Learn about electric cars"*: Vaelon researches a topic and keeps the facts (marked unverified).
-- \`vaelon memory wipe\` erases memory and all chats.`,
+- \`vaelon memory wipe\` erases memory and all chats, names the attached files and asks whether to delete them too.`,
   },
   folders: {
     title: "Ask your folder",

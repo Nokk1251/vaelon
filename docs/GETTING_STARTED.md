@@ -216,3 +216,6 @@ the app. "Every day at 08:00 ..." repeats a request on its own.
 ## Attach a picture or a document
 Press the paperclip (or paste / drop a file) and ask your question. With a cloud model the file content is sent to
 that provider; with the local model it stays on your PC.
+Vaelon keeps a copy of the file in `Documents/Vaelon/Attachments`. Settings > **Memory and folders** > **Attached
+files** shows those copies and deletes them (one, all, or the old ones), or deletes them by itself after the number of
+days you choose.

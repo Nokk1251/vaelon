@@ -157,6 +157,7 @@ def snapshot(cfg, probe: bool = False) -> dict:
     from pathlib import Path
 
     from . import focus, market_data, mcp, search
+    from .attachments import days_of
 
     have = {k["name"]: k["set"] for k in keys()}
     approved = mcp.servers()
@@ -168,6 +169,7 @@ def snapshot(cfg, probe: bool = False) -> dict:
                     for n, p in providers.PRESETS.items()],
         "keys": keys(), "tts_engine": cfg.tts_engine, "stt_engine": cfg.stt_engine, "auto_learn": cfg.auto_learn,
         "elevenlabs_monthly_chars": cfg.elevenlabs_monthly_chars, "update_check": cfg.update_check,
+        "attachments_days": days_of(cfg),
         "output_dir": cfg.output_dir or str(Path.home() / "Documents" / "Vaelon"),
         "stock_sources": market_data.sources(), "search_sources": search.sources(),
         "comms": comms(cfg),
@@ -218,6 +220,12 @@ def apply(cfg, changes: dict) -> tuple[list[str], str | None]:
         elif field in ("auto_learn", "update_check"):
             if not isinstance(value, bool):
                 return [], f"{field} is on or off"
+            todo.append((field, value))
+        elif field == "attachments_days":
+            from .attachments import KEEP_DAYS
+
+            if isinstance(value, bool) or not isinstance(value, int) or value not in KEEP_DAYS:
+                return [], "attached files are kept for ever (0) or 7, 30, 90 or 365 days"
             todo.append((field, value))
         elif field == "elevenlabs_monthly_chars":
             if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 1_000_000:

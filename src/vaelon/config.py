@@ -100,6 +100,7 @@ class Config:
     ui_lang: str = "en"  # the app's interface language (en | bg | de): notifications use it; answers follow the user
     setup_done: bool = False  # the first-run setup in the app was finished (or skipped)
     profiles: list = field(default_factory=list)  # optional focus: business, learning, coding, creator, life (focus.py)
+    attachments_days: int = 0  # delete attached files older than this many days (attachments.KEEP_DAYS); 0 = never
 
     @property
     def is_local(self) -> bool:

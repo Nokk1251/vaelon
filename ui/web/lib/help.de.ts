@@ -63,6 +63,7 @@ Schlüssel werden **nur** in den Einstellungen eingegeben (oder mit \`vaelon key
     body: `- *„Schreib einen Bericht über ... und speichere ihn als PDF“*, *„Erstelle eine Excel-Tabelle ...“*, *„Erstelle eine Präsentation mit 6 Folien ...“*: Vaelon erstellt die Datei und zeigt eine Karte mit **Öffnen** und **Im Ordner zeigen**.
 - Erstellte Dateien landen in **Documents/Vaelon** (im Firmenmodus: *Documents/Vaelon/Companies/<Firma>*). Nichts wird je überschrieben.
 - **Büroklammer**: häng ein Dokument oder ein Bild an. *„Was ist auf diesem Bild?“*, *„Fasse dieses PDF zusammen“*, *„Füge diese Rechnung hinzu“*.
+- Jede angehängte Datei wird als normale Kopie in *Documents/Vaelon/Attachments* gespeichert. **Einstellungen → Gedächtnis und Ordner → Angehängte Dateien** zeigt sie und löscht sie (eine, alle oder die älter als N Tage), oder löscht sie automatisch nach 7, 30, 90 oder 365 Tagen. Beim Löschen eines Gesprächs bietet Vaelon an, auch die darin angehängten Dateien zu löschen. Eine Datei, die eine Rechnung oder Ausgabe nutzt, bleibt.
 - Vaelon fragt, bevor es etwas außerhalb seines eigenen Ordners löscht, verschiebt oder überschreibt.
 - Dokumente, Tabellen, Folien, Audio und Recherchen, die Vaelon erstellt, sind **als KI-erstellt gekennzeichnet**, gemäß Artikel 50 der KI-Verordnung der EU: in den Dateieigenschaften (maschinenlesbar) und mit einer kurzen sichtbaren Zeile, *„Erstellt mit Vaelon, einem KI-Assistenten.“* Nicht gekennzeichnet: Rechnungen, Angebote und Exporte (diese entstehen durch einfachen Code aus deinen eigenen Daten), Dateien, die mit den Datei- und Code-Werkzeugen geschrieben werden, die Antworten im Chat und Nachrichten, die in deinem Namen gesendet werden.`,
   },
@@ -158,7 +159,7 @@ Jedes Werkzeug eines Servers bekommt einen Fingerabdruck. Ändert der Server sp�
 - Vaelon bemerkt deinen Namen, deine Stadt, deine Arbeit und was du magst, wenn du es erwähnst (Menü → Gedächtnis zeigt es).
 - **Selbstlernen** (Einstellungen → Gedächtnis und Ordner): nach längeren Aufgaben speichert Vaelon wiederverwendbare Fähigkeiten und Lektionen. Nie aus Aufgaben, die fremde Inhalte gelesen haben.
 - *„Lerne etwas über Elektroautos“*: Vaelon recherchiert ein Thema und behält die Fakten (als ungeprüft markiert).
-- \`vaelon memory wipe\` löscht das Gedächtnis und alle Chats.`,
+- \`vaelon memory wipe\` löscht das Gedächtnis und alle Chats, nennt die angehängten Dateien und fragt, ob sie auch gelöscht werden sollen.`,
   },
   folders: {
     title: "Frag deinen Ordner",

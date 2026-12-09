@@ -629,7 +629,8 @@ def undo_save(cfg, before: dict, entry: dict) -> None:
 
 
 def discard(cfg, path: Path) -> bool:
-    """The user skipped a receipt: its upload copy in <output>/Attachments is removed (nothing else ever is)."""
+    """The user skipped a receipt: its upload copy in <output>/Attachments is removed (nothing else is removed here;
+    the owner's own clean-up of attached files is attachments.py)."""
     p = Path(path)
     if _attachment(cfg, p) and p.suffix.lower() in KINDS and p.is_file():
         p.unlink()
