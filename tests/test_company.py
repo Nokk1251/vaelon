@@ -113,7 +113,6 @@ class Mode(unittest.TestCase):
         with self.assertRaises(ValueError):
             company.add_user("Short", "member", "12", [self.acme["id"]])
         raw = (config.HOME / company.FILE).read_text("utf-8")
-        self.assertNotIn("2222", raw)
         # the whole file is sealed: no plain JSON at all (a bare "Ann" can turn up by chance in the random
         # ciphertext - CI failed once on 2026-12-04 - but a quote is not in the base64 alphabet)
         self.assertTrue(raw.startswith("enc1:"), raw[:20])
