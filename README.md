@@ -114,8 +114,9 @@ were really read, so links cannot be invented. The report is also saved as a Wor
 - "Remind me in 20 minutes to call mum", "Remind me tomorrow at 9 to pay the electricity bill" - the time is read by code, so it is
   exact. When it fires you get a system notification (Windows or Mac) and a line in the app (read aloud when the voice is on).
   Reminders are stored encrypted and survive a restart.
-- "Every day at 08:00 give me a morning briefing" (`schedule_task`): the result arrives the same way. Unattended
-  runs can never do dangerous actions.
+- "Every day at 08:00 give me a morning briefing" (`schedule_task`): the result arrives the same way and is kept in
+  the inbox (`vaelon inbox`). It stays out of your conversations: a scheduled run does not see the open chat, does not
+  add to it and teaches the profile nothing. Unattended runs can never do dangerous actions.
 
 ## Attach files and pictures (vision)
 Press the paperclip, paste, or drop a file on the command bar: pictures (png, jpg, webp ...) and documents (pdf,

@@ -121,7 +121,8 @@ def _run_due(agent_factory, now: float | None = None) -> int:
         job["last_run"] = now or time.time()
         save(jobs)  # persist before running so a crash cannot cause a re-run storm
         try:
-            answer = agent_factory().run(job["prompt"])
+            # for_schedule: the result goes to the inbox and a notification only - never into the open chat (#94)
+            answer = agent_factory().for_schedule().run(job["prompt"])
         except Exception as e:
             answer = f"scheduled job failed: {e}"
         audit.log("scheduled_run", job=job["id"])
