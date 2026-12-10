@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## 0.20.0 - 2026-12-10
 ### Added
 - **Attached files can be seen and deleted** (issue #58): Settings > Memory and folders > Attached files lists the
   copies of every file attached in the app (personal, each company's, colleagues'), opens them and deletes one, all or
