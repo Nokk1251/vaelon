@@ -49,6 +49,8 @@ class Messages(unittest.TestCase):
                                  "turnComplete": True}}
         self.assertEqual(live.parse(msg), [("audio", b"abcd"), ("you", "what time"), ("say", "It is"), ("turn",)])
         self.assertEqual(live.parse({"serverContent": {"interrupted": True}}), [("interrupted",)])
+        both = {"serverContent": {"inputTranscription": {"text": "wait"}, "interrupted": True}}
+        self.assertEqual(live.parse(both), [("interrupted",), ("you", "wait")])  # the words start the new turn
         call = {"toolCall": {"functionCalls": [{"id": "c1", "name": "ask_vaelon", "args": {"request": "weather in Varna"}}]}}
         self.assertEqual(live.parse(call), [("call", "c1", "ask_vaelon", {"request": "weather in Varna"})])
         self.assertEqual(live.parse({}), [])

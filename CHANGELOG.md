@@ -114,6 +114,15 @@ A full audit (2026-12-03/04: three senior reviews of every module, a red team an
   after three tries) is listed under Sent as "not confirmed"; only a user who is sure it did not go out can put it
   back into the drafts (Getting paid > Reminders, never the model; refused while the invoice has another draft). An undo never makes such a reminder a draft again. A mail whose server already
   accepted it no longer counts as failed when only closing the connection fails (also for send_email).
+- Crisis messages in the Live voice: when the person talks over an answer, what they say next is checked again
+  (an interruption now ends the turn for the check, and a late end-of-turn from Google no longer splits their next
+  sentence), and text sent into a Live session gets the same check before it reaches the model - a crisis message
+  is replaced by the safe answer instead of being passed on (#104).
+- The next invoice number can no longer jump ahead once an invoice was issued (#101): a jump (to continue the
+  numbering of the program used before) is allowed only before the first invoice, so the numbering stays unbroken.
+  Afterwards the next number can only be the one after the last invoice; setting it back to that number closes a gap
+  an older version let through. Undo no longer moves the next number ahead once an invoice exists, so taking back
+  such a change cannot reopen a gap. Demo invoices are outside the series and do not count.
 - Scheduled tasks no longer write their prompt and answer into the open conversation, no longer teach the profile
   from the prompt and no longer send the open conversation to the model: the result goes to the inbox and a
   notification only (#94).

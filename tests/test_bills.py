@@ -408,8 +408,81 @@ class Tools(unittest.TestCase):
         self.assertIn("no. 0000000003", out3)  # a void number is never reused
         with self.assertRaises(ValueError):
             B.set_profile(next="2")  # numbers already used
-        B.set_profile(next="100")
-        self.assertIn("no. 0000000100", self.run_tool("invoice_create", {"client": "Later Ltd", "items": "Thing 10"}))
+        with self.assertRaisesRegex(ValueError, "gap"):
+            B.set_profile(next="100")  # invoices were issued: a jump would leave a gap (#101)
+        self.assertIn("no. 0000000004", self.run_tool("invoice_create", {"client": "Later Ltd", "items": "Thing 10"}))
+
+    def test_the_next_number_jumps_only_before_the_first_invoice(self):
+        me()
+        B.set_profile(next="501")  # continues the series of the program used before
+        self.assertEqual(B.load()["next"], 501)
+        B.set_profile(next="41")  # still no invoice: may be corrected, also backwards
+        first = B.new_invoice({"name": "A Test"}, [{"desc": "A", "qty": "1", "price": 100}])
+        self.assertEqual(first["number"], "0000000041")
+        used = 41
+        for bad in (used + 100, used + 2, 10**10):
+            with self.assertRaisesRegex(ValueError, "gap|10 digits") as e:
+                B.set_profile(next=str(bad))
+            if bad < 10**10:
+                self.assertIn(f"must stay {used + 1:010d}", str(e.exception))
+        self.assertEqual(B.load()["next"], used + 1)  # nothing changed
+        B.set_profile(next=str(used + 1), name="Test Studio Ltd")  # the next number itself is fine
+        before = B.snapshot()
+        with self.assertRaises(ValueError):
+            B.set_profile(name="Renamed Ltd", next=str(used + 100))  # one bad field: nothing is saved
+        self.assertEqual(B.snapshot(), before)
+        self.assertIn("ERROR", self.run_tool("business_profile", {"next": str(used + 100)}))  # the chat tool too
+        self.assertEqual(B.load()["next"], used + 1)
+
+    def test_a_gap_left_by_the_old_rule_can_be_closed(self):
+        me()
+        B.new_invoice({"name": "A Test"}, [{"desc": "A", "qty": "1", "price": 100}])
+        B._change(lambda d: d.update(next=1000))  # as an older version let it jump after an invoice
+        B.set_profile(next="2")
+        self.assertEqual(B.new_invoice({"name": "A Test"}, [{"desc": "B", "qty": "1", "price": 100}])["number"], "0000000002")
+
+    def test_undo_never_reopens_a_gap(self):
+        while undo.pending():
+            undo.undo()
+        me()
+        B.new_invoice({"name": "A Test"}, [{"desc": "A", "qty": "1", "price": 100}])
+        B._change(lambda d: d.update(next=1000))  # an old gap
+        self.assertIn("saved", self.run_tool("business_profile", {"next": "2"}))
+        self.assertTrue(undo.undo().startswith("Undone"))
+        self.assertEqual(B.load()["next"], 2)  # the undo did not bring 1000 back
+
+    def test_undo_after_a_jump_and_an_invoice_keeps_the_numbering(self):
+        while undo.pending():
+            undo.undo()
+        me()
+        self.run_tool("business_profile", {"next": "501"})
+        self.run_tool("business_profile", {"next": "41"})
+        self.assertIn("no. 0000000041", self.run_tool("invoice_create", {"client": "Acme Ltd", "items": "Design | 1 | 500"}))
+        for _ in range(3):
+            undo.undo()
+        self.assertEqual(len(B.load()["invoices"]), 1)  # the invoice stays
+        self.assertEqual(B.load()["next"], 42)  # not 501: no gap after 41
+        while undo.pending():
+            undo.undo()
+        self.assertEqual(B.new_invoice({"name": "A Test"}, [{"desc": "B", "qty": "1", "price": 100}])["number"], "0000000042")
+
+    def test_undo_before_the_first_invoice_brings_the_number_back(self):
+        while undo.pending():
+            undo.undo()
+        me()
+        self.run_tool("business_profile", {"next": "501"})
+        self.assertTrue(undo.undo().startswith("Undone"))
+        self.assertEqual(B.load()["next"], 1)  # no invoice yet: the change is simply taken back
+
+    def test_demo_invoices_are_outside_the_series(self):
+        from vaelon import demo
+
+        demo.load()
+        self.assertTrue(any(i["number"].startswith("DEMO-") for i in B.load()["invoices"]))
+        B.set_profile(next="300")  # no real invoice yet: the jump is allowed
+        self.assertEqual(B.load()["next"], 300)
+        B.set_profile(name="My Own Ltd")
+        self.assertEqual(B.new_invoice({"name": "A Test"}, [{"desc": "A", "qty": "1", "price": 100}])["number"], "0000000300")
 
     def test_summary_and_export(self):
         b = B.add_bill("EVN", 6000, "EUR", date.today())
@@ -478,6 +551,11 @@ class Api(unittest.TestCase):
         self.assertEqual((r["invoice"]["number"], r["invoice"]["total"]), ("0000000001", 60120))
         self.assertTrue(Path(r["path"]).is_file() and Path(r["path"]).resolve().parent == Path(OUT).resolve())  # 8.3 short temp names (CI)
         iid = r["invoice"]["id"]
+        code, r = self.call("POST", "/bills", {"action": "profile", "fields": {"name": "Renamed Ltd", "next": "0000000101"}})
+        self.assertEqual((code, "gap" in r.get("error", "")), (400, True), r)  # an invoice was issued: no jump (#101)
+        o = self.call("GET", "/bills")[1]
+        self.assertEqual((o["next"], o["me"]["name"]), ("0000000002", "Test Studio Ltd"))  # nothing was saved
+        self.assertEqual(self.call("POST", "/bills", {"action": "profile", "fields": {"next": "0000000002"}})[0], 200)
         self.assertEqual(self.call("POST", "/bills", {"action": "invoice_paid", "id": iid})[0], 200)
         self.assertEqual(self.call("GET", "/bills")[1]["invoices"][0]["status"], "paid")
         code, r = self.call("POST", "/bills", {"action": "export"})

@@ -80,6 +80,12 @@ ERRORS: dict[str, tuple[str, str]] = {
     "unknown field: {name}": ("непознато поле: {name}", "unbekanntes Feld: {name}"),
     "the next number must be above {used} (already used)": ("следващият номер трябва да е над {used} (вече е използван)",
                                                             "die nächste Nummer muss über {used} liegen (schon vergeben)"),
+    "invoices were already issued (the last one is no. {last}): the next number must stay {nxt} - a jump to {jump} "
+    "would leave a gap in the invoice numbering": (
+        "вече са издадени фактури (последната е № {last}): следващият номер трябва да остане {nxt} - скок до {jump} "
+        "би оставил дупка в номерацията на фактурите",
+        "es wurden schon Rechnungen ausgestellt (die letzte ist Nr. {last}): die nächste Nummer muss {nxt} bleiben - "
+        "ein Sprung auf {jump} würde eine Lücke in der Rechnungsnummerierung lassen"),
     "an invoice number has at most 10 digits": ("номерът на фактура е най-много 10 цифри",
                                                 "eine Rechnungsnummer hat höchstens 10 Stellen"),
     "I could not read the item '{item}'. Use 'description | quantity | price'.": (
