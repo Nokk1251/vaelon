@@ -192,6 +192,7 @@ class Agent:
         self.skills = skills.load_all()
         # the main agent keeps the conversation across restarts (encrypted) and answers clear requests directly
         self.persist = self.use_intents = load_extensions
+        self.scheduled = False  # a run started by the schedule, not by someone at the computer (see for_schedule)
         self.history: list[dict] = conversation.load(12) if self.persist else []
         self.tool_cache: dict = {}  # recent read-only lookups (see registry.CACHE_TTL); shared by parallel tasks
         self.hooks.fire("start")
@@ -216,6 +217,15 @@ class Agent:
         self.cfg = copy.copy(self.cfg)
         self.cfg.allowed_roots = [str(folder)]
         self.cfg.auto_approve = []
+        return self
+
+    def for_schedule(self) -> "Agent":
+        """A scheduled run (scheduler.run_due, #94): nobody is at the computer, and the prompt is an instruction the
+        owner gave earlier, not something they just said. Its answer goes to the inbox and a notification only - never
+        into the open conversation - and the profile learns nothing from the prompt (it is still READ: a morning brief
+        may need the city). It starts without the open chat's history: that chat has nothing to do with the task, and
+        its words would travel to the model."""
+        self.history, self.scheduled = [], True
         return self
 
     def fork(self, approver: Approver | None = None) -> "Agent":
@@ -363,7 +373,7 @@ class Agent:
                 answer["urls"] = keep
         turn = [{"role": "user", "content": request}, answer]
         self.history += turn
-        if self.persist:
+        if self.persist and not self.scheduled:  # a scheduled run's answer lives in the inbox only (#94)
             try:
                 conversation.append(turn)
             except Exception:
@@ -423,10 +433,11 @@ class Agent:
             if safe:
                 if on_event:
                     on_event("token", safe)
-                self._turn_done(request, safe)  # kept only in the normal (encrypted) conversation
+                self._turn_done(request, safe)  # kept in the (encrypted) conversation; a scheduled run: the inbox only
                 audit.log("fastpath", text="(crisis answer)")  # the person's words do not go into the audit log
                 return safe
-        if not profile and self.persist and not outside:  # (Live with the eye on: the words may come from the screen)
+        # (Live with the eye on: the words may come from the screen; a scheduled prompt is an old instruction, #94)
+        if not profile and self.persist and not self.scheduled and not outside:
             try:  # self-learning about the user: name, city, work, likes (encrypted profile)
                 for key in _profile_mod.observe(request):
                     if on_event:
@@ -477,7 +488,8 @@ class Agent:
             hit = intents.Hit(tool="see_screen", args={"question": request})
         if not quick and not profile and self.use_intents and not attached and not (hit and hit.tool) and not outside:
             # (an `outside` request never takes a quick path: those write - remember, mark paid - without a card)
-            hit = intents.detect(request, self.memory, on_event, work_only=getattr(self, "work_only", False))
+            hit = intents.detect(request, self.memory, on_event, work_only=getattr(self, "work_only", False),
+                                 learn=not self.scheduled)
             if hit and hit.answer:
                 quick = hit.answer
             if (hit and hit.tool == "wiki" and spoken and not self.cfg.is_local and intents.CONCEPT_RX.match(request)):

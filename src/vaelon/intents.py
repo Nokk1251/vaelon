@@ -879,8 +879,9 @@ DEMO_RX = re.compile(r"(?i)^\s*(?:please\s+|моля\s+)?(?:зареди|доб�
                      r"\s+(?:the\s+|some\s+)?(?:демо\s+данн\w*|демо(?:то)?|demo\s+data|the\s+demo|demo)\s*[.!]?\s*$")
 
 
-def detect(request: str, memory=None, on_event=None, work_only: bool = False) -> Hit | None:
-    """Return a Hit for clear requests, None to let the agent loop handle it. Network errors fall through."""
+def detect(request: str, memory=None, on_event=None, work_only: bool = False, learn: bool = True) -> Hit | None:
+    """Return a Hit for clear requests, None to let the agent loop handle it. Network errors fall through.
+    `learn=False`: the "remember ..." fast path is skipped (a scheduled run, #94)."""
     text = request.strip()
     if not text or len(text) > 240:
         return None
@@ -905,7 +906,9 @@ def detect(request: str, memory=None, on_event=None, work_only: bool = False) ->
     from .company import Denied
 
     try:
-        ans = None if work_only else (_remember(text, bg, memory) or _about_me(text, bg, memory))
+        # learn=False (a scheduled run, #94): "remember ..." is an old instruction - it must not teach the profile
+        # again on every run
+        ans = None if work_only else ((_remember(text, bg, memory) if learn else None) or _about_me(text, bg, memory))
         if not ans and not work_only:
             from . import reminders
 

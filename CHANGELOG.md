@@ -95,6 +95,9 @@ A full audit (2026-12-03/04: three senior reviews of every module, a red team an
 - Approval cards treat every kind of line break and wide or no-break space as one, so padding cannot push a line out
   of view.
 ### Fixed
+- Scheduled tasks no longer write their prompt and answer into the open conversation, no longer teach the profile
+  from the prompt and no longer send the open conversation to the model: the result goes to the inbox and a
+  notification only (#94).
 - Health, legal and money notes are no longer added to coding and everyday sentences ("the SVG path has stroke",
   "illegal instruction", "investment in unit tests").
 - Crisis messages: an answer about someone else no longer makes the person's own message a "repeat"; the Live
