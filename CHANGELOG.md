@@ -89,6 +89,13 @@ A full audit (2026-12-03/04: three senior reviews of every module, a red team an
   cache counts as a read page for the link budget, like a fresh one; the bank statement upload in the app follows
   the role's file rules like the import tool; the Polish word for password ("hasło") marks a secret file name.
 ### Changed
+- **PRIVACY.md matches the code again** (issue #59): with a cloud model, the profile summary, matching memories and
+  skills, the focus and attached files (with their path) travel with the message; learned skills, Vaelon's trash,
+  quarantine, voices, usage counter, demo backups and the app window's storage are listed; how keys are sealed on each
+  system is stated (on Linux only by file permissions); new outside contacts are named (payment reminders to clients
+  with your payment details, Telegram messages, reading mail, Piper voices from Hugging Face, the model download,
+  `vaelon doctor` to OSV.dev, the lookup sources); the link budget, the crisis answer, the not-advice note and the AI
+  marks are explained.
 - **New home page and navigation**: a calm home screen with today's calendar and money at a glance, big section
   buttons and a menu that stays out of the way until needed. Money sections (Paying, Getting paid, Planning, Business), the
   calendar (month, week and list views) and Settings (in sections) open as full pages with a Back button; forms hide
@@ -105,6 +112,11 @@ A full audit (2026-12-03/04: three senior reviews of every module, a red team an
   (an interruption now ends the turn for the check, and a late end-of-turn from Google no longer splits their next
   sentence), and text sent into a Live session gets the same check before it reaches the model - a crisis message
   is replaced by the safe answer instead of being passed on (#104).
+- The next invoice number can no longer jump ahead once an invoice was issued (#101): a jump (to continue the
+  numbering of the program used before) is allowed only before the first invoice, so the numbering stays unbroken.
+  Afterwards the next number can only be the one after the last invoice; setting it back to that number closes a gap
+  an older version let through. Undo no longer moves the next number ahead once an invoice exists, so taking back
+  such a change cannot reopen a gap. Demo invoices are outside the series and do not count.
 - Scheduled tasks no longer write their prompt and answer into the open conversation, no longer teach the profile
   from the prompt and no longer send the open conversation to the model: the result goes to the inbox and a
   notification only (#94).
