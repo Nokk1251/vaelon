@@ -1,0 +1,7 @@
+# Release-only tools on top of Vaelon's own dependencies (pyproject.toml). Compiled into release.txt by
+# python scripts/lock_release.py - do not install this file directly.
+piper-tts>=1.2
+numpy
+pyinstaller
+cyclonedx-bom
+setuptools>=68

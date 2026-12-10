@@ -1,6 +1,7 @@
 """Build the desktop app: dist/Vaelon/Vaelon.exe (Windows) - double-click to run, no terminal, no browser.
 
-    python scripts/build_app.py            # needs Node (for the UI) and: pip install pyinstaller pywebview
+    python scripts/build_app.py            # needs Node (for the UI) and the build packages:
+                                           # python scripts/release_install.py  (locked versions, hash-checked)
 
 Steps: build the web UI -> copy it into the package -> PyInstaller (one folder, windowed).
 Ollama (the model server) stays a separate install; Vaelon talks to it on localhost.
@@ -63,7 +64,7 @@ def main() -> None:
     try:
         import PyInstaller  # noqa: F401
     except ImportError:
-        sys.exit("PyInstaller missing:  pip install pyinstaller pywebview")
+        sys.exit("PyInstaller missing:  python scripts/release_install.py  (locked, hash-checked; in a fresh virtual environment)")
     if not (WEB / "node_modules").is_dir():
         run(["npm", "ci", "--no-audit", "--no-fund"], WEB)  # exactly the versions in package-lock.json
     run(["npm", "run", "build"], WEB)

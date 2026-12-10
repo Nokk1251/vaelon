@@ -1,6 +1,6 @@
 # Builds the Windows installer and the Mac disk image - when a version tag (v1.2.3) is pushed, or by hand with
 # "Run workflow" on the Actions tab - and attaches them to a DRAFT GitHub Release together with SHA-256 checksums and a
-# list of every bundled library (SBOM). Nothing is published until you press "Publish". The version always comes from
+# list of every Python package in the Windows build environment (SBOM). Nothing is published until you press "Publish". The version always comes from
 # src/vaelon/__init__.py.
 # Signatures are NOT made here: the release key stays offline on the owner's computer. Before pressing Publish run
 #   python scripts/release_sign.py sign-draft X.Y.Z --key <key file>   (docs/PUBLISHING.md, section 7b)
@@ -12,6 +12,8 @@ on:
 # least privilege: the build jobs can only read; only the last job may create the (draft) release.
 # Every `uses:` is pinned to a full commit SHA (the tag in a comment): a moved tag cannot change what runs.
 # Dependabot (.github/dependabot.yml) proposes updates as pull requests.
+# Python packages come only from requirements/*.txt: exact versions, and the SHA-256 of every file (issue #95).
+# scripts/release_install.py installs them; a file that does not match its hash stops the build.
 permissions:
   contents: read
 jobs:
@@ -43,9 +45,8 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
             echo "::error::run the release by hand only from main"; exit 1
           fi
-      - name: Install
-        run: |
-          pip install -e ".[system,search,docs,vision,app,live]" "piper-tts>=1.2" numpy pyinstaller cyclonedx-bom
+      - name: Install (locked versions, every file checked against its SHA-256)
+        run: python scripts/release_install.py
       - name: Tests
         shell: bash
         run: |
@@ -104,8 +105,8 @@ jobs:
         with: { python-version: "3.13" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
         with: { node-version: "22" }
-      - name: Install
-        run: pip install -e ".[system,search,docs,vision,app,live,mac]" "piper-tts>=1.2" numpy pyinstaller
+      - name: Install (locked versions, every file checked against its SHA-256)
+        run: python scripts/release_install.py
       - name: Tests
         run: |
           python scripts/check_secrets.py

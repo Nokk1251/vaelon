@@ -1,7 +1,17 @@
-# Proposes updates of the pinned GitHub actions as pull requests (reviewed and merged by the owner).
+# Proposes updates as pull requests (reviewed and merged by the owner).
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+  # The release lock files (requirements/*.txt, issue #95): exact versions with SHA-256 hashes. Only this folder - not
+  # pyproject.toml, whose minimum versions are a decision of their own. Every such pull request runs lock-check.yml on
+  # Windows and macOS. If an update cannot be made here, refresh the files with python scripts/lock_release.py --upgrade.
+  - package-ecosystem: pip
+    directory: /requirements
+    schedule:
+      interval: weekly
+    groups:
+      release-lock:  # one pull request for all of them: the files are resolved together
+        patterns: ["*"]

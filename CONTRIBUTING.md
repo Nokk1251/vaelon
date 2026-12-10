@@ -17,7 +17,7 @@ agree that it is published under the same license, and that the original author 
 
 ## Set up
 ```bash
-pip install -e ".[all]"                 # Python 3.10+
+pip install -e ".[all]"                 # Python 3.10+ (release builds use the locked set: scripts/release_install.py)
 cd ui/web && npm install                # Node 22+
 ```
 
