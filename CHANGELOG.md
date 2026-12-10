@@ -89,6 +89,13 @@ A full audit (2026-12-03/04: three senior reviews of every module, a red team an
   cache counts as a read page for the link budget, like a fresh one; the bank statement upload in the app follows
   the role's file rules like the import tool; the Polish word for password ("hasło") marks a secret file name.
 ### Changed
+- **PRIVACY.md matches the code again** (issue #59): with a cloud model, the profile summary, matching memories and
+  skills, the focus and attached files (with their path) travel with the message; learned skills, Vaelon's trash,
+  quarantine, voices, usage counter, demo backups and the app window's storage are listed; how keys are sealed on each
+  system is stated (on Linux only by file permissions); new outside contacts are named (payment reminders to clients
+  with your payment details, Telegram messages, reading mail, Piper voices from Hugging Face, the model download,
+  `vaelon doctor` to OSV.dev, the lookup sources); the link budget, the crisis answer, the not-advice note and the AI
+  marks are explained.
 - **New home page and navigation**: a calm home screen with today's calendar and money at a glance, big section
   buttons and a menu that stays out of the way until needed. Money sections (Paying, Getting paid, Planning, Business), the
   calendar (month, week and list views) and Settings (in sections) open as full pages with a Back button; forms hide
