@@ -110,6 +110,15 @@ class Check(StandIn):
         self.assertFalse(c["newer"])
         self.assertEqual(c["url"], "")
 
+    def test_an_older_install_is_offered_the_next_release(self):
+        # versions are compared as numbers, not as text: 0.20.0 is after 0.19.0, and 0.10.0 after 0.9.0
+        for latest, current in (("0.20.0", "0.19.0"), ("v0.20.0", "0.19.0"), ("0.10.0", "0.9.0"), ("1.0.0", "0.99.9")):
+            self.assertTrue(updates.newer(latest, current), (latest, current))
+        for latest, current in (("0.19.0", "0.20.0"), ("0.20.0", "0.20.0"), ("0.9.0", "0.10.0")):
+            self.assertFalse(updates.newer(latest, current), (latest, current))
+        self.assertIsNotNone(updates.TAG_RX.fullmatch(updates.__version__))  # the shipped version is one the check understands
+        self.assertEqual(updates.page("0.20.0"), "https://github.com/Nokk1251/vaelon/releases/tag/v0.20.0")
+
     def test_a_redirect_or_an_error_is_not_followed(self):
         for status in (301, 302, 404, 500):
             self.answer = Answer({"tag_name": "v9.9.9"}, status=status)
