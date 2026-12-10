@@ -1,0 +1,58 @@
+# Checks the release lock files (requirements/*.txt, issue #95) on real Windows and macOS machines: the release
+# install runs exactly as release.yml runs it, and a file with a wrong SHA-256 must be refused. Runs when a pull
+# request changes the locks or the install (Dependabot's updates included), every Monday (a published file can be
+# withdrawn or the index can change before release day) and by hand. Not a required check: with path filters a pull
+# request that does not touch these files would wait for it forever.
+name: lock-check
+on:
+  pull_request:
+    paths:
+      - "requirements/**"
+      - "pyproject.toml"
+      - "scripts/lock_release.py"
+      - "scripts/release_install.py"
+      - ".github/workflows/release.yml"
+      - ".github/workflows/lock-check.yml"
+  schedule:
+    - cron: "41 5 * * 1"  # Mondays 05:41 UTC
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with: { python-version: "3.13" }
+      - name: Install as release.yml does (locked versions, every file checked against its SHA-256)
+        run: python scripts/release_install.py
+      - name: A file with a wrong SHA-256 is refused
+        # pip download into an empty folder, so "already installed" can never skip the check; the run must fail WITH
+        # pip's hash message - a network error or any other failure does not count as a pass
+        shell: bash
+        run: |
+          d="$RUNNER_TEMP/wrong-hash"
+          mkdir -p "$d"
+          echo "six==1.17.0 --hash=sha256:$(printf '0%.0s' $(seq 64))" > "$d/wrong.txt"
+          if python -m pip download --disable-pip-version-check --no-deps --require-hashes --only-binary :all: \
+               -d "$d/files" -r "$d/wrong.txt" > "$d/log.txt" 2>&1; then
+            cat "$d/log.txt"; echo "::error::a file with a wrong hash was accepted"; exit 1
+          fi
+          if ! grep -q "THESE PACKAGES DO NOT MATCH THE HASHES" "$d/log.txt"; then
+            cat "$d/log.txt"; echo "::error::the download failed, but not because of the hash"; exit 1
+          fi
+          echo "refused as expected:"; grep -A3 "DO NOT MATCH" "$d/log.txt"
+          if ls "$d/files"/* > /dev/null 2>&1; then echo "::error::the refused file was kept"; exit 1; fi
+      - name: The tests pass with the locked versions
+        shell: bash
+        run: |
+          failed=""
+          for f in tests/test_*.py; do python -I "$f" || failed="$failed $f"; done
+          if [ -n "$failed" ]; then echo "FAILED:$failed"; exit 1; fi

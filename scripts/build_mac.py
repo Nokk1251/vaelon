@@ -1,7 +1,7 @@
 """Build the Mac app and its disk image: dist/Vaelon.app and dist/Vaelon-<version>.dmg.
 
-    python3 scripts/build_mac.py        # on a Mac (macOS 14+, Apple silicon), with Node, Python 3.13 and the app extras installed:
-                                        # pip install -e ".[system,search,docs,vision,app,mac]" "piper-tts>=1.2" numpy pyinstaller
+    python3 scripts/build_mac.py        # on a Mac (macOS 14+, Apple silicon), with Node, Python 3.13 and the build packages:
+                                        # python3 scripts/release_install.py  (locked versions, hash-checked)
 
 Apple builds Mac apps only on a Mac, so this runs there (or on GitHub's free macOS machines, see
 .github/workflows/release.yml). No paid Apple account is used: the app is signed AD-HOC (free, required on Apple

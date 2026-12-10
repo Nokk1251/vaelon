@@ -37,6 +37,24 @@ git tag v0.5.0 && git push origin v0.5.0
 `.github/workflows/release.yml` builds the app on a clean Windows machine, makes the installer and a portable zip,
 writes `SHA256SUMS.txt` and an SBOM, and attaches all of it to a **draft** release. Read the draft, then press Publish.
 
+### 5b. Locked build packages (issue #95)
+The release machines install Python packages only from `requirements/release.txt` and `requirements/build.txt`:
+an exact version for every package and the SHA-256 of every file it may download, for Windows and macOS in one file.
+`python scripts/release_install.py` runs that install (release.yml calls it; on your own computer only in a fresh
+virtual environment with Python 3.13). A file whose hash is not listed stops the build, so a changed or swapped package on the index cannot slip into an installer, and two builds of one tag
+use the same packages. Only `proxy-tools` (published as source code only) is built from source - with the
+locked setuptools. Vaelon itself is installed from the checkout with `--no-deps`, then `pip check` runs.
+
+- **Refresh the locks** (before a release, or when a security fix is out):
+  `python scripts/lock_release.py --upgrade` (needs uv 0.13.8, see the script), then commit both files in a pull
+  request. Without `--upgrade` it keeps the locked versions and only adds what a new dependency needs.
+- **Dependabot** watches the `requirements` folder weekly. If its pull request cannot update the hashes, close it
+  and refresh with the script instead.
+- **`lock-check.yml`** installs the locks on real Windows and macOS machines for every pull request that touches
+  them, every Monday and by hand, and checks that a file with a wrong hash is refused.
+- The SBOM lists every package of the Windows build environment (build tools included), not only what the app
+  bundles.
+
 ## 6. Installer (ready)
 `installer/vaelon.iss` (Inno Setup, free): Program Files install, Start-menu entry, uninstaller, shows the license.
 Local build: install Inno Setup 7, run `python scripts/build_app.py`, then

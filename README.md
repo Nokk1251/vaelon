@@ -76,7 +76,8 @@ Plus: self-verifying coding (`code_task`: write -> compile/syntax check -> fix, 
 `vaelon app` runs the core and opens a native window (Edge WebView2 on Windows, WebKit on macOS). To build the apps:
 `python scripts/build_app.py` -> `dist/Vaelon/Vaelon.exe` and the installer with `installer/vaelon.iss` (Inno Setup 7)
 on Windows; `python3 scripts/build_mac.py` -> `dist/Vaelon.app` and `dist/Vaelon-<version>.dmg` on a Mac. The
-`release` workflow builds both. Ollama is installed separately.
+`release` workflow builds both, with exact, hash-checked Python packages from `requirements/`
+(`python scripts/release_install.py` installs the same set for a local build, in a fresh virtual environment). Ollama is installed separately.
 
 ## Create files: documents, spreadsheets, slides, audio
 Ask for the file, not just the text - Vaelon writes the content and saves a real file in `Documents/Vaelon`:

@@ -63,6 +63,12 @@
 - **Signed releases**: once the project's release key is published (`release-key.pub`), every download carries a
   `.minisig` signature made with an offline, password-protected key (never in GitHub): `minisign -H -Vm FILE -P KEY`.
 ### Security
+- **Release builds install exact, hash-checked packages** (issue #95): every Python package of the Windows and Mac
+  builds comes from a lock file with its exact version and the SHA-256 of each file (`requirements/`). A package
+  whose file does not match stops the build, so a changed or swapped package cannot get into an installer, and two
+  builds of the same version use the same packages. A new check installs the locks on Windows and macOS and makes
+  sure a wrong hash is refused; Dependabot proposes updates of the locks.
+
 A full audit (2026-12-03/04: three senior reviews of every module, a red team and a white-hat) - fixed:
 - Network-share paths in every spelling (also "\/host/share") are refused before Windows touches them; the page
   route of the local app (which needs no key) could otherwise make Windows send the login hash to another computer.
