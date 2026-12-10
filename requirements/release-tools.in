@@ -1,6 +1,9 @@
 # Release-only tools on top of Vaelon's own dependencies (pyproject.toml). Compiled into release.txt by
 # python scripts/lock_release.py - do not install this file directly.
-piper-tts>=1.2
+# piper-tts 1.9.0 no longer has espeak-ng-data where scripts/build_app.py prune() checks it (every language
+# "missing"), so the Windows release build stops. 1.8.0 is the version the local builds use. Lift this pin only
+# together with a prune() that knows the new layout.
+piper-tts==1.8.0
 numpy
 pyinstaller
 cyclonedx-bom

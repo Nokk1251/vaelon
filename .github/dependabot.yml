@@ -12,6 +12,9 @@ updates:
     directory: /requirements
     schedule:
       interval: weekly
+    ignore:  # piper-tts 1.9.0 moved its language data (see requirements/release-tools.in): stay on 1.8.x until
+      - dependency-name: piper-tts  # build_app.py prune() knows the new layout
+        versions: [">=1.9"]
     groups:
       release-lock:  # one pull request for all of them: the files are resolved together
         patterns: ["*"]

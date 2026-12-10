@@ -69,7 +69,9 @@
   builds comes from a lock file with its exact version and the SHA-256 of each file (`requirements/`). A package
   whose file does not match stops the build, so a changed or swapped package cannot get into an installer, and two
   builds of the same version use the same packages. A new check installs the locks on Windows and macOS and makes
-  sure a wrong hash is refused; Dependabot proposes updates of the locks.
+  sure a wrong hash is refused; Dependabot proposes updates of the locks. The local voice (piper-tts) is locked at
+  1.8.0: 1.9.0 keeps its language data elsewhere, and the build's own check stopped the Windows installer rather than
+  ship a voice that cannot speak.
 
 A full audit (2026-12-03/04: three senior reviews of every module, a red team and a white-hat) - fixed:
 - Network-share paths in every spelling (also "\/host/share") are refused before Windows touches them; the page
