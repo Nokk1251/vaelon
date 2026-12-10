@@ -153,7 +153,11 @@ def restore_all(data: dict, after: dict | None = None) -> None:
             else:
                 kept.append(i)
         data["invoices"] = kept
-        data["next"] = max(int(data.get("next") or 1), int(now.get("next") or 1))
+        # The counter: once a real invoice exists it stays as it is now (always the one after the last invoice, or a
+        # number the user set on purpose) - taking back a change of the next number must not reopen a gap (#101).
+        # Before the first invoice no number was issued, so the snapshot's counter simply comes back.
+        used = max([int(i["number"]) for i in kept if str(i.get("number", "")).isdigit()] or [0])
+        data["next"] = int(now.get("next") or 1) if used else int(data.get("next") or 1)
         _store(data)
 
 
@@ -747,10 +751,17 @@ def set_profile(**fields) -> dict:
                     raise ValueError("currency must be one of " + ", ".join(CURRENCIES))
                 me["currency"] = str(v).upper()
             elif k == "next":
-                n = int(v)  # only forward (e.g. to continue the series of the program used before)
+                n = int(v)
                 used = max([int(i["number"]) for i in data["invoices"] if i["number"].isdigit()] or [0])
                 if n <= used:
                     raise ValueError(f"the next number must be above {used} (already used)")
+                # A jump (e.g. to continue the series of the program used before) only before the first invoice:
+                # after that it would leave a gap in the numbering, and many countries require it unbroken.
+                # (Demo invoices, "DEMO-000001", are outside the series and do not count.)
+                if used and n != used + 1:
+                    raise ValueError(f"invoices were already issued (the last one is no. {used:010d}): the next number "
+                                     f"must stay {used + 1:010d} - a jump to {n:010d} would leave a gap in the "
+                                     "invoice numbering")
                 if n >= 10**10:
                     raise ValueError("an invoice number has at most 10 digits")
                 data["next"] = n
