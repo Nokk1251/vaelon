@@ -156,7 +156,9 @@ yourself. **Pause** stops a plan for a while; the paused time is never invoiced 
 Getting paid > Reminders: when an invoice is overdue, a reminder for the client waits here as a draft - first a friendly one,
 later a firmer one (the days are set at the top of the tab). Check the text, add the client's email if it is missing,
 and press **Send…** - you are asked once more before it goes. Without email set up, **Copy text** and paste it into your
-own mail. Nothing is sent by itself, and a paid invoice closes its reminder.
+own mail. Nothing is sent by itself, a reminder is never sent twice, and a paid invoice closes its reminder. If one
+under Sent says **not confirmed**, Vaelon could not confirm that it went out; only if you are sure it did not, press
+**Not in Sent - back to drafts** (some mail services do not keep mail sent by apps in the Sent folder).
 
 ## Quotes
 Getting paid > Quotes: fill in the client and the lines and press **Make the quote** (or say "make a quote for Acme: 10 hours

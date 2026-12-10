@@ -108,6 +108,12 @@ A full audit (2026-12-03/04: three senior reviews of every module, a red team an
 - Approval cards treat every kind of line break and wide or no-break space as one, so padding cannot push a line out
   of view.
 ### Fixed
+- A payment reminder is never sent twice (#102): it is saved as being sent before the mail goes and as sent after,
+  so a failed save or a crash in between can no longer leave it a draft that could be sent again. A reminder
+  Vaelon could not confirm (the connection was cut while handing it over, or the save after sending failed even
+  after three tries) is listed under Sent as "not confirmed"; only a user who is sure it did not go out can put it
+  back into the drafts (Getting paid > Reminders, never the model; refused while the invoice has another draft). An undo never makes such a reminder a draft again. A mail whose server already
+  accepted it no longer counts as failed when only closing the connection fails (also for send_email).
 - Scheduled tasks no longer write their prompt and answer into the open conversation, no longer teach the profile
   from the prompt and no longer send the open conversation to the model: the result goes to the inbox and a
   notification only (#94).

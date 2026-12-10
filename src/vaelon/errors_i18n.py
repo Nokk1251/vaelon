@@ -154,6 +154,25 @@ ERRORS: dict[str, tuple[str, str]] = {
         "eine Erinnerung wird erst gesendet, wenn du genau gesehen hast, was rausgeht"),
     "the draft changed since it was shown - look at it again": ("черновата се промени, откакто беше показана - погледни я отново",
                                                                 "der Entwurf hat sich seit dem Anzeigen geändert - sieh ihn dir noch einmal an"),
+    "the mail server did not confirm the reminder for invoice no. {number} - it may have gone out, so it is not sent "
+    "again. It is listed under Getting paid > Reminders > Sent as not confirmed": (
+        "пощенският сървър не потвърди напомнянето за фактура № {number} - може да е тръгнало, затова няма да се изпрати "
+        "отново. То е в Получавам > Напомняния > Изпратени като непотвърдено",
+        "der Mailserver hat die Erinnerung zu Rechnung Nr. {number} nicht bestätigt - sie kann hinausgegangen sein, daher "
+        "wird sie nicht noch einmal gesendet. Sie steht unter Forderungen > Zahlungserinnerungen > Gesendet als nicht "
+        "bestätigt"),
+    "the reminder for invoice no. {number} was NOT sent ({why}), but it could not be put back into the drafts - it shows "
+    "as not confirmed under Sent": (
+        "напомнянето за фактура № {number} НЕ е изпратено ({why}), но не можа да се върне в черновите - показва се като "
+        "непотвърдено под Изпратени",
+        "die Erinnerung zu Rechnung Nr. {number} wurde NICHT gesendet ({why}), konnte aber nicht zu den Entwürfen "
+        "zurückgelegt werden - sie steht als nicht bestätigt unter Gesendet"),
+    "only a reminder whose sending was not confirmed can go back to the drafts": (
+        "само напомняне, чието изпращане не е потвърдено, може да се върне в черновите",
+        "nur eine Erinnerung, deren Versand nicht bestätigt wurde, kann zu den Entwürfen zurück"),
+    "invoice no. {number} already has a reminder draft - send or dismiss that one": (
+        "фактура № {number} вече има чернова на напомняне - изпрати я или я отхвърли",
+        "Rechnung Nr. {number} hat schon einen Erinnerungsentwurf - sende oder verwirf diesen"),
     "email is not set up: Settings > Phone and email (or copy the text into your own mail)": (
         "имейлът не е настроен: Настройки > Телефон и имейл (или копирай текста в своята поща)",
         "E-Mail ist nicht eingerichtet: Einstellungen > Telefon und E-Mail (oder kopiere den Text in dein eigenes Mailprogramm)"),
