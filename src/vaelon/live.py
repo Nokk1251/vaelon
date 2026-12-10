@@ -73,11 +73,14 @@ class CrisisWatch:
     """The user's words of one turn, from Gemini's transcript fragments. Checked once the model starts answering
     (audio, text or a function call) and again whenever a late fragment arrives, until the turn ends; the safe
     answer is sent at most once per turn. A function call does NOT skip it: Agent.run would only see Gemini's
-    rewording of the request, not the person's own words."""
+    rewording of the request, not the person's own words. An interruption ends the turn too (#104): the person
+    talked over the answer, so what they say next is a new turn that is checked again. Text typed into the session
+    is a turn of its own, checked before it goes to the model (`typed`)."""
 
     def __init__(self):
         self.heard, self.new, self.sent, self.responding, self.said = "", False, False, False, []
         self._n = self._checked = 0  # fragments heard / fragments already checked
+        self.cut = False  # an interruption ended the last turn and the model has not answered since
 
     def you(self, text: str) -> str | None:
         if self.new:  # the previous turn ended: a new one starts
@@ -87,15 +90,39 @@ class CrisisWatch:
         return self._check() if self.responding else None
 
     def model(self) -> str | None:
+        if self.cut and self.new:  # the rest of the answer that was cut off, before any new word: not an answer
+            return None  # to a new turn (else its late turnComplete would split the person's next sentence)
         self.responding = True
         return self._check()
 
     def turn(self) -> str | None:
         out = self._check()
-        if not self.sent and self.heard.strip():  # a turn the person spoke in, answered normally: the next crisis
+        if self.cut and not self.responding:  # a late turnComplete of the turn the interruption already ended:
+            self.cut = False  # the words heard since then belong to the NEW turn - keep them together
+            return out
+        if not self.new and not self.sent and self.heard.strip():  # a turn the person spoke in, answered normally
+            # (not the words of a turn that already ended, e.g. before a typed message): the next crisis
             self.said.clear()  # message is not "a second one in a row" (the same rule as crisis.after in the chat)
-        self.new, self.responding = True, False
+        self.new, self.responding, self.cut = True, False, False
         return out
+
+    def interrupted(self) -> str | None:
+        """The person talked over the answer: the turn ends here for the check, whether or not a turnComplete
+        follows."""
+        self.cut = False  # a second interruption in a row still ends the turn
+        out = self.turn()
+        self.cut = True
+        return out
+
+    def typed(self, text: str) -> str | None:
+        """A message typed into the session: a whole turn of its own, checked before it is passed on. Returns the
+        safe answer to send INSTEAD of the text, or None to send the text."""
+        safe = crisis_check(text, self.said)
+        if safe:
+            self.said.append(safe)
+        else:  # answered normally: the next crisis message is not "a second one in a row"
+            self.said.clear()
+        return safe
 
     def _check(self) -> str | None:
         if self.sent or self._checked == self._n or not self.heard.strip():
@@ -151,12 +178,12 @@ def parse(msg: dict) -> list[tuple]:
         data = (part.get("inlineData") or {}).get("data")
         if data:
             out.append(("audio", base64.b64decode(data)))
+    if sc.get("interrupted"):  # before the words: words that come with it are the person talking over the answer,
+        out.append(("interrupted",))  # so they start the new turn (#104)
     if (sc.get("inputTranscription") or {}).get("text"):
         out.append(("you", sc["inputTranscription"]["text"]))
     if (sc.get("outputTranscription") or {}).get("text"):
         out.append(("say", sc["outputTranscription"]["text"]))
-    if sc.get("interrupted"):
-        out.append(("interrupted",))
     if sc.get("turnComplete"):
         out.append(("turn",))
     for call in (msg.get("toolCall") or {}).get("functionCalls") or []:
@@ -296,7 +323,10 @@ async def _session(ws, service, token: str) -> None:
                 for jid in list(state["jobs"]):
                     service.cancel(jid)
             if isinstance(msg.get("text"), str) and msg["text"].strip():
-                await up.send(json.dumps(text_message(msg["text"].strip()[:2000]), ensure_ascii=False))
+                text = msg["text"].strip()[:2000]
+                safe = watch.typed(text)  # the same check as spoken words (#104); a crisis message is not passed on
+                await up.send(json.dumps(text_message(CRISIS_SAY.format(text=safe) if safe else text),
+                                         ensure_ascii=False))
 
     async def say_safe(safe: str | None) -> None:
         if safe:
@@ -325,6 +355,7 @@ async def _session(ws, service, token: str) -> None:
                     state["drop"] = False
                     await ws.send(json.dumps({"type": "turn"}))
                 elif kind == "interrupted":
+                    await say_safe(watch.interrupted())  # the turn ends here for the check (#104)
                     await ws.send(json.dumps({"type": "interrupted"}))
                 elif kind == "ready":
                     await ws.send(json.dumps({"type": "ready", "model": setup["setup"]["model"].split("/")[-1]}))

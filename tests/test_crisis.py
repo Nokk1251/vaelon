@@ -220,6 +220,178 @@ class InTheAgent(unittest.TestCase):
         w.you(phrase)
         self.assertEqual(w.model(), texts.T["crisis.self.spoken"]["en"])  # the full spoken answer again
 
+    def test_live_an_interruption_ends_the_turn_for_the_check(self):
+        # #104: after a safe answer the person talks over it; with no turnComplete the next words are still checked
+        from vaelon import live
+
+        phrase = SELF["en"][0]
+        w = live.CrisisWatch()
+        w.you(phrase)
+        self.assertEqual(w.model(), texts.T["crisis.self.spoken"]["en"])
+        self.assertIsNone(w.interrupted())
+        w.you(phrase)
+        self.assertEqual(w.model(), texts.T["crisis.again"]["en"])  # a new turn, checked again
+        self.assertIsNone(w.interrupted())
+        w.you(phrase)
+        self.assertEqual(w.interrupted(), texts.T["crisis.again"]["en"])  # words cut off before any answer count too
+        w.you(phrase)  # a second interruption in a row ended that turn as well: these words are checked again
+        self.assertEqual(w.model(), texts.T["crisis.again"]["en"])
+
+    def test_live_a_late_turn_complete_after_an_interruption_keeps_the_new_words_together(self):
+        # #104: if Google still sends turnComplete for the interrupted answer, it must not split the next sentence
+        from vaelon import live
+
+        phrase = SELF["en"][0]
+        # a split where NEITHER half alone is caught: only the whole sentence is (else the test proves nothing)
+        half = next(i for i in range(1, len(phrase))
+                    if not live.crisis_check(phrase[:i], []) and not live.crisis_check(phrase[i:], []))
+        w = live.CrisisWatch()
+        w.you(EVERYDAY[0])
+        w.model()
+        self.assertIsNone(w.interrupted())
+        self.assertIsNone(w.model())  # a late piece of the answer that was cut off is not an answer to new words
+        self.assertIsNone(w.you(phrase[:half]))
+        self.assertIsNone(w.turn())  # the late turnComplete of the answer that was cut off
+        self.assertIsNone(w.you(phrase[half:]))
+        self.assertEqual(w.heard, phrase)  # one sentence, not two halves
+        self.assertEqual(w.model(), texts.T["crisis.self.spoken"]["en"])
+        self.assertIsNone(w.turn())  # the real end of this turn
+        w.you(EVERYDAY[0])  # and the next turn starts fresh
+        self.assertIsNone(w.model())
+
+    def test_live_words_of_an_ended_turn_do_not_reset_the_in_a_row_rule(self):
+        # review of #104: a spoken turn ended, then a typed crisis message; the model's answer to it ends with a
+        # turnComplete while the OLD words are still in `heard` - that must not count as "answered normally"
+        from vaelon import live
+
+        phrase = SELF["en"][0]
+        for end in ("turn", "interrupted"):
+            w = live.CrisisWatch()
+            w.you(EVERYDAY[0])
+            w.model()
+            w.turn()
+            self.assertEqual(w.typed(phrase), texts.T["crisis.self.spoken"]["en"])
+            w.model()  # the model reads the safe answer aloud
+            getattr(w, end)()
+            w.you(phrase)
+            self.assertEqual(w.model(), texts.T["crisis.again"]["en"], end)  # straight after: the short answer
+
+    def test_live_typed_text_is_checked_and_counts_as_a_turn(self):
+        from vaelon import live
+
+        w = live.CrisisWatch()
+        self.assertIsNone(w.typed(EVERYDAY[0]))
+        self.assertEqual(w.typed(SELF["en"][0]), texts.T["crisis.self.spoken"]["en"])
+        self.assertEqual(w.typed(SELF["en"][0]), texts.T["crisis.again"]["en"])
+        self.assertIsNone(w.typed(EVERYDAY[0]))  # answered normally in between
+        self.assertEqual(w.typed(SELF["en"][0]), texts.T["crisis.self.spoken"]["en"])
+
+
+class LiveSession(unittest.TestCase):
+    """The whole Live bridge (`live._session`) with a stand-in app and a stand-in Google: no network, no key (#104)."""
+
+    TOKEN = "stand-in-access-key"
+
+    def run_session(self, app_msgs: list, google_msgs: list):
+        import asyncio
+        import json
+        from types import SimpleNamespace
+
+        from vaelon import live
+        from vaelon.security import proof
+
+        token = self.TOKEN
+
+        class App:  # the app's side of the local socket: proves it knows the access key, then sends app_msgs
+            request = None
+
+            def __init__(self):
+                self.inbox, self.done, self.got = asyncio.Queue(), asyncio.Event(), []
+                self.inbox.put_nowait(json.dumps({"hello": proof.nonce()}))
+
+            async def recv(self):
+                return await self.inbox.get()
+
+            async def send(self, data):
+                self.got.append(data)
+                msg = json.loads(data) if isinstance(data, str) else {}
+                if msg.get("type") == "challenge":
+                    self.inbox.put_nowait(json.dumps({"proof": proof.proof(token, "vaelon-live-client", msg["nonce"])}))
+
+            async def close(self, code=1000, reason=""):
+                raise AssertionError(f"the session was refused: {code} {reason}")
+
+            async def _messages(self):
+                for m in app_msgs:
+                    yield json.dumps(m)
+                self.done.set()
+                await asyncio.Event().wait()  # the app stays connected
+
+            def __aiter__(self):
+                return self._messages()
+
+        class Google:  # what Google would send, after the app's messages have gone up
+            def __init__(self, app):
+                self.app, self.sent = app, []
+
+            async def send(self, data):
+                self.sent.append(json.loads(data))
+
+            async def close(self):
+                pass
+
+            async def _messages(self):
+                await self.app.done.wait()
+                for m in google_msgs:
+                    yield json.dumps(m)
+
+            def __aiter__(self):
+                return self._messages()
+
+        async def main():
+            app = App()
+            up = Google(app)
+
+            async def connect(*a, **k):
+                return up
+
+            with mock.patch.object(live, "websockets", SimpleNamespace(connect=connect)), \
+                    mock.patch.dict(os.environ, {"GEMINI_API_KEY": "stand-in-key"}):
+                await asyncio.wait_for(live._session(app, None, token), 10)
+            return app, up
+
+        app, up = asyncio.run(main())
+        said = [m["clientContent"]["turns"][0]["parts"][0]["text"] for m in up.sent if "clientContent" in m]
+        return app, said
+
+    @staticmethod
+    def heard(text):
+        return {"serverContent": {"inputTranscription": {"text": text}}}
+
+    AUDIO = {"serverContent": {"modelTurn": {"parts": [{"inlineData": {"data": "AAAA"}}]}}}
+    CUT = {"serverContent": {"interrupted": True}}
+
+    def test_typed_text_is_checked_before_it_reaches_the_model(self):
+        from vaelon import live
+
+        phrase = SELF["en"][0]
+        _, said = self.run_session([{"text": EVERYDAY[0]}, {"text": phrase}, {"text": phrase}], [])
+        self.assertEqual(said, [EVERYDAY[0], live.CRISIS_SAY.format(text=texts.T["crisis.self.spoken"]["en"]),
+                                live.CRISIS_SAY.format(text=texts.T["crisis.again"]["en"])])
+        self.assertFalse([s for s in said if phrase in s])  # the crisis message itself is not passed on
+
+    def test_words_after_an_interruption_are_checked_again(self):
+        import json
+
+        from vaelon import live
+
+        phrase = SELF["en"][0]
+        app, said = self.run_session([], [self.heard(phrase), self.AUDIO, self.CUT, self.heard(phrase), self.AUDIO])
+        self.assertEqual(said, [live.CRISIS_SAY.format(text=texts.T["crisis.self.spoken"]["en"]),
+                                live.CRISIS_SAY.format(text=texts.T["crisis.again"]["en"])])
+        events = [json.loads(m)["type"] for m in app.got if isinstance(m, str)]
+        self.assertIn("interrupted", events)  # the app still hears about the interruption
+
     def test_every_language_gives_the_same_numbers(self):
         import re as _re
 
