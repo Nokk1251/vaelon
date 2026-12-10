@@ -33,7 +33,8 @@ caught = []
 reminders.notify = lambda title, text, kind="reminder", toast=True: caught.append((title, text)) or {}
 reminders.watch = lambda *a, **k: None  # the API tests start a server: its reminder thread must not run beside the tests
 mails = []
-comms.deliver = lambda cfg, to, subject, body: mails.append((to, subject, body))  # never a real mail
+REAL_DELIVER = comms.deliver  # tested below against a stand-in mail server only
+comms.deliver = lambda cfg, to, subject, body, progress=None: mails.append((to, subject, body))  # never a real mail
 comms.mail_ready = lambda cfg: True
 CFG = Config(allowed_roots=[OUT], output_dir=OUT)
 
@@ -610,6 +611,216 @@ class WhiteHat(unittest.TestCase):
             P.send = real
         self.assertEqual(ok, False)
         self.assertIn("refused", body["error"])
+
+
+class SentOnce(unittest.TestCase):
+    """Issue #102: a reminder whose mail went out (or may have) is never sent a second time - not when the save after
+    sending fails, not when the connection is cut while handing it over, not after an undo. Only the user puts a
+    reminder that was never confirmed back into the drafts."""
+
+    def setUp(self):
+        fresh()
+        B.set_profile(name="Test Studio Ltd", bank="Bank: test only")
+        overdue(10)
+        P.fire_due(at(TODAY), toast=False)
+        self.d = P.open_drafts()[0]
+        self.real_store, self.real_deliver = P._store, comms.deliver
+
+    def tearDown(self):
+        P._store, comms.deliver = self.real_store, self.real_deliver
+
+    def send(self):
+        d = P.get(self.d["id"])
+        return P.send(CFG, d["id"], expect=(d["to"], d["subject"], d["body"]))
+
+    def status(self):
+        return P.get(self.d["id"])["status"]
+
+    def test_a_failed_save_after_sending_never_sends_twice(self):
+        before = P.snapshot()
+
+        def store(data):  # the save of "sent" fails (a full disk, the file locked by another program)
+            if any(x["status"] == "sent" for x in data["drafts"]):
+                raise OSError("disk full")
+            self.real_store(data)
+
+        P._store = store
+        out = self.send()
+        self.assertEqual((out["status"], len(mails)), ("sent", 1))  # the mail is out and said so
+        self.assertEqual(self.status(), "sending")  # the file was written BEFORE the mail went
+        with self.assertRaisesRegex(ValueError, "not a draft"):
+            self.send()
+        self.assertIn("ERROR", run("payment_reminder_send", {"reminder": self.d["id"]}))
+        self.assertIn("ERROR", run("payment_reminder_send", {"reminder": self.d["number"]}))  # by invoice number too
+        self.assertEqual(P.open_drafts(), [])
+        self.assertEqual(len(mails), 1)
+        P.restore_all(before)  # an undo of what came before never makes it a draft again
+        self.assertEqual(self.status(), "sending")
+        self.assertEqual(P.draft_now(self.d["invoice"])["stage"], 2)  # it counts as sent: the next one is the firmer
+        from vaelon import clientpay_api as api
+
+        o = api.reminders_overview(CFG)
+        self.assertEqual([(s["id"], s["unconfirmed"]) for s in o["sent"]], [(self.d["id"], True)])
+        self.assertNotIn(self.d["invoice"], [i["id"] for i in o["overdue"]])  # it has the firmer draft now
+        with self.assertRaisesRegex(ValueError, "already has a reminder draft"):
+            P.not_sent(self.d["id"])  # never two drafts of one invoice: the client would get both
+        self.assertEqual(self.status(), "sending")
+
+    def test_a_save_held_for_a_moment_is_tried_again(self):
+        fails = [1]
+
+        def store(data):  # the first save of "sent" fails, the next one works (a file held by an antivirus)
+            if fails and any(x["status"] == "sent" for x in data["drafts"]):
+                fails.pop()
+                raise PermissionError("held")
+            self.real_store(data)
+
+        P._store = store
+        self.send()
+        self.assertEqual((self.status(), len(mails)), ("sent", 1))
+
+    def test_a_failed_way_back_to_the_drafts_stays_not_confirmed(self):
+        def store(data):
+            if any(x["id"] == self.d["id"] and x["status"] == "draft" for x in data["drafts"]) and \
+                    P.load()["drafts"][0]["status"] == "sending":
+                raise OSError("disk full")
+            self.real_store(data)
+
+        comms.deliver = lambda cfg, to, subject, body, progress=None: (_ for _ in ()).throw(RuntimeError("no login"))
+        P._store = store
+        with self.assertRaisesRegex(RuntimeError, "NOT sent .*could not be put back"):
+            self.send()
+        self.assertEqual(self.status(), "sending")  # never sent again by itself
+
+    def test_the_app_says_not_confirmed_and_a_paid_invoice_closes_it(self):
+        from vaelon import clientpay_api as api
+
+        def cut(cfg, to, subject, body, progress=None):
+            progress.append("handover")
+            raise comms.smtplib.SMTPServerDisconnected("cut")
+
+        comms.deliver = cut
+        d = P.get(self.d["id"])
+        ok, body = api.reminders_act(CFG, {"action": "send", "id": d["id"],
+                                           "confirm": {"to": d["to"], "subject": d["subject"], "body": d["body"]}})
+        self.assertEqual(ok, False)
+        self.assertIn("did not confirm", body["error"])
+        self.assertEqual(self.status(), "sending")
+        B.update_invoice(self.d["invoice"], status="paid")
+        P.fire_due(at(TODAY), toast=False)
+        self.assertEqual(self.status(), "sending")  # paid: nothing to close, it stays as it is
+        P.not_sent(self.d["id"])
+        self.assertEqual(P.open_drafts(), [])  # paid: never offered for sending again
+        comms.deliver = self.real_deliver
+        with self.assertRaisesRegex(ValueError, "not unpaid"):
+            self.send()
+        self.assertEqual(mails, [])
+
+    def test_a_failed_save_before_sending_sends_nothing(self):
+        P._store = lambda data: (_ for _ in ()).throw(OSError("disk full"))
+        with self.assertRaises(OSError):
+            self.send()
+        self.assertEqual((mails, self.status()), ([], "draft"))
+
+    def test_refused_before_the_handover_is_a_draft_again(self):
+        def no_login(cfg, to, subject, body, progress=None):
+            raise RuntimeError("login refused")
+
+        comms.deliver = no_login
+        with self.assertRaisesRegex(RuntimeError, "login refused"):
+            self.send()
+        self.assertEqual(self.status(), "draft")
+
+        def refused(cfg, to, subject, body, progress=None):  # the server said no to the message itself
+            progress += ["handover", "refused"]
+            raise comms.smtplib.SMTPDataError(554, b"rejected")
+
+        comms.deliver = refused
+        with self.assertRaises(comms.smtplib.SMTPDataError):
+            self.send()
+        self.assertEqual(self.status(), "draft")
+        comms.deliver = self.real_deliver
+        self.send()  # fixed: now it goes, once
+        self.assertEqual((len(mails), self.status()), (1, "sent"))
+
+    def test_cut_off_while_handing_over_is_not_confirmed_and_only_the_user_reopens_it(self):
+        from vaelon import clientpay_api as api
+
+        def cut(cfg, to, subject, body, progress=None):
+            progress.append("handover")
+            raise TimeoutError("timed out")
+
+        comms.deliver = cut
+        with self.assertRaisesRegex(RuntimeError, "did not confirm"):
+            self.send()
+        self.assertEqual(self.status(), "sending")
+        comms.deliver = self.real_deliver
+        with self.assertRaisesRegex(ValueError, "not a draft"):
+            self.send()
+        self.assertEqual(mails, [])
+        self.assertNotIn("not_sent", " ".join(registry.REGISTRY))  # the model has no tool for it
+        ok, body = api.reminders_act(CFG, {"action": "not_sent", "id": self.d["id"]})
+        self.assertTrue(ok, body)
+        self.assertEqual(self.status(), "draft")
+        ok, body = api.reminders_act(CFG, {"action": "not_sent", "id": self.d["id"]})  # only a not confirmed one
+        self.assertEqual(ok, False)
+        undo.undo()  # undoing "back to drafts" makes it not confirmed again - never a draft that may be out
+        self.assertEqual(self.status(), "sending")
+        P.not_sent(self.d["id"])
+        self.send()
+        self.assertEqual((len(mails), self.status()), (1, "sent"))
+        with self.assertRaisesRegex(ValueError, "not confirmed"):
+            P.not_sent(self.d["id"])  # a confirmed one never goes back
+
+    def test_the_mail_server_handover(self):
+        from unittest import mock
+
+        seen, plan = [], {}
+
+        class Fake:
+            def __init__(self, *a, **k):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                if plan.get("quit"):
+                    raise comms.smtplib.SMTPServerDisconnected("gone while saying goodbye")
+                return False
+
+            def starttls(self, context=None):
+                pass
+
+            def login(self, u, p):
+                if plan.get("login"):
+                    raise comms.smtplib.SMTPAuthenticationError(535, b"no")
+
+            def send_message(self, m, to_addrs=None):
+                if plan.get("send"):
+                    raise plan["send"]
+                seen.append(to_addrs)
+
+        with mock.patch.object(comms.smtplib, "SMTP", Fake), mock.patch.object(comms.smtplib, "SMTP_SSL", Fake), \
+                mock.patch.object(config, "env", lambda k: "x@example.test" if k.endswith("USER") else "pw"):
+            for port in (587, 465):  # STARTTLS and encrypted SMTP
+                cfg = Config(smtp_host="smtp.example.test", smtp_port=port)
+                for case, want in (({}, None), ({"quit": 1}, None), ({"login": 1}, []),
+                                   ({"send": comms.smtplib.SMTPDataError(554, b"no")}, ["handover", "refused"]),
+                                   ({"send": comms.smtplib.SMTPRecipientsRefused({})}, ["handover", "refused"]),
+                                   ({"send": comms.smtplib.SMTPServerDisconnected("cut")}, ["handover"]),
+                                   ({"send": TimeoutError()}, ["handover"])):
+                    plan.clear()
+                    plan.update(case)
+                    progress = []
+                    if want is None:  # accepted - a failed goodbye after it is no failure
+                        REAL_DELIVER(cfg, "a@example.test", "s", "b", progress=progress)
+                        self.assertEqual(progress, ["handover"], (port, case))
+                    else:
+                        with self.assertRaises(Exception):
+                            REAL_DELIVER(cfg, "a@example.test", "s", "b", progress=progress)
+                        self.assertEqual(progress, want, (port, case))
+        self.assertEqual(len(seen), 4)
 
 
 class Verification(unittest.TestCase):

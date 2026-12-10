@@ -179,9 +179,15 @@ def mail_ready(cfg) -> bool:
     return bool(config.env("VAELON_SMTP_USER") and config.env("VAELON_SMTP_PASS") and cfg.smtp_host)
 
 
-def deliver(cfg, to, subject, body) -> None:
+def deliver(cfg, to, subject, body, progress: list | None = None) -> None:
     """Send one plain-text email with the account from Settings > Phone and email. Callers ask the user FIRST
-    (send_email: the approval card; a payment reminder: its own card or the app's confirmation)."""
+    (send_email: the approval card; a payment reminder: its own card or the app's confirmation).
+
+    `progress` (a list) tells a caller how far a FAILED send got: "handover" is added just before the message is handed
+    to the server - a failure before it means nothing went out; "refused" is added when the server answered no to the
+    message (nothing went out either). A failure after "handover" without "refused" (a cut connection, a timeout) leaves
+    it unknown whether the server kept the mail. Once the server has accepted the message, a failed goodbye (QUIT) no
+    longer counts as a failure: the mail is out."""
     user, pw = config.env("VAELON_SMTP_USER"), config.env("VAELON_SMTP_PASS")
     if not (user and pw and cfg.smtp_host):
         raise RuntimeError("email is not set up: Settings > Phone and email (address, app password, provider)")
@@ -193,15 +199,32 @@ def deliver(cfg, to, subject, body) -> None:
     m = EmailMessage()
     m["From"], m["To"], m["Subject"] = user, to, subject
     m.set_content(body)
-    if int(cfg.smtp_port) == 465:  # some providers only speak encrypted SMTP on 465
-        with smtplib.SMTP_SSL(cfg.smtp_host, 465, timeout=30, context=_tls()) as s:
-            s.login(user, pw)
+    accepted = []
+
+    def hand_over(s):
+        s.login(user, pw)
+        if progress is not None:
+            progress.append("handover")
+        try:
             s.send_message(m, to_addrs=[to])
-    else:
-        with smtplib.SMTP(cfg.smtp_host, cfg.smtp_port, timeout=30) as s:
-            s.starttls(context=_tls())
-            s.login(user, pw)
-            s.send_message(m, to_addrs=[to])
+        except (smtplib.SMTPResponseException, smtplib.SMTPRecipientsRefused):
+            if progress is not None:
+                progress.append("refused")  # the server said no to this message: it did not go out
+            raise
+        accepted.append(True)
+
+    try:
+        if int(cfg.smtp_port) == 465:  # some providers only speak encrypted SMTP on 465
+            with smtplib.SMTP_SSL(cfg.smtp_host, 465, timeout=30, context=_tls()) as s:
+                hand_over(s)
+        else:
+            with smtplib.SMTP(cfg.smtp_host, cfg.smtp_port, timeout=30) as s:
+                s.starttls(context=_tls())
+                hand_over(s)
+    except Exception:
+        if not accepted:
+            raise
+        # the server accepted the message; only closing the connection failed - the mail is out
 
 
 def _tls():

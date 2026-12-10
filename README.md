@@ -383,7 +383,12 @@ When an invoice you issued is overdue (7 days by default, a firmer reminder at 2
 reminder as a **draft** in Getting paid > Reminders (or `/overdue`), made only from your own data: the invoice number, date,
 amount, due date and the payment details of My business. Change it if you like, then **Send** - you are asked every
 time, and email must be set up in Settings > Phone and email - or **Copy text** into your own mail. Nothing is ever
-sent by itself. An invoice marked paid, also by a bank CSV import, closes its reminder. Stored encrypted in
+sent by itself, and a reminder goes out at most once: it is saved as being sent before the mail goes, so a
+failed save or a crash afterwards can never send it twice. If Vaelon could not confirm that it went out (the
+connection was cut while handing it over, or saving afterwards failed), it is listed under Sent as **not
+confirmed** and is not sent again. Only if you are sure it did not go out, **Not in Sent - back to drafts** makes it
+a draft again (some mail services do not keep mail sent by apps in the Sent folder - if unsure, keep it). An invoice marked paid, also by
+a bank CSV import, closes its reminder. Stored encrypted in
 `~/.vaelon/recurring.enc` and `~/.vaelon/payreminders.enc`.
 
 ## Deals

@@ -197,9 +197,28 @@ export default function RemindersTab(props: { token: string; t: Strings; onNote:
         <>
           <h4 className="remsub">{t.remSentList}</h4>
           {data.sent.map((s) => (
-            <p key={s.id} className="small muted">
-              {day(s.sent_on)} · <span className="mono">{t.remInvoice} {s.number}</span> · {s.client} → {s.to}
-            </p>
+            <div key={s.id}>
+              <p className="small muted">
+                {day(s.sent_on)} · <span className="mono">{t.remInvoice} {s.number}</span> · {s.client} → {s.to}
+                {s.unconfirmed && <em className="late"> · {t.remUnconfirmed}</em>}
+              </p>
+              {/* not confirmed by the mail server: only the user, after looking in their Sent folder, may make it a
+                  draft again - Vaelon itself never sends it a second time */}
+              {s.unconfirmed && data.may_write && (asking === `ns-${s.id}` ? (
+                <div className="chatask remask" role="alertdialog" aria-label={t.remNotSentAsk.replace("{n}", s.number)}>
+                  <span className="small">{t.remNotSentAsk.replace("{n}", s.number)}</span>
+                  <button type="button" className="btn" disabled={busy}
+                    onClick={() => void act({ action: "not_sent", id: s.id }, t.remNotSentDone)}>
+                    {t.remNotSentYes}
+                  </button>
+                  <button type="button" className="btn ghost" onClick={() => setAsking(null)}>{t.chatKeep}</button>
+                </div>
+              ) : (
+                <div className="billacts remacts">
+                  <button type="button" className="btn ghost" disabled={busy} onClick={() => setAsking(`ns-${s.id}`)}>{t.remNotSent}</button>
+                </div>
+              ))}
+            </div>
           ))}
         </>
       )}

@@ -49,7 +49,8 @@ def reminders_overview(cfg=None) -> dict:
     today = date.today()
     invoices = {i["id"]: i for i in B.load()["invoices"]}
     drafts = [_draft(d, invoices.get(d["invoice"]), today) for d in P.open_drafts()]
-    every_sent = sorted((d for d in P.load()["drafts"] if d["status"] == "sent"), key=lambda d: d.get("sent_on", ""))
+    # "sending" = not confirmed by the mail server: it may be out, so it counts as sent (shown with a note)
+    every_sent = sorted((d for d in P.load()["drafts"] if d["status"] in P.GONE), key=lambda d: d.get("sent_on", ""))
     last_sent = {d["invoice"]: d for d in every_sent}  # the newest reminder that went out, per invoice
     sent = list(reversed(every_sent))[:10]
     have = {d["invoice"] for d in drafts}
@@ -67,7 +68,7 @@ def reminders_overview(cfg=None) -> dict:
         ready = False
     return {"today": today.isoformat(), "settings": P.settings(), "drafts": drafts,
             "sent": [{"id": d["id"], "number": d["number"], "client": d["client"], "to": d["to"], "sent_on": d["sent_on"],
-                      "stage": d["stage"]} for d in sent],
+                      "stage": d["stage"], "unconfirmed": d["status"] == "sending"} for d in sent],
             "overdue": sorted(overdue, key=lambda x: -x["late"]), "mail_ready": ready,
             "may_write": company.can("invoices.write"), "may_send": company.can("mail.send") and company.can("invoices.write")}
 
@@ -127,7 +128,8 @@ def recurring_act(cfg, data: dict) -> tuple[bool, dict]:
 
 
 def reminders_act(cfg, data: dict) -> tuple[bool, dict]:
-    """settings / draft (for one overdue invoice) / edit / dismiss / send (the tab asked the user first)."""
+    """settings / draft (for one overdue invoice) / edit / dismiss / send (the tab asked the user first) /
+    not_sent (a reminder whose sending was not confirmed and is not in the Sent folder: back to the drafts)."""
     from .security import undo
 
     action = data.get("action")
@@ -154,6 +156,11 @@ def reminders_act(cfg, data: dict) -> tuple[bool, dict]:
             before = P.snapshot()
             P.dismiss(d["id"])
             undo.push(f"dismiss payment reminder {d['number']}", lambda: P.restore_all(before), P.snapshot)
+            return True, {"ok": True}
+        if action == "not_sent":  # the user looked in their Sent folder: it is not there - a draft again
+            before = P.snapshot()
+            P.not_sent(d["id"])
+            undo.push(f"payment reminder {d['number']} back to drafts", lambda: P.restore_all(before), P.snapshot)
             return True, {"ok": True}
         if action == "send":
             # the tab showed the address, subject and text and the user pressed Send in that confirmation; `confirm`

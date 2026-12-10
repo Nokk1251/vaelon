@@ -11,15 +11,22 @@ invoice, else a saved contact with exactly the client's name (owner only), else 
 An invoice marked paid (by hand, or by a bank CSV import) or voided closes its drafts: nothing is drafted or sent for
 it any more. Sending checks that again at the last moment.
 
+A reminder goes out AT MOST ONCE (issue #102): it is saved as "sending" BEFORE the mail goes and as "sent" after. Only a
+"draft" can be sent, so a reminder whose mail may be out is never sent again - not when the second save fails, not
+after a crash in between, not after an undo. "sending" that stays means "not confirmed": the mail server never said it
+kept the mail. The app shows it with the sent ones and the user, after looking in their mail's Sent folder, may put it
+back into the drafts (`not_sent`) - only a person decides that, the model has no tool for it.
+
 Stored ENCRYPTED in ~/.vaelon/payreminders.enc (per company in company mode): {settings: {on, first, second},
-drafts: [{id, invoice, number, client, stage 1|2, to, subject, body, made, status draft|sent|dismissed|closed|replaced,
-sent_on, edited}]}.
+drafts: [{id, invoice, number, client, stage 1|2, to, subject, body, made,
+status draft|sending|sent|dismissed|closed|replaced, sent_on, edited}]}.
 """
 from __future__ import annotations
 
 import json
 import re
 import threading
+import time
 import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -31,6 +38,7 @@ FILE = "payreminders.enc"
 DEFAULTS = {"on": True, "first": 7, "second": 21}  # days after the due date
 GAP = 7  # the firmer one comes at least this many days after the friendly one was drafted
 OPEN = ("draft",)
+GONE = ("sending", "sent")  # the mail is out (or may be): never sent again, never undone into a draft
 _lock = threading.Lock()
 _send_lock = threading.Lock()  # one send at a time: a double click never sends the same reminder twice
 
@@ -87,11 +95,12 @@ def snapshot() -> dict:
 
 
 def restore_all(data: dict) -> None:
-    """Undo: drafts and settings go back - but a reminder that was SENT stays sent (an email cannot be taken back)."""
+    """Undo: drafts and settings go back - but a reminder that was SENT (or may have been: "sending") stays as it is
+    now (an email cannot be taken back)."""
     with _lock:
         now = load(strict=True)
         data = json.loads(json.dumps(data))
-        sent = {d["id"]: d for d in now["drafts"] if d.get("status") == "sent"}
+        sent = {d["id"]: d for d in now["drafts"] if d.get("status") in GONE}
         have = {d["id"] for d in data.get("drafts", [])}
         data["drafts"] = [sent.get(d["id"], d) for d in data.get("drafts", [])] + [
             d for d in sent.values() if d["id"] not in have]
@@ -385,37 +394,94 @@ def send(cfg, did: str, today: date | None = None, expect=None) -> dict:
 
     company.require("mail.send")
     company.require("invoices.write")
-    with _send_lock:
+    # one folder for the whole send: a workspace switched during the (up to 30 s) delivery never sends the "sent" save
+    # into another company's file
+    with _send_lock, company.use_dir(company.data_dir()):
         d = next((x for x in load()["drafts"] if x["id"] == did), None)
         check_send(d)
         if expect is None:
             raise ValueError("a reminder is sent only after the user saw exactly what goes out")
-        now = card(d) if isinstance(expect, str) else (d["to"], d["subject"], d["body"])
-        if now != (expect if isinstance(expect, str) else tuple(expect)):
+        want = expect if isinstance(expect, str) else tuple(expect)
+        seen = (lambda x: card(x)) if isinstance(expect, str) else (lambda x: (x["to"], x["subject"], x["body"]))
+        if seen(d) != want:
             raise ValueError("the draft changed since it was shown - look at it again")
         if not comms.mail_ready(cfg):
             raise RuntimeError("email is not set up: Settings > Phone and email (or copy the text into your own mail)")
-        comms.deliver(cfg, d["to"], d["subject"], d["body"])
+        day = (today or date.today()).isoformat()
 
-        def go(data):
-            for x in data["drafts"]:
-                if x["id"] == did:
-                    x["status"], x["sent_on"] = "sent", (today or date.today()).isoformat()
-                    return dict(x)
-            return dict(d)  # the file changed under us: the mail is out anyway
+        def start(data):  # under the file lock: still a draft, still exactly what was shown
+            x = next((x for x in data["drafts"] if x["id"] == did), None)
+            if not x or x.get("status") not in OPEN:
+                raise ValueError("this reminder is not a draft any more (sent, dismissed or closed)")
+            if seen(x) != want:
+                raise ValueError("the draft changed since it was shown - look at it again")
+            x["status"], x["sent_on"] = "sending", day
+            return dict(x)
+
+        d = _change(start)  # written down BEFORE the mail goes: if this save fails, nothing is sent
+        progress: list = []
+        try:
+            comms.deliver(cfg, d["to"], d["subject"], d["body"], progress=progress)
+        except Exception as e:
+            if "handover" in progress and "refused" not in progress:  # cut off while handing it over: maybe out
+                _journal("payment reminder NOT CONFIRMED", d)
+                raise RuntimeError(f"the mail server did not confirm the reminder for invoice no. {d['number']} - it may "
+                                   "have gone out, so it is not sent again. It is listed under Getting paid > Reminders > "
+                                   "Sent as not confirmed") from e
+            try:  # it certainly did not go out: a draft again, so it can be sent once the problem is fixed
+                _change(lambda data: _set_status(data, did, "draft", "", only="sending"))
+            except Exception:
+                raise RuntimeError(f"the reminder for invoice no. {d['number']} was NOT sent ({e}), but it could not "
+                                   "be put back into the drafts - it shows as not confirmed under Sent") from e
+            raise
+
+        out = {**d, "status": "sent"}  # the mail is out: never reported as not sent
+        for attempt in range(3):  # a file held for a moment (antivirus, a backup) should not leave it "not confirmed"
+            try:
+                out = _change(lambda data: _set_status(data, did, "sent", day) or out)
+                break
+            except Exception:
+                # still "sending" in the file - only a draft can be sent, so it never goes a second time
+                if attempt < 2:
+                    time.sleep(0.2 * (attempt + 1))
+        _journal("payment reminder sent", d)
+        return out
+
+
+def _set_status(data: dict, did: str, status: str, on: str, only: str | None = None) -> dict | None:
+    for x in data["drafts"]:
+        if x["id"] == did and (only is None or x["status"] == only):
+            x["status"], x["sent_on"] = status, on
+            return dict(x)
+    return None
+
+
+def _journal(what: str, d: dict) -> None:
+    from . import company
+
+    if company.enabled():
+        from . import journal
 
         try:
-            out = _change(go)
+            journal.add(what, f"invoice no. {d['number']} to {d['to']}")
         except Exception:
-            out = {**d, "status": "sent"}  # sent: never report a sent mail as not sent
-        if company.enabled():
-            from . import journal
+            pass
 
-            try:
-                journal.add("payment reminder sent", f"invoice no. {d['number']} to {d['to']}")
-            except Exception:
-                pass
-        return out
+
+def not_sent(did: str) -> dict:
+    """The user is sure the reminder did NOT go out (it is not in their mail's Sent folder): it becomes a draft again
+    (to send or dismiss). Only for one that was never confirmed, never while a send is running (the send lock), and
+    never beside another open draft of the same invoice (the client would get two)."""
+    with _send_lock:
+        def go(data):
+            x = next((x for x in data["drafts"] if x["id"] == did), None)
+            if not x or x["status"] != "sending":
+                raise ValueError("only a reminder whose sending was not confirmed can go back to the drafts")
+            if any(y["invoice"] == x["invoice"] and y["status"] in OPEN for y in data["drafts"]):
+                raise ValueError(f"invoice no. {x['number']} already has a reminder draft - send or dismiss that one")
+            return _set_status(data, did, "draft", "", only="sending")
+
+        return _change(go)
 
 
 def draft_line(d: dict) -> str:
@@ -438,4 +504,6 @@ draft_now = _co.guarded(draft_now, "invoices.write", "payment reminder drafted",
 edit = _co.guarded(edit, "invoices.write", "payment reminder edited", lambda r, a, k: f"invoice no. {r['number']}")
 dismiss = _co.guarded(dismiss, "invoices.write", "payment reminder dismissed",
                       lambda r, a, k: f"invoice no. {r['number']}" if r else "")
+not_sent = _co.guarded(not_sent, "invoices.write", "payment reminder back to drafts (not in Sent)",
+                       lambda r, a, k: f"invoice no. {r['number']}")
 restore_all = _co.guarded(restore_all, "invoices.write", "undo", lambda r, a, k: "payment reminders")

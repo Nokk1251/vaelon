@@ -152,7 +152,7 @@ export type RecurringOverview = { today: string; plans: RecurringPlan[]; has_bus
 export type PayReminder = { id: string; invoice: string; number: string; client: string; stage: 1 | 2; to: string; subject: string;
   body: string; made: string; edited: boolean; total: number; currency: string; due: string; late: number; demo: boolean };
 export type PayRemindersOverview = { today: string; settings: { on: boolean; first: number; second: number }; drafts: PayReminder[];
-  sent: { id: string; number: string; client: string; to: string; sent_on: string; stage: number }[];
+  sent: { id: string; number: string; client: string; to: string; sent_on: string; stage: number; unconfirmed: boolean }[];
   overdue: { id: string; number: string; client: string; due: string; late: number; total: number; currency: string;
     reminded: string; stage: number; sent_stage: number }[];
   mail_ready: boolean; may_write: boolean; may_send: boolean };
