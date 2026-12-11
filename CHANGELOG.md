@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+### Fixed
+- Hands-free talk no longer starts two listening loops (#99): a second press of the button, or `/talk`, while the
+  microphone is still starting is ignored, so exactly one loop runs and one more press ends it.
 
 ## 0.20.0 - 2026-12-10
 ### Added
