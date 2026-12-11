@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+### Changed
+- The download buttons on the website and in the README point at Vaelon 0.20.0.
 ### Fixed
 - Hands-free talk no longer starts two listening loops (#99): a second press of the button, or `/talk`, while the
   microphone is still starting is ignored, so exactly one loop runs and one more press ends it.
