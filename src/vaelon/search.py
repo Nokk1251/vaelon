@@ -40,7 +40,10 @@ class Unavailable(Exception):
 
 def _row(title, href, body, date="") -> dict:
     clean = lambda s: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", str(s or ""))).strip()  # noqa: E731
-    return {"title": clean(title)[:160], "href": str(href or "").strip(), "body": clean(body)[:500], "date": str(date or "")[:10]}
+    href = str(href or "").strip()
+    if not re.fullmatch(r"https?://\S+", href):  # one plain web address, nothing else: no spaces or line breaks that
+        href = ""  # could forge a "title - link" line of their own (re-test #105, registry.HIT_RX)
+    return {"title": clean(title)[:160], "href": href, "body": clean(body)[:500], "date": clean(date)[:10]}
 
 
 def freshness(query: str) -> str:

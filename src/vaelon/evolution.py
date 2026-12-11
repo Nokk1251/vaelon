@@ -24,7 +24,7 @@ from pathlib import Path
 
 from . import config
 from .security import audit, integrity
-from .security.policy import PolicyError, Risk
+from .security.policy import PolicyError, Risk, odd_path
 from .tools.registry import tool
 
 PKG = Path(__file__).resolve().parent
@@ -54,6 +54,8 @@ def is_protected(rel: Path) -> bool:
 
 def resolve(file: str) -> Path:
     """Return the path RELATIVE to the package, or raise PolicyError."""
+    if odd_path(str(file)):  # a network share: resolving it already logs in to that server (re-test #105)
+        raise PolicyError("that kind of path is not allowed (streams, devices, network shares)")
     p = Path(file)
     p = (p if p.is_absolute() else PKG / p).resolve()
     try:
@@ -184,6 +186,8 @@ def self_list(ctx):
 @tool("self_read", "Read one of Vaelon's own source files", {"file": "path relative to the vaelon package"},
       group="evolution")
 def self_read(ctx, file):
+    if odd_path(str(file)):  # "PKG / '\\\\host\\share'" IS the share: never resolved (re-test #105)
+        raise PolicyError("that kind of path is not allowed (streams, devices, network shares)")
     p = (PKG / file).resolve()
     if PKG not in p.parents or p.suffix not in (".py", ".md"):
         raise PolicyError("can only read Vaelon's own .py/.md files")

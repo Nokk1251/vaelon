@@ -6,6 +6,14 @@
 ### Fixed
 - Hands-free talk no longer starts two listening loops (#99): a second press of the button, or `/talk`, while the
   microphone is still starting is ignored, so exactly one loop runs and one more press ends it.
+### Security
+- Re-test of the December audit fixes (#105). Three gaps closed: a network share written in Windows' own form
+  (`\??\UNC\server\share`) is now refused like `\\server\share` before anything resolves it (resolving it logs in
+  to that server); reading Vaelon's own source (`self_read`) and the approval card of `self_modify` refuse network
+  shares too (before, they resolved `\\server\share`); and only the result links of a web search are free under the
+  link budget - links written inside a result's title or snippet count like any other outside address, and a result
+  whose link is not one plain web address is dropped. The other fixed areas (mail TLS, colleague file
+  access, Live requests with the screen shared, undo in company mode) held, and new tests try to get around them.
 
 ## 0.20.0 - 2026-12-10
 ### Added

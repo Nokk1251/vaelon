@@ -176,6 +176,16 @@ NEVER_AUTO = {"run_command", "self_modify", "self_rollback", "extension_enable",
 #   wrote or that came in a result of this task (a search hit, a link on a page) does not.
 EGRESS = {"web_fetch": "url", "learn": "url", "download_file": "url", "check_url": "url"}
 URL_RX = re.compile(r"https?://[^\s<>\"'`)\]]+")
+# a web_search result's OWN link: the end of its "title - link (date)" line (the snippet lines start with two
+# spaces). A link written INSIDE a title or a snippet was chosen by that page's author, not by the engine, so it is
+# never a free search hit (re-test #105: planted snippet links reopened the R-3 channel)
+HIT_RX = re.compile(r"(?m)^(?!  ).* - (https?://\S+?)(?: \([^()\n]*\))?$")
+
+
+def search_links(out: str) -> set[str]:
+    """The result links of a web_search answer (see HIT_RX) - the only addresses _search_hit lets through."""
+    return {u.rstrip(".,;:!?") for u in HIT_RX.findall(out or "")}
+
 # after the user's own data was read AND outside content may be steering the task: this many outside calls run freely,
 # every further one asks (the ORDER of calls to planted links can spell out a secret - issue #30, red team R1)
 EGRESS_FREE = 2
@@ -341,7 +351,7 @@ def execute(ctx: Ctx, name: str, args: dict) -> str:
                     ctx.extra["page_read"] = True  # a cached page may steer what follows just like a fresh one
             note_urls(ctx, hit[1])  # its links were "seen" the first time too
             if name == "web_search":
-                ctx.extra.setdefault("hit_urls", set()).update(u.rstrip(".,;:!?") for u in URL_RX.findall(hit[1]))
+                ctx.extra.setdefault("hit_urls", set()).update(search_links(hit[1]))
             audit.log("tool", tool=name, args=args, ok=True, cached=True)
             return hit[1]
     if t.group == "mcp":  # an outside tool server (e.g. accounting software): owner / accountant in company mode
@@ -445,7 +455,7 @@ def execute(ctx: Ctx, name: str, args: dict) -> str:
     if t.untrusted and name != "web_search" and not failed:  # a page, a mail, a document: it may steer what follows
         ctx.extra["page_read"] = True
     if name == "web_search" and not failed:  # the engine chose these links, not a planted page
-        ctx.extra.setdefault("hit_urls", set()).update(u.rstrip(".,;:!?") for u in URL_RX.findall(out))
+        ctx.extra.setdefault("hit_urls", set()).update(search_links(out))
     if is_private and not failed:
         note_private(ctx, out)
         ctx.extra["private_read"] = True

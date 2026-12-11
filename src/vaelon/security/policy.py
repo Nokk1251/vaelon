@@ -71,6 +71,10 @@ def odd_path(p: str) -> bool:
         return True  # Windows drops trailing dots and spaces of a name: "run.bat." is saved as run.bat
     if s.replace("/", "\\").startswith("\\\\"):  # also mixed: "\/host/share" and "/\host\share" are network shares
         return True
+    # "\??\UNC\host\share" is the same share in Windows' own spelling: Windows hands a "\??\" path over unchanged,
+    # so resolving it logs in to the server just like "\\host\share" (re-test #105); pathlib turns "/" into "\"
+    if s.replace("/", "\\").startswith("\\??\\"):
+        return True
     stem = s.replace("/", "\\").rsplit("\\", 1)[-1].split(".")[0].upper()
     return stem in {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"} or bool(re.fullmatch(r"(COM|LPT)[0-9]", stem))
 

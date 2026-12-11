@@ -85,7 +85,8 @@ source sees your IP address.
 When a task has your own data in it (your profile or memories in the prompt, or a file or record Vaelon just read),
 and outside content came in too, Vaelon asks you before it opens an address that appeared nowhere, or only in your
 own files; links it found in what it read it opens at most 2 before asking. Search results are free only until a page
-or one of your files was read. The order of opened links could otherwise spell out your data.
+or one of your files was read, and only the results' own links - a link written inside a result's title or snippet
+counts like any other. The order of opened links could otherwise spell out your data.
 
 ## What Vaelon never does
 - No telemetry, analytics, crash reports or advertising IDs.
