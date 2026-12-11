@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+### Changed
+- The download buttons on the website and in the README point at Vaelon 0.20.0.
 
 ## 0.20.0 - 2026-12-10
 ### Added
