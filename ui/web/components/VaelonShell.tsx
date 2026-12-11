@@ -238,6 +238,7 @@ export default function VaelonShell() {
   const speakOnce = useRef(false); // a spoken question gets a spoken answer
   const [conv, setConv] = useState(false);
   const convRef = useRef(false);
+  const startingConv = useRef(false); // true while toggleConv is still working
   const loopRef = useRef<LoopHandle | null>(null);
   const [hearing, setHearing] = useState(false);
   const heldRef = useRef(false); // Vaelon's voice is paused because you started talking over it
@@ -826,6 +827,16 @@ export default function VaelonShell() {
 
   /** Hands-free conversation on/off: the microphone stays open, every phrase becomes a request. */
   const toggleConv = async (inWindow = false) => {
+    // a start takes a moment (mini window, microphone): a press or /talk meanwhile is ignored, or it would open a second loop
+    if (startingConv.current) return;
+    startingConv.current = true;
+    try {
+      await toggleConvNow(inWindow);
+    } finally {
+      startingConv.current = false;
+    }
+  };
+  const toggleConvNow = async (inWindow: boolean) => {
     if (!convRef.current && !inWindow && (await openMini())) {
       note(tRef.current.miniOpened);
       return;
