@@ -162,7 +162,7 @@ class FakeMailServer:
         except OSError:
             return
         with conn:
-            conn.settimeout(5)
+            conn.settimeout(30)  # a slow CI runner still gets its turn; a finished client closes the line at once
             try:
                 conn.sendall(self.greeting)
                 while True:
@@ -194,11 +194,14 @@ class MailWithoutTls(unittest.TestCase):  # H1 again, against a real socket: the
         from vaelon.tools import comms
 
         self.comms = comms
-        self.p = mock.patch.object(config, "env", lambda k: "x@example.test" if k.endswith("USER") else self.PW)
-        self.p.start()
+        # smtplib.SMTP asks socket.getfqdn() for its own name after the greeting, before EHLO; on the macOS runners
+        # that reverse lookup takes longer than the fake server waits, so the client sent nothing at all (CI of #121)
+        self.p = [mock.patch.object(config, "env", lambda k: "x@example.test" if k.endswith("USER") else self.PW),
+                  mock.patch.object(comms.smtplib.socket, "getfqdn", lambda *a: "client.example.test")]
+        [p.start() for p in self.p]
 
     def tearDown(self):
-        self.p.stop()
+        [p.stop() for p in self.p]
 
     def check(self, srv, first: bytes):
         srv.close()
