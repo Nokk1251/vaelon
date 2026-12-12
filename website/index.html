@@ -104,41 +104,29 @@ code { font-family: var(--mono); font-size: 0.9em; color: var(--accent-2); }
 .btn[aria-disabled="true"] { background: transparent; color: var(--text-2); border: 1px dashed var(--border-2); cursor: default; }
 .fineprint { margin-top: 16px; font-size: 13.5px; color: var(--text-3); }
 
-/* the app preview: a faithful mock of Vaelon's window */
+/* the app pictures: real screens of Vaelon, filled with made-up demo data */
 .preview { margin-top: clamp(40px, 6vw, 64px); width: min(100%, 980px); border-radius: 18px; overflow: hidden; text-align: left;
   background: var(--surface); border: 1px solid var(--border-2); box-shadow: 0 40px 120px -40px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,122,31,0.05); }
 .pv-bar { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
 .pv-bar i { width: 11px; height: 11px; border-radius: 50%; background: var(--surface-3); }
 .pv-bar span { margin-left: 8px; font-size: 12.5px; color: var(--text-3); }
-.pv { position: relative; display: grid; grid-template-columns: 56px 1fr; min-height: 430px;
-  background: radial-gradient(55% 60% at 55% 40%, rgba(255,110,40,0.10), transparent 70%), #0d0d10; }
-.pv-rail { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0; border-right: 1px solid var(--border); background: rgba(20,20,23,0.7); }
-.pv-rail b { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; color: var(--text-3); }
-.pv-rail b.on { background: var(--accent-soft); color: var(--accent); }
-.pv-rail svg { width: 17px; height: 17px; }
-.pv-main { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 14px clamp(14px, 3vw, 28px) 16px; }
-.pv-top { display: flex; align-items: center; gap: 10px; }
-.pv-top .name { font: 600 14px var(--display); }
-.pill { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 999px; font-size: 12px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); }
-.pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
-.pv-orb { position: absolute; left: 50%; top: 42%; width: 220px; height: 220px; transform: translate(-50%, -50%); pointer-events: none; }
-.pv-chat { position: relative; display: flex; flex-direction: column; gap: 14px; margin-top: auto; padding-top: 140px; max-width: 640px; width: 100%; margin-inline: auto; }
-.b-you { align-self: flex-end; max-width: 85%; padding: 9px 14px; border-radius: 16px 16px 5px 16px; background: var(--surface-2); border: 1px solid var(--border); font-size: 14px; }
-.b-v { align-self: flex-start; position: relative; padding-left: 30px; max-width: 92%; font-size: 14px; color: var(--text); }
-.b-v::before { content: ""; position: absolute; left: 3px; top: 5px; width: 14px; height: 14px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #ffd2a6, var(--accent) 55%, #7a3410); box-shadow: 0 0 10px rgba(255,122,31,0.5); }
-.b-v table { margin-top: 8px; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-.b-v td { padding: 4px 12px 4px 0; border-bottom: 1px solid var(--border); }
-.b-v td:last-child { text-align: right; padding-right: 0; }
-.b-v .late { color: var(--danger); }
-.pv-file { display: inline-flex; align-items: center; gap: 10px; margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border-2); font-size: 13px; }
-.pv-file b { font: 700 10px var(--mono); padding: 6px 7px; border-radius: 6px; background: #24935a; color: #fff; }
-.pv-compose { display: flex; align-items: center; gap: 8px; margin-top: 18px; padding: 8px 8px 8px 14px; border-radius: 14px; max-width: 640px; width: 100%; margin-inline: auto;
-  background: rgba(22,22,26,0.9); border: 1px solid var(--border-2); color: var(--text-3); font-size: 14px; }
-.pv-compose span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pv-compose b { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); flex: none; }
-.pv-compose b svg { width: 16px; height: 16px; }
-@media (max-width: 640px) { .pv { grid-template-columns: 1fr; } .pv-rail { display: none; } .pv-chat { padding-top: 110px; } }
+.preview img, .window img { width: 100%; height: auto; background: #0d0d10; }
+.preview-cap { padding: 12px 16px 14px; font-size: 14px; color: var(--text-2); border-top: 1px solid var(--border); }
+
+.showcase { display: grid; gap: 28px; grid-template-columns: 1fr; align-items: start; }
+@media (min-width: 900px) { .showcase { grid-template-columns: minmax(0, 1fr) 236px; } }
+.window { border-radius: 18px; overflow: hidden; background: var(--surface); border: 1px solid var(--border-2);
+  box-shadow: 0 40px 120px -50px rgba(0,0,0,0.9); min-width: 0; }
+.window figure, .phone { margin: 0; }
+.window figure + figure { border-top: 1px solid var(--border); }
+figcaption { padding: 12px 16px 14px; font-size: 14.5px; color: var(--text-2); }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.tabs button { min-height: 36px; padding: 0 14px; border-radius: 9px; cursor: pointer; font: 500 14px var(--body);
+  color: var(--text-2); background: transparent; border: 1px solid var(--border); }
+.tabs button:hover { color: var(--text); background: var(--surface-2); }
+.tabs button[aria-selected="true"] { color: var(--accent-2); background: var(--accent-soft); border-color: rgba(255,122,31,0.35); }
+.phone img { border-radius: 26px; border: 1px solid var(--border-2); width: min(100%, 236px); height: auto; margin-inline: auto; }
+.phone figcaption { padding-inline: 4px; }
 
 /* sections */
 main > section { scroll-margin-top: calc(var(--head-h) + env(safe-area-inset-top, 0px)); }
@@ -244,6 +232,7 @@ main > section { scroll-margin-top: calc(var(--head-h) + env(safe-area-inset-top
     </a>
     <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
     <nav class="nav" id="site-nav" aria-label="Main" data-open="false">
+      <a href="#app">The app</a>
       <a href="#features">Features</a>
       <a href="#privacy">Privacy</a>
       <a href="#safety">Safety</a>
@@ -274,32 +263,48 @@ main > section { scroll-margin-top: calc(var(--head-h) + env(safe-area-inset-top
       </div>
       <p class="fineprint">Free and open source · Windows 10/11 and macOS 14+ on Apple silicon · works offline with a local model</p>
 
-      <div class="preview reveal" role="img" aria-label="The Vaelon window: a question about bills, the answer as a table and an Excel file it made">
+      <div class="preview reveal">
         <div class="pv-bar"><i></i><i></i><i></i><span>Vaelon</span></div>
-        <div class="pv">
-          <div class="pv-rail" aria-hidden="true">
-            <b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M20 12.5a7.5 7.5 0 0 1-11.2 6.5L4 20l1-4.6A7.5 7.5 0 1 1 20 12.5Z"/></svg></b>
-            <b class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3M4 7.5v10A2.5 2.5 0 0 0 6.5 20H20v-4M4 7.5A2.5 2.5 0 0 0 6.5 10H20v3M15.5 13h4.5v3h-4.5a1.5 1.5 0 0 1 0-3Z"/></svg></b>
-            <b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M7 3v3M17 3v3M4 8.5h16M5.5 5h13A1.5 1.5 0 0 1 20 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-12A1.5 1.5 0 0 1 5.5 5Z"/></svg></b>
-            <b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg></b>
-          </div>
-          <div class="pv-main">
-            <div class="pv-top"><span class="name">Vaelon</span><span class="pill"><i></i>Ready</span></div>
-            <canvas class="pv-orb" width="440" height="440" aria-hidden="true"></canvas>
-            <div class="pv-chat">
-              <div class="b-you">What bills do I have to pay this month? Put them in Excel too.</div>
-              <div class="b-v">Three are open, 1 185.20 EUR in total:
-                <table>
-                  <tr><td>Apartment rent</td><td>due 1 Dec</td><td>650.00 EUR</td></tr>
-                  <tr><td>Electricity</td><td class="late">2 days late</td><td>52.40 EUR</td></tr>
-                  <tr><td>Car insurance</td><td>due 27 Dec</td><td>482.80 EUR</td></tr>
-                </table>
-                <div class="pv-file"><b>XLS</b>Bills December.xlsx</div>
-              </div>
-            </div>
-            <div class="pv-compose" aria-hidden="true"><span>Message Vaelon</span><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></b></div>
+        <img src="app-home.webp" width="1440" height="570" alt="The Vaelon home screen: a message box to ask anything, and today's calendar and money">
+        <p class="preview-cap">Home: ask anything, and see today's calendar and the money that needs you. Demo data.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="app" aria-labelledby="app-title">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">The app</p>
+        <h2 id="app-title">Home, money and calendar in one calm place.</h2>
+        <p>Vaelon opens on Home. The menu slides out from the left edge, and Paying, Getting paid, Planning, Business and the calendar are pages of their own. These are real screens of the app, filled with made-up demo data.</p>
+      </div>
+      <div class="showcase reveal">
+        <div class="window">
+          <div class="pv-bar"><i></i><i></i><i></i><span>Vaelon</span></div>
+          <div class="tabs" id="shot-tabs" role="tablist" aria-label="Screens of the app" hidden></div>
+          <div id="shots">
+            <figure data-title="Paying">
+              <img src="app-paying.webp" width="1440" height="860" loading="lazy" alt="The Paying page: bills to pay with amounts and due dates, and tabs for paid bills, receipts and the budget">
+              <figcaption>Paying: bills to pay, paid bills, receipts and the budget. Vaelon never pays anything; &ldquo;Paid&rdquo; only marks a bill.</figcaption>
+            </figure>
+            <figure data-title="Getting paid">
+              <img src="app-getting-paid.webp" width="1440" height="860" loading="lazy" alt="The Getting paid page: a form to make an invoice and a list of invoices with their numbers and amounts">
+              <figcaption>Getting paid: quotes, invoices, recurring invoices and payment reminders. Invoice numbers run in one unbroken series.</figcaption>
+            </figure>
+            <figure data-title="Calendar">
+              <img src="app-calendar.webp" width="1440" height="860" loading="lazy" alt="The calendar page: a month view with events, and a panel for the selected day">
+              <figcaption>Calendar: month, week and list views, repeating events and birthdays, and an export to a .ics file.</figcaption>
+            </figure>
+            <figure data-title="The menu">
+              <img src="app-menu.webp" width="1440" height="860" loading="lazy" alt="The menu slid out over the Home screen: Home, Chat, Paying, Getting paid, Planning, Business and Calendar">
+              <figcaption>The menu slides out when the mouse reaches the left edge of the window. Settings can keep it always visible.</figcaption>
+            </figure>
           </div>
         </div>
+        <figure class="phone">
+          <img src="app-phone-home.webp" width="780" height="1688" loading="lazy" alt="The Home screen in a narrow window, with the menu as a bar at the bottom">
+          <figcaption>In a narrow window the menu becomes a bar at the bottom.</figcaption>
+        </figure>
       </div>
     </div>
   </section>
@@ -320,17 +325,17 @@ main > section { scroll-margin-top: calc(var(--head-h) + env(safe-area-inset-top
         <article class="feat reveal">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>
           <h3>Real documents</h3>
-          <p>Word, PDF, Excel and PowerPoint files that look made by a person, plus spoken audio. Attach a picture or a file and ask about it.</p>
+          <p>Word, PDF, Excel and PowerPoint files that look made by a person, plus spoken audio. Each one carries a small note that an AI made it. Attach a picture or a file and ask about it.</p>
         </article>
         <article class="feat reveal">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3M4 7.5v10A2.5 2.5 0 0 0 6.5 20H20v-4M4 7.5A2.5 2.5 0 0 0 6.5 10H20v3M15.5 13h4.5v3h-4.5a1.5 1.5 0 0 1 0-3Z"/></svg>
           <h3>Money in order</h3>
-          <p>Bills with reminders, invoices with unbroken numbering, a monthly budget, a pipeline of deals and bank statement import. Vaelon keeps track; it never pays and never touches your bank.</p>
+          <p>Four pages: Paying (bills, receipts, budget), Getting paid (quotes, invoices, recurring invoices, payment reminders), Planning (cash flow, deals) and Business. Bank statements can be imported from a file. Vaelon keeps track; it never pays and never connects to your bank.</p>
         </article>
         <article class="feat reveal">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="1.5"/><path d="M4 9h16M8 3v4M16 3v4M9 14l2 2 4-4"/></svg>
           <h3>One step ahead</h3>
-          <p><q>I have an exam in four days</q> becomes a calendar entry and a study plan. Birthdays come back every year with a reminder the day before.</p>
+          <p><q>I have an exam in four days</q> becomes a calendar entry and a study plan. Birthdays come back every year with a reminder the day before. The calendar page has month, week and list views.</p>
         </article>
         <article class="feat reveal">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.4 5.2 3.4 8.5s-1 6.1-3.4 8.5c-2.4-2.4-3.4-5.2-3.4-8.5s1-6.1 3.4-8.5Z"/></svg>
@@ -389,7 +394,7 @@ main > section { scroll-margin-top: calc(var(--head-h) + env(safe-area-inset-top
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Text from a web page or a file can never approve anything.</li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>After it reads outside content, sending your data anywhere asks first.</li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>The approval card shows the whole action, hidden characters removed.</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Tested on purpose by full code reviews and penetration tests.</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Reviewed and attacked on purpose in several rounds by AI agents; most of what they found was fixed and is kept closed by automated tests. This is not an independent audit.</li>
         </ul>
       </div>
       <div class="reveal">
@@ -442,6 +447,8 @@ main > section { scroll-margin-top: calc(var(--head-h) + env(safe-area-inset-top
           <div class="answer"><p>A model to think with. Either the free Ollama app with a local model (private, nothing leaves your computer; the first-run setup has a button that opens Ollama's download page), or a key from a cloud provider such as Groq or Google Gemini, which both have free plans.</p><p>Without a model Vaelon still answers simple things at once, like the time, the weather, prices, your calendar and your bills.</p></div></details>
         <details><summary>Which computer do I need?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
           <div class="answer"><p>A normal laptop or desktop: Windows 10 or 11 (64-bit), or a Mac with Apple silicon. The app takes a few hundred MB at most (about 130 MB on Windows); a local model needs about 2.5 GB more, and 8 GB of memory is comfortable.</p><p>A local model is slower on a weak processor (Apple silicon runs it well); a free cloud key makes any computer fast.</p></div></details>
+        <details><summary>Which languages does it speak?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <div class="answer"><p>The screens come in English, Bulgarian and German (Settings, Look and sound, Interface language). Vaelon answers in the language you write in.</p></div></details>
         <details><summary>Can it pay bills?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
           <div class="answer"><p>No. It keeps track of bills, invoices and your budget and reminds you. Paying stays with you and your bank.</p></div></details>
         <details><summary>Is it open source?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
@@ -544,7 +551,6 @@ main > section { scroll-margin-top: calc(var(--head-h) + env(safe-area-inset-top
   }
   const small = innerWidth < 700;
   swarm(document.querySelector(".hero-canvas"), { n: small ? 260 : 520 });
-  swarm(document.querySelector(".pv-orb"), { n: small ? 600 : 1100, ball: true });
 
   /* menu on phones */
   const toggle = document.querySelector(".nav-toggle"), nav = document.getElementById("site-nav");
@@ -571,6 +577,28 @@ main > section { scroll-margin-top: calc(var(--head-h) + env(safe-area-inset-top
   }
   addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
   onScroll();
+
+  /* the screens of the app: tabs when scripts run, a plain stack of pictures without them */
+  const shotTabs = document.getElementById("shot-tabs"), shots = document.getElementById("shots");
+  if (shotTabs && shots) {
+    const figs = [...shots.querySelectorAll("figure")];
+    const pick = (n, focus) => {
+      figs.forEach((f, i) => { f.hidden = i !== n; });
+      [...shotTabs.children].forEach((b, i) => { b.setAttribute("aria-selected", String(i === n)); b.tabIndex = i === n ? 0 : -1; if (focus && i === n) b.focus(); });
+    };
+    figs.forEach((f, i) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.id = "shot-tab-" + i; b.setAttribute("role", "tab"); b.textContent = f.dataset.title;
+      f.setAttribute("role", "tabpanel"); f.setAttribute("aria-labelledby", b.id);
+      b.addEventListener("click", () => pick(i));
+      b.addEventListener("keydown", e => {
+        const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (d) { e.preventDefault(); pick((i + d + figs.length) % figs.length, true); }
+      });
+      shotTabs.append(b);
+    });
+    shotTabs.hidden = false; pick(0);
+  }
 
   /* the approval card example */
   const note = document.querySelector(".card-note"), state = document.getElementById("card-state");
