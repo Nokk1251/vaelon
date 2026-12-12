@@ -11,6 +11,15 @@
 ### Fixed
 - Hands-free talk no longer starts two listening loops (#99): a second press of the button, or `/talk`, while the
   microphone is still starting is ignored, so exactly one loop runs and one more press ends it.
+- **Company mode: a colleague can still open the files their own tasks made after Vaelon restarts** (#103). Which
+  files a person's tasks made is now kept encrypted (`company_made.enc`), per person and per company, at most the
+  newest 500 each; before, it was kept only while the app ran, so after a restart those files were refused. Each entry
+  holds the file's path, its file id and its last-change time, so a new file at the same path (a deleted file's name
+  used again by another task, another tool or by hand) is not theirs; a file changed afterwards (by anyone, also by
+  saving it in another program) is no longer shown to them through Vaelon either - the file itself stays. Another
+  colleague still cannot open them; a removed person's list is deleted; a damaged list is moved aside
+  (`company_made.bad`) and a new one starts. When company mode is on and nobody is signed in (or the company data cannot be read), no file in Vaelon's
+  output folder is shown.
 ### Security
 - Re-test of the December audit fixes (#105). Three gaps closed: a network share written in Windows' own form
   (`\??\UNC\server\share`) is now refused like `\\server\share` before anything resolves it (resolving it logs in
