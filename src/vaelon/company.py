@@ -228,6 +228,127 @@ def all_dirs() -> list[Path]:
     return out
 
 
+# ---------------------------------------------------------------- files a person's own tasks made
+
+MADE_FILE = "company_made.enc"  # its own file: company.enc is read on every request and stays small
+MADE_MAX = 500  # per person and company: the newest are kept
+
+
+def _made_path() -> Path:
+    return config.HOME / MADE_FILE
+
+
+def _file_id(path) -> list | None:
+    """[resolved path, file id, last change in ns]: THIS file, not just its name. A new file at the same path (a
+    deleted file's name used again - by another task, another tool or by hand) is not the same: on NTFS it gets
+    another id; Linux (ext4) and FAT may give a freed id again, but almost never with the same last-change time (FAT
+    keeps it to 2 s, ext4 to a few ms). A file changed afterwards (by anyone) no longer matches either - refused,
+    never shown. Id 0 (none): None - nothing is kept."""
+    p = Path(path).resolve()
+    st = p.stat()
+    return [str(p), st.st_ino, st.st_mtime_ns] if st.st_ino else None
+
+
+def _read_made(p: Path):
+    for attempt in range(3):  # a moment's sharing violation (a write replacing the file) is retried
+        try:
+            return p.read_text("utf-8")
+        except OSError:
+            if attempt == 2:
+                raise
+            time.sleep(0.05)
+
+
+def _load_made(strict: bool = False) -> dict:
+    """person -> company -> [[path, file id, last change], ...], newest last. Missing: empty. Cannot be read: empty
+    (strict: raise, so a write never replaces a list it could not read; a DAMAGED list - not a locked one - is moved
+    aside to company_made.bad and a new one starts). Anything malformed is left out - it grants nothing."""
+    p = _made_path()
+    if not p.exists():
+        return {}
+    try:
+        data = json.loads(vault.decrypt_text(_read_made(p).strip()))
+    except OSError:
+        if strict:
+            raise
+        return {}
+    except Exception as e:
+        if not strict:
+            return {}
+        from cryptography.exceptions import InvalidTag
+
+        if not isinstance(e, (ValueError, InvalidTag)):  # not damage (e.g. the crypto library missing): keep the list
+            raise
+        p.replace(p.with_suffix(".bad"))  # under _lock: never fixed by itself, it would refuse every new file forever
+        return {}
+    out = {}
+    for uid, per in (data.items() if isinstance(data, dict) else ()):
+        if not isinstance(per, dict):
+            continue
+        clean = {ws: [f for f in files if isinstance(f, list) and len(f) == 3 and isinstance(f[0], str)
+                      and all(type(n) is int for n in f[1:]) and f[1]]
+                 for ws, files in per.items() if isinstance(files, list)}
+        if clean:
+            out[uid] = clean
+    return out
+
+
+def _store_made(made: dict) -> None:
+    config.HOME.mkdir(parents=True, exist_ok=True)
+    tmp = _made_path().with_suffix(".tmp")
+    tmp.write_text(vault.encrypt_text(json.dumps(made, ensure_ascii=False)), "utf-8")
+    for attempt in range(5):  # Windows: replace fails while another thread is reading the file
+        try:
+            tmp.replace(_made_path())
+            return
+        except PermissionError:
+            if attempt == 4:
+                raise
+            time.sleep(0.05 * (attempt + 1))
+
+
+def remember_made(path) -> None:
+    """Vaelon just made this file (tools/create._save). A colleague's own task: they may open it later, also after a
+    restart (receipts.may_read) - kept encrypted in company_made.enc, per person and company, at most MADE_MAX
+    (the oldest dropped). The owner (and company mode off): nothing to keep. Never raises: if the list cannot be
+    read or written, nothing is kept and the colleague is refused (fails closed)."""
+    try:
+        u = user() if enabled() else None
+        if not u or u.get("role") == "owner":
+            return
+        entry = _file_id(path)
+        if not entry:
+            return
+        uid, ws = u["id"], workspace()
+        with _lock:
+            made = _load_made(strict=True)
+            files = [f for f in made.setdefault(uid, {}).get(ws, []) if f[0] != entry[0]] + [entry]
+            made[uid][ws] = files[-MADE_MAX:]
+            _store_made(made)
+    except Exception:
+        return
+
+
+def made_by(uid: str, ws: str, path) -> bool:
+    """Did this person's own task, in this company, make THIS file (the same path, file id and last change)?"""
+    try:
+        entry = _file_id(path)
+    except OSError:
+        return False
+    return bool(entry) and entry in _load_made().get(uid, {}).get(ws, [])
+
+
+def _forget_made(uid: str) -> None:
+    """A removed person: the files their tasks made are no longer "theirs" to open."""
+    try:
+        with _lock:
+            made = _load_made(strict=True)
+            if made.pop(uid, None) is not None:
+                _store_made(made)
+    except Exception:
+        return
+
+
 def guarded(fn, perm: str, action: str, describe=None):
     """Wrap a data function: check the role's permission first, journal the action after it succeeded."""
     import functools
@@ -472,6 +593,7 @@ def remove_user(uid: str) -> None:
         data["users"].remove(u)
         return u
     u = _change(go)
+    _forget_made(uid)
     if _session["user"] == uid:
         _session["user"] = None
     _bump()
