@@ -3,6 +3,11 @@
 ## Unreleased
 ### Changed
 - The download buttons on the website and in the README point at Vaelon 0.20.0.
+- **The website shows the app as it is now** (#73): the picture at the top is the real Home screen, a new "The app"
+  section shows Paying, Getting paid, the calendar, the sliding menu and a narrow-window view (all from a throw-away
+  core with made-up demo data), and the feature texts name the four money pages and the calendar views.
+- **Honest security wording on the website** (#60): it now says the code reviews and attack rounds were done by AI
+  agents, that what they found was fixed and is kept closed by automated tests, and that this is not an independent audit.
 ### Fixed
 - Hands-free talk no longer starts two listening loops (#99): a second press of the button, or `/talk`, while the
   microphone is still starting is ignored, so exactly one loop runs and one more press ends it.
