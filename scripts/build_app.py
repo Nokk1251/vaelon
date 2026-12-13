@@ -42,8 +42,8 @@ def _has(module: str) -> bool:
     return importlib.util.find_spec(module) is not None
 
 
-def prune(internal: Path) -> None:
-    """Data the module excludes cannot drop (--collect-all copies it as data). Nothing here is used by the app."""
+def _prune_piper(internal: Path) -> None:
+    """The piper part of prune(): thin the local voice and stop the build when its espeak data is incomplete."""
     p = internal / "piper"
     shutil.rmtree(p / "hebrew", ignore_errors=True)  # Hebrew voices only (Vaelon's voices are English / Bulgarian)
     shutil.rmtree(p / "train", ignore_errors=True)
@@ -55,6 +55,14 @@ def prune(internal: Path) -> None:
     missing = [k for k in ESPEAK_KEEP if not (data / f"{k}_dict").is_file()]
     if missing or not (data / "phondata").is_file():
         sys.exit(f"espeak data incomplete: {missing}")
+
+
+def prune(internal: Path) -> None:
+    """Data the module excludes cannot drop (--collect-all copies it as data). Nothing here is used by the app.
+    The piper part runs only when piper is installed - the same test that adds `--collect-all piper` (issue #97):
+    a build without the optional voice has no piper folder and the app then uses the other voices."""
+    if _has("piper"):
+        _prune_piper(internal)
     (internal / "onnxruntime" / "capi" / "onnxruntime.dll").unlink(missing_ok=True)  # C API for native programs only
     # NOT removed: webview/lib/runtimes/win-arm64 and win-x86 - pythonnet checks that they exist and the window does not
     # open without them ("Cannot find win-arm64", found by the exe check 2026-11-18), although an x64 PC never loads them

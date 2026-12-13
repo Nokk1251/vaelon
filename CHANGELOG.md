@@ -9,6 +9,9 @@
 - **Honest security wording on the website** (#60): it now says the code reviews and attack rounds were done by AI
   agents, that most of what they found was fixed and is kept closed by automated tests, and that this is not an independent audit.
 ### Fixed
+- **The desktop build finishes without the optional local voice** (#97): `scripts/build_app.py` cleaned the piper
+  folder at the end even when piper is not installed and stopped with "espeak data incomplete". The piper part now runs
+  only when piper is installed (the same test that adds it to the package); with piper the check is as strict as before.
 - Hands-free talk no longer starts two listening loops (#99): a second press of the button, or `/talk`, while the
   microphone is still starting is ignored, so exactly one loop runs and one more press ends it.
 - **Company mode: a colleague can still open the files their own tasks made after Vaelon restarts** (#103). Which
