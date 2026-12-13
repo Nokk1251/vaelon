@@ -12,6 +12,7 @@ machine, and when.
 | Budget: income, expenses, limits | `~/.vaelon/budget.enc` | AES-256-GCM |
 | Deals: clients, values, notes | `~/.vaelon/deals.enc` | AES-256-GCM |
 | Company mode: people (PIN hashes), companies | `~/.vaelon/company.enc` | AES-256-GCM |
+| Company mode: the path, file id and last-change time of each file a colleague's own tasks made (the newest 500 per person and company, so they can open them after a restart; deleted with the person) | `~/.vaelon/company_made.enc` | AES-256-GCM |
 | Quotes, recurring invoices, payment reminder drafts | `~/.vaelon/quotes.enc`, `recurring.enc`, `payreminders.enc` | AES-256-GCM |
 | Ask your folder: the index of your documents' passages | `~/.vaelon/library.enc` | AES-256-GCM |
 | The last update check (only the newest version number and when) | `~/.vaelon/update_check.json` | nothing personal inside |

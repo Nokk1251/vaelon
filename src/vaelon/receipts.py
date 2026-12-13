@@ -450,39 +450,33 @@ def may_touch(cfg, p) -> bool:
     return True
 
 
-_MADE: dict[tuple, set] = {}  # (person, company) -> files their own tasks created in this run (create._save)
-_MADE_MAX = 500
-
-
 def note_made(path) -> None:
-    """A colleague's own task created this file: they may open it (may_read). Kept in memory for this run only."""
+    """Vaelon just made this file (create._save): a colleague whose own task made it may open it (may_read), also
+    after a restart - kept encrypted, per person and company (company.remember_made)."""
     from . import company
 
-    u = company.user() if company.enabled() else None
-    if not u or u.get("role") == "owner":
-        return
-    try:
-        key, rp = company.key(), str(Path(path).resolve())
-    except Exception:
-        return
-    made = _MADE.setdefault(key, set())
-    if len(made) < _MADE_MAX:
-        made.add(rp)
+    company.remember_made(path)
 
 
 def may_read(cfg, p) -> bool:
-    """May this person SEE this file in the output folder (preview, open, read as a receipt)? The owner: yes. A
-    colleague (company mode), by default NO - only what their role covers (audit 2026-12-04: a sales colleague read
-    the kept receipts and the accountant's workbook through the preview):
-    - their own uploads and the files their own tasks made;
+    """May this person SEE this file in the output folder (preview, open, read as a receipt)? The owner: yes. Nobody
+    signed in (company mode on, or company.enc cannot be read): no. A colleague (company mode), by default NO - only
+    what their role covers (audit 2026-12-04: a sales colleague read the kept receipts and the accountant's workbook
+    through the preview):
+    - their own uploads and the files their own tasks made (company.made_by: the same path AND the same file,
+      unchanged since);
     - kept receipts (Receipts/) with budget.read; the accountant's pack (Accountant/) with export;
     - an invoice's / a quote's PDF with invoices.read / quotes.read."""
     from . import bills as B
     from . import company
     from .tools.create import out_dir
 
-    u = company.user() if company.enabled() else None
-    if not u or u.get("role") == "owner":
+    if not company.enabled():
+        return True
+    u = company.user()
+    if not u:  # company mode on and nobody signed in (or company.enc cannot be read): nothing
+        return False
+    if u.get("role") == "owner":
         return True
     if not may_touch(cfg, p):
         return False
@@ -491,7 +485,9 @@ def may_read(cfg, p) -> bool:
         own = uploads(cfg).resolve()
     except OSError:
         return False
-    if rp == own or own in rp.parents or str(rp) in _MADE.get(company.key(), set()):
+    if rp == own or own in rp.parents:
+        return True
+    if rp.parent == base and company.made_by(u["id"], company.workspace(), rp):  # create._save writes only here
         return True
     if base not in rp.parents:  # not one of Vaelon's files: the allowed folders decide (work mode: only this folder)
         return True
