@@ -224,6 +224,8 @@ class Recurring(unittest.TestCase):
         before = R.snapshot()  # active
         R.set_active(p["id"], False)
         later = TODAY + timedelta(days=200)
+        if later.day == 1:  # the plan's own day: an invoice for THAT day is right, and it is after the undo - not paused time
+            later += timedelta(days=1)
         R.restore_all(before, today=later)  # "undo" of the pause, long after
         got = R.get(p["id"])
         self.assertTrue(got["active"])
