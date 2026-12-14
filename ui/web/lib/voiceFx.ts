@@ -61,16 +61,51 @@ export function setVoiceFx(on: boolean) {
   }
 }
 
+// The clip that is wired into the chain right now. Every clip is a fresh `new Audio()` (createMediaElementSource may
+// be called only once per element, and a clip is never played twice), so the wire is simply cut when the clip is over.
+let routed: { a: HTMLAudioElement; node: MediaElementAudioSourceNode; off: () => void } | null = null;
+
+/** Cut the wire of the current clip (or of clip `a` only, if it is still the current one). A clip that ended by itself
+ *  keeps its wire for `lag` ms so the last few milliseconds still in the audio pipeline are not clipped. */
+function release(a?: HTMLAudioElement, lag = 0) {
+  if (!routed || (a && routed.a !== a)) return;
+  const r = routed;
+  routed = null;
+  r.off();
+  const cut = () => {
+    try {
+      r.node.disconnect();
+    } catch {
+      /* already disconnected */
+    }
+  };
+  if (lag) setTimeout(cut, lag);
+  else cut();
+}
+
 /** Route a clip through the effect chain; returns false if WebAudio is unavailable (plain playback then). */
 export function routeAudio(a: HTMLAudioElement): boolean {
   const c = build();
   if (!c || !input) return false;
   try {
-    c.createMediaElementSource(a).connect(input);
-    current = a;
-    a.addEventListener("ended", () => {
+    const node = c.createMediaElementSource(a); // may throw (second call for one element): the old wire stays then
+    release(); // safety net: a clip that never got "ended"/"error" (play() refused) must not stay wired
+    node.connect(input);
+    const done = () => {
       if (current === a) current = null;
-    });
+      release(a, 250);
+    };
+    a.addEventListener("ended", done);
+    a.addEventListener("error", done);
+    routed = {
+      a,
+      node,
+      off: () => {
+        a.removeEventListener("ended", done);
+        a.removeEventListener("error", done);
+      },
+    };
+    current = a;
     return true;
   } catch {
     return false;

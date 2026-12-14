@@ -9,6 +9,9 @@
 - **Honest security wording on the website** (#60): it now says the code reviews and attack rounds were done by AI
   agents, that most of what they found was fixed and is kept closed by automated tests, and that this is not an independent audit.
 ### Fixed
+- **Voice clips no longer pile up in the audio graph** (#100): every spoken clip was wired into the voice effects
+  (`routeAudio`) and never unwired, so a long conversation kept growing the graph. The wire is now cut when the clip
+  ends or fails (and, as a safety net, when the next clip starts); the effects work for each clip as before.
 - **The desktop build finishes without the optional local voice** (#97): `scripts/build_app.py` cleaned the piper
   folder at the end even when piper is not installed and stopped with "espeak data incomplete". The piper part now runs
   only when piper is installed (the same test that adds it to the package); with piper the check is as strict as before.
