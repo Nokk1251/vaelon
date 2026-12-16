@@ -9,6 +9,10 @@
 - **Honest security wording on the website** (#60): it now says the code reviews and attack rounds were done by AI
   agents, that most of what they found was fixed and is kept closed by automated tests, and that this is not an independent audit.
 ### Fixed
+- **Talking over the voice no longer replays an old sentence** (#126): when you started and stopped talking (or the
+  microphone heard noise) while another voice was speaking and an earlier clip had already ended, the voice
+  "resumed" that finished clip and said it again from the start - audible with plain playback and the Voice Designer
+  preview. Only a clip paused in the middle (or one that arrived while you were talking) is resumed now.
 - **Voice clips no longer pile up in the audio graph** (#100): every spoken clip was wired into the voice effects
   (`routeAudio`) and never unwired, so a long conversation kept growing the graph. The wire is now cut when the clip
   ends or fails (and, as a safety net, when the next clip starts); the effects work for each clip as before.
