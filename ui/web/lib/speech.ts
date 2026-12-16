@@ -234,7 +234,11 @@ export class Speaker {
       this.audio?.pause();
       synth?.pause();
     } else {
-      void this.audio?.play().catch(() => undefined);
+      // Only a clip paused in the middle (or one that arrived while held and never started) is resumed. A clip that
+      // already ended stays ended - play() on it would start the sentence again. A PcmPlayer has no real `ended`
+      // clip to restart: its play() only wakes the audio engine that hold(true) put to sleep, so it always runs.
+      const a = this.audio;
+      if (a && !(a instanceof HTMLAudioElement && a.ended)) void a.play().catch(() => undefined);
       synth?.resume();
     }
   }
