@@ -2,6 +2,9 @@
 
 ## Unreleased
 ### Changed
+- **CI now builds the web interface** (#96): the `web` job ran only `tsc --noEmit`, so an error that shows up only in
+  the static export (`npm run build`, the files the app serves) was found first by the release workflow. The job now
+  runs the build after the type check, so a pull request that breaks the export fails its checks.
 - The download buttons on the website and in the README point at Vaelon 0.20.0.
 - **The website shows the app as it is now** (#73): the picture at the top is the real Home screen, a new "The app"
   section shows Paying, Getting paid, the calendar, the sliding menu and a narrow-window view (all from a throw-away
