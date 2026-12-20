@@ -27,7 +27,8 @@ screen shows it and `vaelon update` starts working.
 
 ## 4. Automatic checks (ready)
 `.github/workflows/ci.yml` runs the core test files on Windows, Linux and macOS (pull requests: macOS with Python 3.13
-only; a push to main and a weekly run: Python 3.10 and 3.13 everywhere), type-checks the UI and scans for secrets.
+only; a push to main and a weekly run: Python 3.10 and 3.13 everywhere), type-checks and builds the UI (the static
+export) and scans for secrets.
 `release.yml` runs all test files before it builds the installers.
 
 ## 5. Releases (ready)

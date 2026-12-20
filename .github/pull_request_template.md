@@ -2,7 +2,7 @@
 
 **How it was tested**
 - [ ] every `tests/test_*.py` ends with OK
-- [ ] `npx tsc --noEmit` passes (if the UI changed)
+- [ ] `npx tsc --noEmit` and `npm run build` pass (if the UI changed)
 - [ ] `python scripts/check_secrets.py` finds nothing
 
 **Not tested**
