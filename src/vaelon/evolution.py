@@ -41,6 +41,7 @@ PROTECTED_FILES = {"evolution.py", "tools/registry.py", "server.py", "config.py"
                    # where keys, the screen and speech leave the computer (audit 2026-12-04)
                    "llm.py", "tools/perception.py", "stt.py", "speed.py", "tools/github.py", "intents.py",
                    "receipts.py", "library.py",
+                   "window.py", "structured.py",  # keep the safety rules in the prompt, and cut calls from running (#133)
                    "attachments.py"}  # the only module that deletes the files you attached (#58)
 # Defence in depth only: any module that is imported can in principle patch another at run time - the owner's
 # approval of the shown diff (and the full test run) is the real gate.

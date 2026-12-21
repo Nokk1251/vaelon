@@ -11,6 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .. import window
 from ..security import undo
 from ..security.policy import Risk, resolve_path, runs_by_itself
 from .registry import tool
@@ -46,6 +47,10 @@ def check_file(path: Path, timeout: int = 60) -> tuple[bool, str]:
     return r.returncode == 0, (r.stderr or r.stdout)[-3000:]
 
 
+class TooLong(Exception):
+    """The file does not fit: the model would see, or write, only a part of it."""
+
+
 def _ask_code(llm, instructions: str, path: Path, current: str, error: str) -> str:
     prompt = (f"You are an exact, careful programmer. Produce the COMPLETE new content of `{path.name}`.\n"
               f"TASK: {instructions}\n")
@@ -54,7 +59,12 @@ def _ask_code(llm, instructions: str, path: Path, current: str, error: str) -> s
     if error:
         prompt += f"\nYOUR PREVIOUS VERSION FAILED THE CHECK WITH:\n{error}\nFix the cause, not the symptom.\n"
     prompt += "\nReply with ONE fenced code block containing the whole file and nothing else."
+    limit = window.prompt_limit(llm.cfg) if hasattr(llm, "cfg") else None
+    if limit is not None and window.tokens(prompt) > limit:
+        raise TooLong("this file is too long for the local model to rewrite safely")
     reply = llm.chat([{"role": "user", "content": prompt}])
+    if isinstance(reply, window.Cut):  # half a file must never replace a whole one
+        raise TooLong("the new file is longer than the model may write in one answer")
     m = CODE_BLOCK.search(reply)
     return (m.group(1) if m else reply).rstrip() + "\n"
 
@@ -78,7 +88,12 @@ def code_task(ctx, path, instructions, max_rounds=3):
               else (lambda: p.unlink(missing_ok=True)))
     current, error, log, ok, log_error = original or "", "", [], False, ""
     for round_no in range(1, max(1, min(int(max_rounds), 6)) + 1):
-        code = _ask_code(agent.llm, instructions, p, current, error)
+        try:
+            code = _ask_code(agent.llm, instructions, p, current, error)
+        except TooLong as e:
+            if round_no > 1:  # an earlier round wrote a version that failed its check: put the file back
+                p.write_bytes(raw) if raw is not None else p.unlink(missing_ok=True)
+            return f"ERROR: {e}. The file was left as it was."
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(code, "utf-8")
         ok, error = check_file(p)

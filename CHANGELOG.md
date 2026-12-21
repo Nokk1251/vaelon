@@ -2,6 +2,10 @@
 
 ## Unreleased
 ### Changed
+- **Local model: a shorter prompt** (#133): the special tools a request needs (money, files, documents ...) now come
+  as a short list after the everyday ones, and only the few that match the request are described in full. Every tool
+  stays reachable, and a call with wrong arguments is answered with the right ones. The start of the prompt is the same
+  for every request, so Ollama can reuse more of its cache.
 - **CI now builds the web interface** (#96): the `web` job ran only `tsc --noEmit`, so an error that shows up only in
   the static export (`npm run build`, the files the app serves) was found first by the release workflow. The job now
   runs the build after the type check, so a pull request that breaks the export fails its checks.
@@ -12,6 +16,16 @@
 - **Honest security wording on the website** (#60): it now says the code reviews and attack rounds were done by AI
   agents, that most of what they found was fixed and is kept closed by automated tests, and that this is not an independent audit.
 ### Fixed
+- **Long answers of the local model no longer arrive as raw JSON** (#133). Vaelon now reads why the model stopped
+  (Ollama, OpenAI-compatible servers, Anthropic). An answer that reached the length limit is carried on up to two times
+  and, if it is still not finished, ends with a line that says it was cut. The same goes for deep research reports.
+- **A tool call that was cut off never runs** (#133): the model gets one more try with more room; after that Vaelon says
+  that the step was not run. Before, a cloud call with broken arguments ran with empty ones. `code_task` no longer
+  saves half a file.
+- **Money and document requests work with the local model again** (#133): "add a bill of 50 EUR" made a prompt of 4634
+  tokens for a window of 4096; Ollama refused it and Vaelon answered "I could not reach any language model". Now every
+  prompt fits (2443 tokens for the same request): the old conversation goes first, then the middle of long tool results.
+  The system prompt with the safety rules stays whole, and outside content stays inside its data fence when shortened.
 - **Talking over the voice no longer replays an old sentence** (#126): when you started and stopped talking (or the
   microphone heard noise) while another voice was speaking and an earlier clip had already ended, the voice
   "resumed" that finished clip and said it again from the start - audible with plain playback and the Voice Designer

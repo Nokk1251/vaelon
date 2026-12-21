@@ -70,6 +70,35 @@ class AnswerStreamer:
         return "".join(out)
 
 
+_TOOL_BEGUN = re.compile(r'"tool"\s*:\s*"([^"]*)\Z')  # cut in the middle of the tool's name
+_HAS_ARGS = re.compile(r'"args"\s*:\s*\{\s*"')
+_THINK = re.compile(r"<think>.*?(?:</think>|\Z)", re.S)
+_WRAPPED = re.compile(r'(?:```(?:json)?\s*)?\{\s*"(?:tool|tools|args|answer|final)"\s*:')
+
+
+def visible(reply: str) -> str:
+    """The reply without the model's hidden thinking (also when it was cut in the middle of it). Its end stays exactly
+    as it is: a cut answer goes on from there, and a line break may be the last thing that arrived."""
+    return _THINK.sub("", reply or "").lstrip()
+
+
+def is_wrapped(reply: str) -> bool:
+    """Is this reply Vaelon's own JSON ({"tool", "args", "answer"}, in any order), whole or cut?"""
+    return bool(_WRAPPED.match(visible(reply)))
+
+
+def answer_in(reply: str) -> str:
+    """The readable part of a wrapped reply that does not parse (cut, or a small mistake). Empty for a tool call -
+    also for one whose name did not arrive yet: arguments mean that the model wants to act, not to answer."""
+    if _HAS_ARGS.search(reply) and not _TOOL_NONE.search(reply):
+        return ""
+    begun = _TOOL_BEGUN.search(reply)
+    if begun and not "none".startswith(begun.group(1)):
+        return ""
+    text = AnswerStreamer().feed(re.sub(r'\A(\{\s*)"final"', r'\1"answer"', visible(reply)))
+    return text.encode("utf-16", "surrogatepass").decode("utf-16", "ignore").lstrip()
+
+
 def tool_schema(names: list[str]) -> dict:
     return {
         "type": "object",
