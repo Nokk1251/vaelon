@@ -37,6 +37,9 @@ ERRORS: dict[str, tuple[str, str]] = {
     "the reminders file could not be read, so nothing was changed": (
         "файлът с напомнянията не може да се прочете, затова нищо не е променено",
         "die Datei mit den Erinnerungen konnte nicht gelesen werden, daher wurde nichts geändert"),
+    "another program is changing the schedule, so nothing was changed": (
+        "друга програма променя графика в момента, затова нищо не е променено",
+        "ein anderes Programm ändert gerade den Zeitplan, daher wurde nichts geändert"),
     "the schedule could not be read, so nothing was changed": ("графикът не може да се прочете, затова нищо не е променено",
                                                                "der Zeitplan konnte nicht gelesen werden, daher wurde nichts geändert"),
     # bank statements
