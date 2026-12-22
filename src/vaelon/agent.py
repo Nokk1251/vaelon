@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import config, conversation, fastpath, intents, profile, research, router, skills
+from . import config, conversation, fastpath, intents, profile, research, router, skills, window
 from .config import Config
 from . import advice as _advice
 from . import crisis as _crisis
@@ -14,7 +14,7 @@ from .llm import LLM
 from .memory import Memory
 from .security import audit
 from .security.confirm import Approver, deny_all
-from .structured import RULES_SCHEMA, AnswerStreamer, tool_schema
+from .structured import RULES_SCHEMA, AnswerStreamer, answer_in, is_wrapped, tool_schema, visible
 from .security.policy import Risk
 from .tools import registry
 from .tools.registry import Ctx
@@ -61,23 +61,55 @@ AGENT_PROFILES = {
 }
 
 
-def extract_json(text: str):
-    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
-    fence = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.S)
-    cand = fence.group(1) if fence else text
-    start = cand.find("{")
-    while start != -1:
-        depth = 0
-        for i in range(start, len(cand)):
-            depth += cand[i] == "{"
-            depth -= cand[i] == "}"
+def _closes(text: str, start: int) -> int:
+    """The index after the bracket that closes text[start] == "{" (brackets inside "strings" do not count); -1 = never."""
+    depth, quoted, skip = 0, False, False
+    for i in range(start, len(text)):
+        c = text[i]
+        if skip:
+            skip = False
+        elif quoted:
+            skip, quoted = c == "\\", c != '"'
+        elif c == '"':
+            quoted = True
+        elif c in "{}":
+            depth += 1 if c == "{" else -1
             if depth == 0:
-                try:
-                    return json.loads(cand[start:i + 1])
-                except json.JSONDecodeError:
-                    break
-        start = cand.find("{", start + 1)
+                return i + 1
+    return -1
+
+
+def extract_json(text: str):
+    """The first whole JSON object in a model's reply, or None. An object that does not parse (cut at the length limit,
+    broken) is never searched for smaller objects INSIDE it: `{"tool": "none", "args": {}, "answer": "Pho` used to give
+    the empty `args`, and half a tool call could give - and run - an object out of its own arguments."""
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
+    start = text.find("{")
+    fence = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.S)
+    if fence and fence.start() < start:
+        text, start = fence.group(1), 0
+    while start != -1:
+        try:
+            return json.JSONDecoder().raw_decode(text, start)[0]
+        except json.JSONDecodeError:
+            pass
+        end = _closes(text, start)
+        if end == -1:
+            return None
+        doubled = re.match(r"\{\s*(?=\{)", text[start:])  # {{"tool": ...}}: only the brackets are doubled
+        if not doubled and CALL_RX.search(text, start, end):
+            return None  # a broken call: what follows may be a piece of its own arguments
+        start = text.find("{", start + 1 if doubled else end)
     return None
+
+
+def _asks_for_tool(reply: str) -> bool:
+    """Does a reply that did not parse hold a tool call (after some text, or with another key first)? A code example
+    that only mentions "tool" does not count."""
+    if re.search(r'"tools"\s*:\s*\[\s*\{|"args"\s*:\s*\Z', reply):
+        return True
+    return any(m.group(1) in registry.REGISTRY or m.end() == len(reply)
+               for m in re.finditer(r'"tool"\s*:\s*"(\w*)', reply))
 
 
 def _calls(obj: dict) -> list[tuple[str, dict]]:
@@ -132,7 +164,15 @@ SCREEN_RX = re.compile(r"(?i)\b(screen|this|that|these|here|looking at|see|windo
 ATTACH_RX = re.compile(r"\[Attached file: ([^\]\n]+)\]")  # added by the app for files you attach
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp")
 
+NOT_RUN = ("I did not run the last step: the model's request for a tool was {why}. Please ask again, for a shorter "
+           "text or one step at a time.")
+CALL_RX = re.compile(r'"tools?"\s*:')
+CUT_CALL = ("Your last reply was a tool call that was cut by the length limit, so it was NOT run. Send the whole call "
+            "again as one JSON object, with much shorter text in it.")
+CALL_ONLY = ("You wrote a long answer and then asked for a tool inside its text. Nothing was run. If the request needs that "
+             "tool, send ONLY the tool call now, as one JSON object, with an empty \"answer\".")
 FAILURE_PREFIXES = ("I could not reach any language model", "The model returned an empty answer", "error:",
+                    "I did not run the last step",
                     "Step limit reached", "I stopped: I was repeating")
 
 
@@ -260,8 +300,30 @@ class Agent:
             parts.append(RULES_NATIVE)
             return "\n\n".join(parts)
         parts.append(RULES_SCHEMA if self._schema(active) else RULES)
-        parts.append("TOOLS\n" + registry.describe(active))
+        limit = window.prompt_limit(self.cfg)
+        if limit is None:
+            parts.append("TOOLS\n" + registry.describe(active))
+        else:  # a local model: the list gets what the rules and the conversation leave free (at most half)
+            free = limit - window.tokens("\n\n".join(parts))
+            first = active if profile else router.route("", self.cfg)
+            parts.append("TOOLS\n" + registry.describe_within(active, first, max(free // 2, free - self.TALK)))
         return "\n\n".join(parts)
+
+    TALK = 1500  # tokens kept for the request, the conversation and tool results when a local tool list is long
+
+    def _details(self, request: str, active: set, cap: int = 450) -> str:
+        """The full description of the few special tools that fit this request best. It travels with the request, not
+        in the system prompt, so the prompt cache stays valid. Empty when the system prompt already has them in full."""
+        if window.prompt_limit(self.cfg) is None or getattr(self.llm, "supports_tools", False):
+            return ""
+        shown = self._system(None, active)
+        lines, used = [], 0
+        for name in router.likely(request, active - router.route("", self.cfg)):
+            line = registry.full_line(registry.REGISTRY[name])
+            used += window.tokens(line)
+            if line not in shown and used <= cap:
+                lines.append(line)
+        return "TOOL DETAILS (use one only if the request needs it)\n" + "\n".join(lines) if lines else ""
 
     def _context(self, request: str) -> str:
         """Per-request knowledge (memory, lessons, matching skills); travels with the user message."""
@@ -300,17 +362,22 @@ class Agent:
             parts.append(f"SKILL: {s.name}\n{s.body}")
         return "\n\n".join(parts)
 
-    def _complete(self, msgs: list[dict], on_event, fmt: dict | None = None, active: set | None = None):
-        """One model turn. Returns (reply, streamed). Structured mode streams only the "answer" field;
-        legacy mode streams plain text (a reply starting with '{' is a tool call and is never streamed)."""
+    def _complete(self, msgs: list[dict], on_event, fmt: dict | None = None, active: set | None = None,
+                  roomy: bool = False):
+        """One model turn. Returns (reply, streamed); the reply is a window.Cut when the length limit stopped it.
+        Structured mode streams only the "answer" field; legacy mode streams plain text (a reply starting with '{' is
+        a tool call and is never streamed)."""
         kw = {"fmt": fmt} if fmt else {}
+        if roomy and getattr(self.llm, "supports_roomy", False):
+            kw["roomy"] = True
         if active and getattr(self.llm, "supports_tools", False):
             kw["tools"] = registry.openai_tools(sorted(active))
         if on_event and hasattr(self.llm, "chat_stream"):
-            buf, mode, streamer, streamed = "", None, AnswerStreamer(), False
+            buf, mode, streamer, streamed, cut = "", None, AnswerStreamer(), False, False
             try:
                 for chunk in self.llm.chat_stream(msgs, **kw):
                     buf += chunk
+                    cut = cut or isinstance(chunk, window.Cut)
                     if fmt:
                         text = streamer.feed(chunk)
                         if text:
@@ -325,7 +392,7 @@ class Agent:
                     elif mode == "text":
                         on_event("token", chunk)
                 if buf:
-                    return buf, streamed or mode == "text"
+                    return window.Cut(buf) if cut else buf, streamed or mode == "text"
             except Exception:
                 if buf:  # partial stream then failure: let the caller fall back
                     on_event("reset", "")
@@ -538,7 +605,7 @@ class Agent:
         for k, v in getattr(self, "_inherit", {}).items():  # a specialist keeps the care its caller had (delegate)
             if v:
                 ctx.extra[k] = v
-        context = self._context(request)
+        context = "\n\n".join(x for x in (self._context(request), "" if profile else self._details(request, active)) if x)
         for kind, text in getattr(self, "_private_seen", []):  # profile and memory that went into the prompt
             registry.note_private(ctx, text, words=(kind == "profile"))
             if text.strip() and not OUTSIDE_RX.search(text):
@@ -569,7 +636,16 @@ class Agent:
                      "tables, code or Markdown, unless the user asks for the details. The request came through "
                      "speech recognition: if it is a single unclear word or makes no sense, say you did not catch it "
                      "and ask to repeat - never guess, and never invent news or live facts.")
-        msgs.append({"role": "user", "content": (f"{context}\n\nREQUEST: {request}" if context else request) + lang})
+        asked, shortened = request, False
+        limit = window.prompt_limit(self.cfg)
+        if limit is not None:  # a local model: the request itself must fit too (a long pasted text, a long lesson plan)
+            room = limit - window.tokens(msgs[0]["content"]) - window.tokens(lang) - 80
+            if hit and hit.tool:
+                room -= 600  # the text that was fetched for this request
+            context = window.shorten(context, max(200, room // 2))
+            asked = window.shorten(request, max(200, room - window.tokens(context)))
+            shortened = asked != request
+        msgs.append({"role": "user", "content": (f"{context}\n\nREQUEST: {asked}" if context else asked) + lang})
         req_at = len(msgs) - 1  # _trim never drops this message
         if hit and hit.tool:  # pre-fetched source (e.g. Wikipedia): the model only has to answer from it
             if on_event:
@@ -581,7 +657,8 @@ class Agent:
                                                  f"result{' in Bulgarian' if is_bg else ''}, as long as the question needs (see LENGTH)."}]
         seen: dict[str, int] = {}
         trace: list[tuple[str, bool]] = []
-        repaired = False
+        repaired = roomy = still_cut = False
+        steps, talk = max_steps or self.cfg.max_steps, ""
 
         def run_one(name: str, args: dict) -> str:
             nonlocal active
@@ -591,41 +668,98 @@ class Agent:
                 if allowed is not None:
                     active &= allowed
                 msgs[0] = {"role": "system", "content": self._system(profile, active)}
-                return "Unlocked: " + (", ".join(sorted(active - before)) or "nothing new")
+                fresh = active - before
+                info = self._details(str(args.get("need", "")), fresh)
+                return "Unlocked: " + (", ".join(sorted(fresh)) or "nothing new") + (f"\n{info}" if info else "")
             if name == "delegate":
                 if allowed is not None and "delegate" not in allowed:
                     return "ERROR: tool 'delegate' is not permitted here"
                 return self._delegate(ctx, args)
             if name in registry.REGISTRY and name not in active and (allowed is None or name in allowed):
                 active.add(name)  # the model knew a tool we did not list: allow, safety checks still apply
-            return registry.execute(ctx, name, args)
+            result = registry.execute(ctx, name, args)
+            if limit is not None and result.startswith(("ERROR: missing args", "ERROR: bad arguments")):
+                result += "\nUsage: " + registry.full_line(registry.REGISTRY[name])  # the prompt had only a short line
+            return result
 
-        for _ in range(max_steps or self.cfg.max_steps):
+        def ask_again(text: str) -> bool:
+            """A tool call stood in the free text of a carried-on answer. It never runs from there: the model is asked
+            once for the call alone, in the strict format. False = no second try left: the text is the answer."""
+            nonlocal roomy, talk
+            again = not roomy and step + 1 < steps
+            if on_event:
+                on_event("reset", "")
+                if not again:
+                    on_event("token", text)
+            if again:
+                roomy, talk = True, text
+                msgs.append({"role": "user", "content": CALL_ONLY})
+            return again
+
+        for step in range(steps):
             try:
-                reply, streamed = self._complete(self._trim(msgs, req_at), on_event, self._schema(active), active)
+                reply, streamed = self._complete(self._trim(msgs, req_at, roomy), on_event, self._schema(active),
+                                                 active, roomy)
             except Exception as e:  # LLMError after retries/fallbacks
                 final = f"I could not reach any language model: {e}"
                 break
             obj = extract_json(reply)
-            if obj is None and not repaired and '"tool"' in reply:
-                repaired = True  # model tried to call a tool but produced broken JSON: ask once
-                msgs += [{"role": "assistant", "content": reply},
-                         {"role": "user", "content": 'Invalid JSON. Reply with ONLY {"tool": ..., "args": {...}} or {"final": ...}.'}]
+            cut = isinstance(reply, window.Cut)
+            if obj is None and is_wrapped(reply):  # Vaelon's own JSON, but cut or broken: never shown as it is
+                final = answer_in(reply)
+                if final.strip():  # the answer is readable up to the cut: go on from there
+                    if on_event and not streamed:
+                        on_event("token", final)
+                    if cut:
+                        try:
+                            final, still_cut = window.carry_on(self.llm, self.cfg, msgs, final, on_event, req_at,
+                                                               _asks_for_tool)
+                        except window.Call as c:  # it chatted first, then asked for a tool
+                            if ask_again(c.text):
+                                continue
+                            final, still_cut = c.text, True
+                    break
+            if obj is None and (is_wrapped(reply) or _asks_for_tool(reply)):
+                # a tool call that is cut or broken (also after some text) never runs and is never shown: ask once more
+                if streamed and on_event:
+                    on_event("reset", "")
+                if roomy if cut else repaired:
+                    final = NOT_RUN.format(why="too long and was cut off" if cut else "not readable")
+                    if talk:  # the answer it wrote before it asked for the tool is still worth reading
+                        final = talk + "\n\n" + final
+                    if on_event:
+                        on_event("token", final)
+                    break
+                if cut:  # with more room, and a request for shorter text
+                    roomy = True
+                    msgs.append({"role": "user", "content": CUT_CALL})
+                else:
+                    repaired = True
+                    msgs += [{"role": "assistant", "content": reply},
+                             {"role": "user", "content": 'Invalid JSON. Reply with ONLY {"tool": ..., "args": {...}} or {"final": ...}.'}]
                 continue
-            if obj is None:
-                final = reply.strip()
-                if on_event and not streamed:
-                    on_event("token", final)
-                break
-            if "final" in obj or (obj.get("tool") in (None, "", "none") and "answer" in obj):
+            idle = isinstance(obj, dict) and obj.get("tool") in (None, "", "none") and not isinstance(
+                obj.get("tools"), list)
+            # Vaelon's own wrapper - not some JSON the user asked for that happens to have an "answer" in it
+            own = isinstance(obj, dict) and ("tool" in obj or "final" in obj or (
+                "answer" in obj and set(obj) <= {"args", "answer", "thought", "thoughts", "thinking", "reasoning"}))
+            if own and obj and ("final" in obj or idle):
                 final = str(obj.get("final", obj.get("answer", ""))).strip()
                 if on_event and not streamed:
                     on_event("token", final)
                 break
-            if not obj.get("tool") and not isinstance(obj.get("tools"), list):
-                final = reply.strip()  # e.g. "show me a JSON example": the reply is the answer
+            if not isinstance(obj, dict) or idle:
+                final = visible(reply)  # plain text; also "show me a JSON example": the reply is the answer
                 if on_event and not streamed:
                     on_event("token", final)
+                if cut and final.strip():
+                    try:
+                        final, still_cut = window.carry_on(self.llm, self.cfg, msgs, final, on_event, req_at,
+                                                           _asks_for_tool)
+                    except window.Call as c:  # it chatted first, then asked for a tool
+                        if ask_again(c.text):
+                            continue
+                        final, still_cut = c.text, True
                 break
             if streamed and on_event:
                 on_event("reset", "")  # it chatted, then called a tool: drop the partial text
@@ -645,7 +779,7 @@ class Agent:
             for (name, _args), result in zip(calls, results):
                 trace.append((name, not result.startswith(("ERROR", "BLOCKED", "DENIED", "REJECTED"))))
                 if not self.cfg.is_local and len(result) > cap:
-                    result = result[:cap] + "\n[... shortened]"
+                    result = window.closed(result[:cap], "\n[... shortened]")
                 parts.append(f"TOOL_RESULT {name}:\n{result}")
             reminder = ("\n(Reply in Bulgarian.)" if is_bg else "\n(Reply in English.)" if want == "en"
                         else "\n(Reply in the language of the REQUEST.)")
@@ -654,6 +788,10 @@ class Agent:
             final = "Step limit reached before the task finished."
         final = _clean(final)
         final = self._fix_language(final, ctx.extra.get("lang"), on_event)
+        if shortened and not final.startswith(FAILURE_PREFIXES):
+            final = self._add(final, window.long_request_note(want), on_event)
+        if still_cut:
+            final = self._add(final, window.note(want), on_event)
         if not final.strip():
             final = ("The model returned an empty answer. Please ask again - if it keeps happening, run "
                      "`vaelon models` and pick another model.")
@@ -671,6 +809,15 @@ class Agent:
             learning.reflect_async(self, request, trace, final)
         return final
 
+    @staticmethod
+    def _add(final: str, line: str, on_event=None) -> str:
+        """Append a line of Vaelon's own to an answer (once), also for the reader who watches it being written."""
+        if line.strip() in final:
+            return final
+        if on_event:
+            on_event("token", line)
+        return final + line
+
     def _fix_language(self, final: str, want: str | None, on_event=None) -> str:
         """Safety net: an English question must get an English answer, a Bulgarian one a Bulgarian answer,
         even when the sources were in German. Translates once if the model drifted."""
@@ -682,25 +829,34 @@ class Agent:
         if not drifted:
             return final
         target = "Bulgarian" if want == "bg" else "English"
-        try:
-            fixed = self.llm.chat([
-                {"role": "system", "content": f"Translate the user's text into {target}. Keep the meaning, numbers, "
+        msgs = [{"role": "system", "content": f"Translate the user's text into {target}. Keep the meaning, numbers, "
                                               "names, lists and line breaks. Output only the translation."},
-                {"role": "user", "content": final}])
+                {"role": "user", "content": final}]
+        still_cut = False
+        try:
+            fixed = self.llm.chat(msgs)
+            if isinstance(fixed, window.Cut) and fixed.strip():  # a long answer: its translation must not lose the end
+                fixed, still_cut = window.carry_on(self.llm, self.cfg, msgs, visible(fixed))
         except Exception:
             return final
         fixed = _clean(fixed or "")
         if not fixed.strip():
             return final
+        if still_cut:
+            fixed += window.note(want)
         if on_event:
             on_event("reset", "")
             on_event("token", fixed)
         return fixed
 
-    def _trim(self, msgs: list[dict], req: int | None = None) -> list[dict]:
+    def _trim(self, msgs: list[dict], req: int | None = None, roomy: bool = False) -> list[dict]:
         """Keep the system prompt + newest messages within max_context_chars. With `req` (the index of this turn's
         REQUEST message) the request itself always stays: the earlier conversation goes first, then older tool output
-        is shortened. (Without it the oldest messages are dropped - the request used to go before old tool output.)"""
+        is shortened. (Without it the oldest messages are dropped - the request used to go before old tool output.)
+        For a local model the limit is its real window (num_ctx minus the room for the answer), see window.fit."""
+        small = window.prompt_limit(self.cfg, roomy)
+        if small is not None:
+            return window.fit(msgs, small, req)
         limit = self.cfg.max_context_chars
 
         def size(xs):
@@ -709,18 +865,18 @@ class Agent:
         if size(msgs) <= limit:
             return msgs
         if req is not None and 0 < req < len(msgs):
-            head, window, ask, after = msgs[:1], msgs[1:req], msgs[req], list(msgs[req + 1:])
-            while window and size(head + window + [ask] + after) > limit:
-                window.pop(0)
-            while window and window[0].get("role") != "user":
-                window.pop(0)
+            head, past, ask, after = msgs[:1], msgs[1:req], msgs[req], list(msgs[req + 1:])
+            while past and size(head + past + [ask] + after) > limit:
+                past.pop(0)
+            while past and past[0].get("role") != "user":
+                past.pop(0)
             for i in range(max(0, len(after) - 2)):  # the newest exchange stays whole
-                if size(head + window + [ask] + after) <= limit:
+                if size(head + past + [ask] + after) <= limit:
                     break
                 c = after[i]["content"]
                 if len(c) > 800:
-                    after[i] = {**after[i], "content": c[:400] + "\n...[older output shortened to fit]...\n" + c[-200:]}
-            return head + window + [ask] + after
+                    after[i] = {**after[i], "content": window.shorten(c, 200)}
+            return head + past + [ask] + after
         head, rest = msgs[:1], msgs[1:]
         while len(rest) > 2 and sum(len(m["content"]) for m in head + rest) > limit:
             rest.pop(0)

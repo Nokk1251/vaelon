@@ -11,6 +11,7 @@ import requests
 from .config import Config, env
 from .speed import HTTP as _http, used as _used  # one keep-alive pool for model, speech-to-text and cloud voice: no new handshake per call
 from .security.redact import redact
+from .window import Cut, answer_room, fit, prompt_limit, size
 
 
 class LLMError(Exception):
@@ -39,8 +40,26 @@ def _tool_json(name: str, arguments) -> str:
     return json.dumps({"tool": name, "args": args if isinstance(args, dict) else {}}, ensure_ascii=False)
 
 
-def _calls_json(calls: list) -> str:
-    """One call -> {"tool", "args"}; several (asked for at once) -> {"tools": [...]} so they can run in parallel."""
+def _whole(arguments, cut: bool) -> bool:
+    """Did the arguments of a native call arrive complete? (No arguments at all is fine, unless the reply was cut.)"""
+    if not isinstance(arguments, str):
+        return isinstance(arguments, dict) or (arguments is None and not cut)
+    if not arguments.strip():
+        return not cut
+    try:
+        json.loads(arguments)
+        return True
+    except ValueError:
+        return False
+
+
+def _calls_json(calls: list, cut: bool = False) -> str:
+    """One call -> {"tool", "args"}; several (asked for at once) -> {"tools": [...]} so they can run in parallel.
+    If the arguments of any call are broken or cut off, the result is unfinished JSON on purpose: the agent then runs
+    NOTHING of this turn and asks again (before, such a call ran with empty arguments)."""
+    for name, arguments in calls:
+        if name and not _whole(arguments, cut):
+            return '{"tool": ' + json.dumps(name) + ', "args": '
     one = [json.loads(_tool_json(n, a)) for n, a in calls if n]
     if len(one) == 1:
         return json.dumps(one[0], ensure_ascii=False)
@@ -50,8 +69,14 @@ def _calls_json(calls: list) -> str:
 def _from_reasoning(reasoning: str) -> str:
     """Some reasoning models (gpt-oss) write a tool call into their hidden channel and leave the answer empty.
     Recover the call - never the private reasoning itself."""
-    i = reasoning.rfind('{"tool"')
-    return reasoning[i:] if i != -1 else ""
+    found, i = "", reasoning.find('{"tool"')
+    while i != -1:  # the last WHOLE call - never an object from inside the arguments of another one
+        try:
+            end = json.JSONDecoder().raw_decode(reasoning, i)[1]
+        except ValueError:
+            return '{"tool": '  # cut or broken: unfinished on purpose, the agent runs nothing and asks again
+        found, i = reasoning[i:end], reasoning.find('{"tool"', end)
+    return found
 
 
 def _key(c: Config) -> str:
@@ -84,6 +109,18 @@ class MockLLM:
         return self.replies.pop(0) if self.replies else '{"final": "done"}'
 
 
+def _ollama_body(c: Config, messages: list[dict], fmt: dict | None, stream: bool, roomy: bool) -> dict:
+    """Request body for Ollama. The prompt always fits the window (Ollama refuses a longer one), and the answer can never push the prompt out of it."""
+    messages = fit(messages, prompt_limit(c, roomy))
+    want = max(c.max_tokens, answer_room(c, True)) if roomy else c.max_tokens
+    room = max(64, min(want, c.num_ctx - size(messages)))
+    return {"model": c.model, "messages": messages, "stream": stream,
+            "think": False,  # skip qwen3-style hidden reasoning: much faster
+            **({"format": fmt} if fmt else {}),
+            "keep_alive": "30m",  # keep the model in RAM between requests
+            "options": {"num_ctx": c.num_ctx, "temperature": 0.2, "num_predict": room}}
+
+
 class LLM:
     def __init__(self, cfg: Config):
         self.cfg = cfg
@@ -103,18 +140,31 @@ class LLM:
         """True when the backend can force structured JSON output (Ollama `format`)."""
         return self.cfg.provider == "ollama"
 
-    def chat(self, messages: list[dict], fmt: dict | None = None, tools: list | None = None) -> str:
-        """Primary model with retries/backoff, then each configured fallback (cfg.fallbacks)."""
+    @property
+    def supports_prefill(self) -> bool:
+        """True when the model goes on writing inside a last message of its own (Ollama): a cut answer continues there."""
+        return self.cfg.provider == "ollama"
+
+    @property
+    def supports_roomy(self) -> bool:
+        """True when a longer reply can be asked for once (`roomy`); clouds already get plenty of room."""
+        return self.cfg.provider == "ollama"
+
+    def chat(self, messages: list[dict], fmt: dict | None = None, tools: list | None = None,
+             roomy: bool = False) -> str:
+        """Primary model with retries/backoff, then each configured fallback (cfg.fallbacks). The reply is a
+        `window.Cut` when the model stopped at the length limit."""
         import time
 
         candidates = [self.cfg] + self._siblings() + [
             self._variant(fb) for fb in (getattr(self.cfg, "fallbacks", None) or [])
         ]
         last: Exception | None = None
+        more = {"roomy": True} if roomy else {}
         for cand in candidates:
             for attempt in range(3):
                 try:
-                    out = LLM(cand)._once(messages, fmt, tools if cand.provider == "openai" else None)
+                    out = LLM(cand)._once(messages, fmt, tools if cand.provider == "openai" else None, **more)
                     if cand is not self.cfg:
                         self.last_fallback = f"{cand.provider}:{cand.model}"
                     return out
@@ -127,7 +177,7 @@ class LLM:
         if local is not None:  # every cloud option is exhausted: the private local model answers instead
             try:
                 self.last_fallback = f"ollama:{local.model}"
-                return LLM(local)._once(messages, fmt if fmt else None)
+                return LLM(local)._once(messages, fmt if fmt else None, **more)
             except LLMError as e:
                 last = e
         raise LLMError(f"all models failed: {last}")
@@ -171,13 +221,16 @@ class LLM:
             return
         try:
             _http.post(f"{self.cfg.base_url or 'http://localhost:11434'}/api/chat", timeout=600,
-                       json={"model": self.cfg.model, "messages": messages, "stream": False, "think": False,
-                             "keep_alive": "30m", "options": {"num_ctx": self.cfg.num_ctx, "num_predict": 1}})
+                       json={"model": self.cfg.model, "messages": fit(messages, prompt_limit(self.cfg)),
+                             "stream": False, "think": False, "keep_alive": "30m",
+                             "options": {"num_ctx": self.cfg.num_ctx, "num_predict": 1}})
         except Exception:
             pass
 
-    def chat_stream(self, messages: list[dict], fmt: dict | None = None, tools: list | None = None):
-        """Yield text chunks as they are generated (Ollama and OpenAI-compatible); others yield the whole reply."""
+    def chat_stream(self, messages: list[dict], fmt: dict | None = None, tools: list | None = None,
+                    roomy: bool = False):
+        """Yield text chunks as they are generated (Ollama and OpenAI-compatible); others yield the whole reply.
+        A reply that stopped at the length limit ends with a `window.Cut` chunk (often an empty one)."""
         p, c = self.cfg.provider, self.cfg
         _used(c.base_url or "")  # this host's connection is warm now (see speed.warm)
         messages = self._scrub(messages)
@@ -185,15 +238,15 @@ class LLM:
             if p == "ollama":
                 base = c.base_url or "http://localhost:11434"
                 with _http.post(f"{base}/api/chat", stream=True, timeout=300,
-                                   json={"model": c.model, "messages": messages, "stream": True, "think": False,
-                                         **({"format": fmt} if fmt else {}),
-                                         "keep_alive": "30m", "options": {"num_ctx": c.num_ctx, "temperature": 0.2, "num_predict": c.max_tokens}}) as r:
+                                json=_ollama_body(c, messages, fmt, True, roomy)) as r:
                     r.raise_for_status()
                     for line in r.iter_lines():
                         if line:
                             j = json.loads(line)
                             yield j.get("message", {}).get("content", "")
                             if j.get("done"):
+                                if j.get("done_reason") == "length":
+                                    yield Cut("")
                                 return
                 return
             if p == "openai":
@@ -206,11 +259,12 @@ class LLM:
                         err.code = r.status_code
                         raise err
                     calls: dict[int, dict] = {}
-                    reasoning, said = "", False
+                    reasoning, said, cut = "", False, False
                     for line in r.iter_lines():
                         if not line.startswith(b"data: ") or line == b"data: [DONE]":
                             continue
                         choices = json.loads(line[6:]).get("choices") or [{}]
+                        cut = cut or choices[0].get("finish_reason") == "length"
                         delta = choices[0].get("delta", {}) or {}
                         reasoning += delta.get("reasoning") or ""
                         for tc in delta.get("tool_calls") or []:
@@ -224,13 +278,15 @@ class LLM:
                             yield text
                     if calls:
                         yield ("\n" if said else "") + _calls_json(
-                            [(calls[k]["name"], calls[k]["args"]) for k in sorted(calls)])
+                            [(calls[k]["name"], calls[k]["args"]) for k in sorted(calls)], cut)
                     elif not said:
                         yield _from_reasoning(reasoning)
+                    if cut:
+                        yield Cut("")
                 return
         except (requests.RequestException, KeyError, ValueError) as e:
             raise LLMError(f"LLM stream failed ({p}): {e}") from e
-        yield self.chat(messages, fmt, tools)
+        yield self.chat(messages, fmt, tools, roomy)
 
     def _variant(self, fb: dict) -> Config:
         import copy
@@ -242,33 +298,35 @@ class LLM:
         c.fallbacks = []
         return c
 
-    def _once(self, messages: list[dict], fmt: dict | None = None, tools: list | None = None) -> str:
+    def _once(self, messages: list[dict], fmt: dict | None = None, tools: list | None = None,
+              roomy: bool = False) -> str:
         messages = self._scrub(messages)
         p, c = self.cfg.provider, self.cfg
         _used(c.base_url or "")  # this host's connection is warm now (see speed.warm)
         try:
             if p == "ollama":
                 base = c.base_url or "http://localhost:11434"
-                r = _http.post(f"{base}/api/chat", timeout=300,
-                                  json={"model": c.model, "messages": messages, "stream": False,
-                                        **({"format": fmt} if fmt else {}),
-                                        "think": False,  # skip qwen3-style hidden reasoning: much faster
-                                        "keep_alive": "30m",  # keep the model in RAM between requests
-                                        "options": {"num_ctx": c.num_ctx, "temperature": 0.2, "num_predict": c.max_tokens}})
+                r = _http.post(f"{base}/api/chat", timeout=1200 if roomy else 300,  # a CPU may write 2-3 tokens a second
+                               json=_ollama_body(c, messages, fmt, False, roomy))
                 r.raise_for_status()
-                return r.json()["message"]["content"]
+                body = r.json()
+                text = body["message"]["content"]
+                return Cut(text) if body.get("done_reason") == "length" else text
             if p == "openai":
                 base = c.base_url or "https://api.openai.com/v1"
                 h = {"Authorization": f"Bearer {_key(c)}"}
                 r = _http.post(f"{base}/chat/completions", headers=h, timeout=300,
                                json=_openai_body(c, messages, tools, False))
                 r.raise_for_status()
-                msg = r.json()["choices"][0]["message"]
+                choice = r.json()["choices"][0]
+                msg, cut = choice["message"], choice.get("finish_reason") == "length"
                 calls = msg.get("tool_calls") or []
                 if calls:
                     fns = [c.get("function") or {} for c in calls]
-                    return _calls_json([(f.get("name", ""), f.get("arguments", "")) for f in fns])
-                return msg.get("content") or _from_reasoning(msg.get("reasoning") or "")
+                    text = _calls_json([(f.get("name", ""), f.get("arguments", "")) for f in fns], cut)
+                else:
+                    text = msg.get("content") or _from_reasoning(msg.get("reasoning") or "")
+                return Cut(text) if cut else text
             if p == "anthropic":
                 base = c.base_url or "https://api.anthropic.com"
                 system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
@@ -283,7 +341,9 @@ class LLM:
                 r = _http.post(f"{base}/v1/messages", headers=h, timeout=300, allow_redirects=False,
                                   json={"model": c.model, "max_tokens": 4096, "system": system, "messages": rest})
                 r.raise_for_status()
-                return "".join(b.get("text", "") for b in r.json()["content"])
+                body = r.json()
+                text = "".join(b.get("text", "") for b in body["content"])
+                return Cut(text) if body.get("stop_reason") == "max_tokens" else text
         except requests.HTTPError as e:
             code = e.response.status_code if e.response is not None else 0
             detail = redact(e.response.text[:160]) if e.response is not None and code == 400 else ""

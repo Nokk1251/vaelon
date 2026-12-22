@@ -84,6 +84,29 @@ def route(request: str, cfg=None) -> set[str]:
     return stable | tools_in(extra) if extra else stable
 
 
+_NOISE = {"the", "and", "for", "with", "from", "that", "this", "what", "when", "you", "your", "user", "users", "please",
+          "can", "are", "want", "need", "tool", "make", "about", "into", "all", "how", "has", "was", "yes", "not"}
+
+
+def likely(request: str, names: set[str], top: int = 3) -> list[str]:
+    """The tools of `names` whose name and description share the most words with the request, best first. A local model
+    sees the special tools only as short lines; these few get their full description next to the request."""
+    import re
+
+    def stems(text: str) -> set[str]:
+        return {w[:5] for w in re.findall(r"[^\W\d_]{3,}", text.lower()) if w not in _NOISE}
+
+    want = stems(request)
+    scored = []
+    for n in sorted(names):
+        t = registry.REGISTRY.get(n)
+        if t is not None:
+            score = 3 * len(want & stems(n.replace("_", " "))) + len(want & stems(t.description))
+            if score >= 3:
+                scored.append((-score, n))
+    return [n for _, n in sorted(scored)[:top]]
+
+
 def expand(active: set[str], need: str) -> set[str]:
     """Called by `more_tools`: add the groups matching `need`, or everything if nothing matches."""
     groups = groups_for(need)

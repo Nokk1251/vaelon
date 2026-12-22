@@ -294,6 +294,57 @@ def describe(allowed: set | None = None) -> str:
     return "\n".join(lines)
 
 
+def full_line(t: Tool) -> str:
+    return f"- {t.name}({', '.join(f'{k}: {v}' for k, v in t.params.items())}) [{t.risk.name}] - {t.description}"
+
+
+def _short_line(t: Tool, words: bool) -> str:
+    risk = " [DANGEROUS]" if t.risk == Risk.DANGEROUS else ""
+    about = re.split(r"[.:;(]", t.description)[0].strip()
+    if len(about) > 70:
+        about = about[:70].rsplit(" ", 1)[0] + " ..."
+    return f"- {t.name}({', '.join(t.params)}){risk}" + (f" - {about}" if words else "")
+
+
+def describe_within(active: set, first: set, limit: int) -> str:
+    """The tool list for a small context window (`limit` tokens). The everyday tools (`first`) come first and in full,
+    so the start of the prompt is the same for every request and the model server's cache keeps working. The others
+    get as much detail as fits: everything, one short line each, name + arguments, or only the names. EVERY active
+    tool is named, whatever the limit: a tool the model never heard of would be unreachable."""
+    from ..window import tokens
+
+    key = (len(REGISTRY), frozenset(active), frozenset(first), limit)
+    known = _describe_cache.get(key)  # one read: another task may clear the cache at the same moment
+    if known is not None:
+        return known
+    tools = sorted((t for t in REGISTRY.values() if t.name in active), key=lambda x: x.name)
+    base, rest = [t for t in tools if t.name in first], [t for t in tools if t.name not in first]
+
+    def names(ts):
+        return "Also (names only; a call with wrong arguments answers with the right ones): " + ", ".join(
+            t.name for t in ts)
+
+    def full(ts):
+        return "\n".join(full_line(t) for t in ts)
+
+    head = "SPECIAL TOOLS (?arg = optional)\n"
+    ways = [lambda: (full(base) + "\n" + full(rest)).strip()]
+    for shorter in (full, lambda ts: "\n".join(_short_line(t, False) for t in ts)):
+        ways += [lambda s=shorter: s(base) + "\n" + head + "\n".join(_short_line(t, True) for t in rest),
+                 lambda s=shorter: s(base) + "\n" + head + "\n".join(_short_line(t, False) for t in rest),
+                 lambda s=shorter: s(base) + "\n" + names(rest)]
+    ways.append(lambda: names(tools))
+    out = ""
+    for way in ways if rest else [ways[0], lambda: "\n".join(_short_line(t, False) for t in base), ways[-1]]:
+        out = way()
+        if tokens(out) <= limit:
+            break
+    if len(_describe_cache) > 200:
+        _describe_cache.clear()
+    _describe_cache[key] = out
+    return out
+
+
 def openai_tools(names) -> list[dict]:
     """Native function-calling specs for the given tools (cloud models)."""
     out = []

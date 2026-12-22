@@ -40,6 +40,12 @@ ERRORS: dict[str, tuple[str, str]] = {
     "the schedule could not be read, so nothing was changed": ("графикът не може да се прочете, затова нищо не е променено",
                                                                "der Zeitplan konnte nicht gelesen werden, daher wurde nichts geändert"),
     # bank statements
+    "this file is too long for the local model to rewrite safely": (
+        "този файл е твърде дълъг, за да го пренапише безопасно локалният модел",
+        "diese Datei ist zu lang, als dass das lokale Modell sie sicher neu schreiben könnte"),
+    "the new file is longer than the model may write in one answer": (
+        "новият файл е по-дълъг, отколкото моделът може да напише в един отговор",
+        "die neue Datei ist länger, als das Modell in einer Antwort schreiben darf"),
     "the file is too large for a statement (5 MB at most)": ("файлът е твърде голям за извлечение (най-много 5 MB)",
                                                              "die Datei ist zu groß für einen Kontoauszug (höchstens 5 MB)"),
     "I could not find the columns (a date and an amount or debit/credit) - is this a bank statement CSV?": (
