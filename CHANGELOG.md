@@ -16,6 +16,13 @@
 - **Honest security wording on the website** (#60): it now says the code reviews and attack rounds were done by AI
   agents, that most of what they found was fixed and is kept closed by automated tests, and that this is not an independent audit.
 ### Fixed
+- **A scheduled task is no longer lost while another one runs** (#139): a task added in the meantime disappeared and a
+  removed one came back, because the list from before the run was saved again. Every change now reads, changes and saves
+  the list under one lock, which also covers `vaelon schedule add` while the app is open. Two schedulers never run the
+  same task twice.
+- **A new daily task waits for its hour** (#139): added at 10:00 for 08:00 it ran at once; now it starts tomorrow. A run
+  missed because the computer was off still happens when Vaelon is back that day. The answer after adding a task says when it
+  runs first ("every N minutes" tasks still start right away).
 - **Long answers of the local model no longer arrive as raw JSON** (#133). Vaelon now reads why the model stopped
   (Ollama, OpenAI-compatible servers, Anthropic). An answer that reached the length limit is carried on up to two times
   and, if it is still not finished, ends with a line that says it was cut. The same goes for deep research reports.

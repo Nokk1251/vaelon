@@ -72,10 +72,16 @@ def cmd_schedule(a, cfg):
     from . import scheduler
 
     if a.action == "add":
-        j = scheduler.add(" ".join(a.text), a.every, a.daily)
-        print(f"scheduled {j['id']}")
+        try:
+            j = scheduler.add(" ".join(a.text), a.every, a.daily)
+        except RuntimeError as e:  # busy or unreadable: nothing was changed
+            sys.exit(str(e))
+        print(f"scheduled {j['id']}: first run {scheduler.first_run(j)}, while the app or `vaelon daemon` is running")
     elif a.action == "remove":
-        print("removed" if scheduler.remove(a.text[0]) else "no such job")
+        try:
+            print("removed" if scheduler.remove(a.text[0]) else "no such job")
+        except RuntimeError as e:
+            sys.exit(str(e))
     else:
         for j in scheduler.load():
             when = f"every {j['every_minutes']} min" if j.get("every_minutes") else f"daily {j['daily']}"
