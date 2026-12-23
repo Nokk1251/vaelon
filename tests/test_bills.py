@@ -569,6 +569,8 @@ class Api(unittest.TestCase):
         self.assertEqual(self.call("POST", "/bills", {"action": "delete", "id": bid})[0], 200)
 
     def test_the_menu_lists_it(self):
+        Config(use_for="business").save()  # invoices and deals are listed only with the business part (test_use_for.py)
+        self.addCleanup(Config.path().unlink)
         o = self.call("GET", "/catalog")[1]
         self.assertIn("/bills", [s[0] for s in o["slash"]])
         self.assertIn("Money: bills, budget, deals, invoices", {t["group"] for t in o["tools"]})

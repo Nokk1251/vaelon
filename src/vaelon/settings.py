@@ -156,11 +156,12 @@ def warnings() -> list[str]:
 def snapshot(cfg, probe: bool = False) -> dict:
     from pathlib import Path
 
-    from . import focus, market_data, mcp, search
+    from . import company, focus, market_data, mcp, search, usefor
     from .attachments import days_of
 
     have = {k["name"]: k["set"] for k in keys()}
     approved = mcp.servers()
+    show = usefor.shows(cfg)
     out = {
         "version": __version__, "first_run": not cfg.setup_done, "address_as": cfg.address_as, "ui_lang": cfg.ui_lang,
         "preset": preset_of(cfg), "model": cfg.model, "local": cfg.is_local, "ollama_used": cfg.provider == "ollama",
@@ -170,10 +171,11 @@ def snapshot(cfg, probe: bool = False) -> dict:
         "keys": keys(), "tts_engine": cfg.tts_engine, "stt_engine": cfg.stt_engine, "auto_learn": cfg.auto_learn,
         "elevenlabs_monthly_chars": cfg.elevenlabs_monthly_chars, "update_check": cfg.update_check,
         "attachments_days": days_of(cfg),
+        "use_for": cfg.use_for, "show": show, "company_mode": company.enabled(),
         "output_dir": cfg.output_dir or str(Path.home() / "Documents" / "Vaelon"),
         "stock_sources": market_data.sources(), "search_sources": search.sources(),
         "comms": comms(cfg),
-        "profiles": focus.listing(cfg), "feedback_mail": bool(__feedback__), "warnings": warnings(),
+        "profiles": focus.listing(cfg, business=show["business"]), "feedback_mail": bool(__feedback__), "warnings": warnings(),
         "mcp": [{"name": n, "enabled": bool(approved[n].get("enabled", True)) if n in approved else False,
                  "tools": len(approved[n].get("tools") or {}) if n in approved else 0, "trusted": n in approved}
                 for n in mcp.names()],
@@ -221,6 +223,18 @@ def apply(cfg, changes: dict) -> tuple[list[str], str | None]:
             if not isinstance(value, bool):
                 return [], f"{field} is on or off"
             todo.append((field, value))
+        elif field == "use_for":  # what the app shows (usefor.py); nothing is deleted, the chat does everything anyway
+            from . import company, usefor
+
+            if value not in usefor.USES:
+                return [], "Vaelon is used for 'personal' or 'business'"
+            if value == "personal" and company.enabled():
+                return [], "company mode is on: turn it off first"
+            todo.append((field, value))
+        elif field == "home_money":
+            if not isinstance(value, bool):
+                return [], "home_money is on or off"
+            todo.append((field, "on" if value else "off"))
         elif field == "attachments_days":
             from .attachments import KEEP_DAYS
 

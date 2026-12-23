@@ -2,6 +2,7 @@
 // language (#69 phase 3). The core keeps its own names - they are also what it stores and understands - and the
 // interface only looks them up; anything without a translation is shown as the core sent it.
 import type { Strings } from "./i18n";
+import type { Shown } from "./vaelonApi";
 
 // own keys only: "constructor" or "toString" must never come back from a table as a function
 const look = (table: object, key: string): string | undefined => {
@@ -26,4 +27,9 @@ export const sourceName = (t: Strings, name: string) => look(t.core.sources, nam
 export function profileText(t: Strings, name: string, title: string, blurb: string): [string, string] {
   const p = Object.hasOwn(t.core.profiles, name) ? (t.core.profiles as Record<string, string[] | undefined>)[name] : undefined;
   return p && p.length === 2 ? [p[0], p[1]] : [title, blurb];
+}
+
+/** The example questions under the message box; the one about the budget only when household money is shown. */
+export function suggestionsFor(t: Strings, show: Shown): readonly string[] {
+  return t.suggestions.filter((_, i) => i !== t.suggestionMoney || show.household);
 }

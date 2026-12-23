@@ -27,6 +27,7 @@ const KEY_HELP: Record<string, [string, string]> = {
 export default function MenuPanel(props: {
   token: string;
   lang: Lang;
+  business: boolean;
   tab: MenuTab;
   onTab: (t: MenuTab) => void;
   onPick: (text: string) => void;
@@ -89,6 +90,7 @@ export default function MenuPanel(props: {
         <div className="panel-body">
           {err && <p className="muted">{t.catalogFail}: {err}</p>}
           {!cat && !err && <p className="muted scan">{t.loading}</p>}
+          {cat && !props.business && (tab === "tools" || tab === "commands") && <p className="muted">{t.menuPersonal}</p>}
 
           {cat && tab === "examples" && (
             <>

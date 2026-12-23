@@ -43,6 +43,10 @@ Then: ☰ shows everything Vaelon can do, with examples, and **?** (or `/help`) 
 explained, plus Feedback. Vaelon answers in the language you write in; the interface can be English, Bulgarian or German (Settings > Look and sound). Optional: Settings > You > **Profiles** (Business,
 Learning, Coding, Creator, Everyday life).
 
+**Personal or business:** a new Vaelon shows Home, Chat and Calendar. Bills, receipts and the budget join the menu once you have
+any (or with Settings > You > **Show household money**). For invoices, quotes, deals and company mode turn on Settings > You >
+**I also use Vaelon for a business**. The switch only shows and hides; in the chat everything works either way.
+
 **Voice:** the installed app speaks with your computer's own voice. For a missing language add one in Windows Settings >
 Time & language > Speech, or on a Mac in System Settings > Accessibility > Spoken Content > System voice > Manage voices.
 The private neural voices (Piper) are added with `vaelon voice-setup` when Vaelon is installed from source.
@@ -125,9 +129,9 @@ In the month, double-click a day to add an event; in the week, click an empty ho
 "Export .ics" gives you a file for Google Calendar or Outlook; "import this .ics" (attach the file) brings theirs in.
 
 ## Bills and invoices
-Open Money or say "add a bill: electricity 45 EUR due 25.11" / "what bills do I have to pay?". Vaelon reminds you before
+Open Paying or say "add a bill: electricity 45 EUR due 25.11" / "what bills do I have to pay?". Vaelon reminds you before
 each due date and never pays anything itself: after you pay, say "I paid the electricity bill" or press Paid. Attach a bill's PDF or
-photo and say "add this bill". Fill in "My business" once, then make invoices in the panel or by saying "make an
+photo and say "add this bill". For invoices turn on the business part (Settings > You), fill in "My business" once, then make invoices in the panel or by saying "make an
 invoice for Acme Ltd: Web design | 1 | 500".
 
 ## Budget

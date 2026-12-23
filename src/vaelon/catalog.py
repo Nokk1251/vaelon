@@ -127,21 +127,26 @@ CLI = [
 
 
 def build(memory=None, lang: str = "en", personal: bool = True) -> dict:
-    from . import catalog_i18n, conversation, focus, profile, providers
+    from . import catalog_i18n, conversation, focus, profile, providers, usefor
     from .tools import registry
 
     registry.load_builtin()
+    cfg = config.Config.load()
+    show = usefor.shows(cfg)  # personal use: the business tools work, but are not listed
+    words = usefor.PERSONAL_TEXT.get(lang, usefor.PERSONAL_TEXT["en"])
     titles = {k: catalog_i18n.GROUPS.get(lang, {}).get(k, v) for k, v in GROUP_TITLES.items()}  # the app's language (#69)
+    if not show["business"]:
+        titles["money"] = words[1]
     tools = [{"name": t.name, "description": t.description, "group": titles.get(t.group, t.group),
               "risk": t.risk.name.lower(), "args": list(t.params)}
-             for t in sorted(registry.REGISTRY.values(), key=lambda t: (t.group, t.name))]
+             for t in sorted(registry.REGISTRY.values(), key=lambda t: (t.group, t.name))
+             if usefor.tool_shown(t.name, t.group, show)]
     learned_dir = config.HOME / "skills"
     learned = {f.stem for f in learned_dir.glob("*.md")} if learned_dir.is_dir() else set()
     # the menu lists the English trigger words (every language keeps working - the words are only shown in English)
     sk = [{"name": s.name, "description": s.description,
            "triggers": [w for w in s.triggers if w.isascii()][:8], "learned": s.name in learned
            or s.name.startswith("learned-")} for s in skills.load_all()]
-    cfg = config.Config.load()
     keys = {}
     for p in providers.PRESETS.values():
         if p["api_key_env"]:
@@ -149,8 +154,13 @@ def build(memory=None, lang: str = "en", personal: bool = True) -> dict:
     for name in providers.EXTRA_KEYS:
         keys[name] = bool(config.env(name))
     stats = memory.stats() if memory is not None else {}
-    examples, slash, _ = catalog_i18n.localize(focus.order_examples(EXAMPLES, cfg) if personal else EXAMPLES, SLASH,
-                                               GROUP_TITLES, lang)
+    listed = usefor.examples_shown(focus.order_examples(EXAMPLES, cfg) if personal else EXAMPLES, show)
+    examples, slash, _ = catalog_i18n.localize(listed, usefor.slash_shown(SLASH, show), GROUP_TITLES, lang)
+    if not show["business"]:  # what names invoices next to the bills is shortened (the texts are already translated)
+        examples = {(words[0] if name == "Bills and invoices" else title):
+                    (items[:usefor.BILLS_ONLY] if name == "Bills and invoices" else items)
+                    for name, (title, items) in zip(listed, examples.items())}
+        slash = [(c, words[2] if c == "/bills" else d) for c, d in slash]
     return {
         "tools": tools, "skills": sk, "examples": examples,
         "profiles": [p["name"] for p in focus.listing(cfg) if p["on"]] if personal else [],

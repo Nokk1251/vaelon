@@ -20,11 +20,12 @@ import HelpPanel from "./HelpPanel";
 import Icon, { Mark } from "./Icon";
 import ChatsPanel from "./ChatsPanel";
 import CalendarPanel from "./CalendarPanel";
-import BillsPanel, { tabAllowed, type MoneyTab } from "./BillsPanel";
+import BillsPanel, { tabAllowed, tabShown, type MoneyTab } from "./BillsPanel";
 import HomePage from "./HomePage";
 import PickSheet, { type PickItem } from "./PickSheet";
 import SignIn from "./SignIn";
-import type { CompanyState } from "@/lib/vaelonApi";
+import { suggestionsFor } from "@/lib/coreText";
+import type { CompanyState, Shown } from "@/lib/vaelonApi";
 import SetupWizard from "./SetupWizard";
 import TaskPanel, { taskStatus, type Task } from "./TaskPanel";
 import Rich from "./Rich";
@@ -691,6 +692,7 @@ export default function VaelonShell() {
         if (clocked && (st.partial || st.answer)) watch.current.mark("words");
         if (talk && mine && st.status !== "done") speaker.current?.feed(st.partial);
         if (st.status === "done") {
+          refreshShown.current(); // the first bill added in the chat brings household money to the menu
           if (st.cancelled) {
             if (!silentRef.current.has(job)) push("sys", t.cancelledNote);
           } else {
@@ -962,6 +964,10 @@ export default function VaelonShell() {
     window.addEventListener("vaelon-locked", again);
     return () => window.removeEventListener("vaelon-locked", again);
   }, [refreshCompany]);
+  const refreshShown = useRef(() => {});
+  refreshShown.current = () => {
+    if (company && !company.show.household) refreshCompany();
+  };
   const lockNow = () => {
     new VaelonApi(token).companyAct({ action: "sign_out" }).then((r) => {
       if (r.ok && r.state) setCompany(r.state);
@@ -970,7 +976,10 @@ export default function VaelonShell() {
   };
 
   const perms = company?.enabled ? company.perms : null;
-  const sectionOpen = (s: Section) => SECTIONS[s].some((id) => tabAllowed(id, perms));
+  // personal or business (Settings > You): what is listed. Not known yet = neither, so nothing flashes up and goes away.
+  const show: Shown = company?.show ?? { business: false, household: false };
+  const listed = (id: MoneyTab) => tabAllowed(id, perms) && tabShown(id, show);
+  const sectionOpen = (s: Section) => SECTIONS[s].some(listed);
   /** Open the money panel on a tab, inside the section that holds it (Paying, Getting paid ...). */
   function openMoney(tab: MoneyTab, add = false) {
     if (!tabAllowed(tab, perms)) {
@@ -1037,11 +1046,11 @@ export default function VaelonShell() {
   );
   const may = (p: string) => !perms || perms.includes(p);
   const addItems: PickItem[] = [
-    ...(tabAllowed("due", perms) && may("bills.write") ? [{ key: "bill", label: t.addSheet.bill, cat: "electricity", onPick: () => openMoney("due", true) }] : []),
-    ...(tabAllowed("budget", perms) && may("budget.write") ? [{ key: "exp", label: t.addSheet.expense, cat: "groceries", onPick: () => openMoney("budget", true) }] : []),
-    ...(tabAllowed("receipts", perms) && may("budget.write") ? [{ key: "rec", label: t.addSheet.receipt, cat: "taxes & fees", onPick: () => openMoney("receipts") }] : []),
-    ...(tabAllowed("invoices", perms) && may("invoices.write") ? [{ key: "inv", label: t.addSheet.invoice, cat: "invoice", onPick: () => openMoney("invoices") }] : []),
-    ...(tabAllowed("quotes", perms) && may("quotes.write") ? [{ key: "quo", label: t.addSheet.quote, cat: "subscriptions", onPick: () => openMoney("quotes") }] : []),
+    ...(listed("due") && may("bills.write") ? [{ key: "bill", label: t.addSheet.bill, cat: "electricity", onPick: () => openMoney("due", true) }] : []),
+    ...(listed("budget") && may("budget.write") ? [{ key: "exp", label: t.addSheet.expense, cat: "groceries", onPick: () => openMoney("budget", true) }] : []),
+    ...(listed("receipts") && may("budget.write") ? [{ key: "rec", label: t.addSheet.receipt, cat: "taxes & fees", onPick: () => openMoney("receipts") }] : []),
+    ...(listed("invoices") && may("invoices.write") ? [{ key: "inv", label: t.addSheet.invoice, cat: "invoice", onPick: () => openMoney("invoices") }] : []),
+    ...(listed("quotes") && may("quotes.write") ? [{ key: "quo", label: t.addSheet.quote, cat: "subscriptions", onPick: () => openMoney("quotes") }] : []),
     ...(owner ? [{ key: "ev", label: t.addSheet.event, cat: "event", onPick: () => openCalendar(true) }] : []),
   ];
   const moreItems: PickItem[] = [
@@ -1151,11 +1160,13 @@ export default function VaelonShell() {
       {token && (
         <nav className="tabbar" aria-label={t.nav.bar}>
           {navItem("home", "home", t.nav.home, atHome && !anyPanel, () => setView("home"))}
-          {sectionOpen("pay") && navItem("pay", "out", t.nav.pay, !!billsPanel && section === "pay", () => openSection("pay"))}
+          {sectionOpen("pay") ? navItem("pay", "out", t.nav.pay, !!billsPanel && section === "pay", () => openSection("pay"))
+            : company && !show.business && navItem("chat", "wave", t.nav.chat, view === "chat" && !anyPanel, () => toChat())}
           <button type="button" className="fab" aria-label={t.nav.add} onClick={() => setSheet("add")}>
             <Icon name="plus" size={24} />
           </button>
           {sectionOpen("get") && navItem("get", "in", t.nav.get, !!billsPanel && section === "get", () => openSection("get"))}
+          {owner && !show.business && navItem("cal", "calendar", t.nav.calendar, calendarPanel, () => openCalendar())}
           {navItem("more", "grid", t.nav.more, sheet === "more", () => setSheet("more"))}
         </nav>
       )}
@@ -1167,10 +1178,11 @@ export default function VaelonShell() {
           token={token}
           t={t}
           perms={perms}
+          show={show}
           owner={owner}
           hello={greeting(t)}
           refresh={homeTick}
-          look={homeStyle}
+          look={company && homeStyle === "money" && !show.household ? "today" : homeStyle}
           suggest={suggest}
           onOpenChat={(id) => void openChat(id)}
           working={tasks.length}
@@ -1231,7 +1243,7 @@ export default function VaelonShell() {
                 <h2>{greeting(t)}</h2>
                 <p>{t.hint}</p>
                 {suggest && <div className="suggest">
-                  {t.suggestions.map((s) => (
+                  {suggestionsFor(t, show).map((s) => (
                     <button key={s} type="button" onClick={() => {
                       setInput(s);
                       setTimeout(() => inputRef.current?.focus(), 0);
@@ -1423,6 +1435,7 @@ export default function VaelonShell() {
       {menu && token && (
         <MenuPanel
           token={token}
+          business={show.business}
           lang={lang}
           tab={menu}
           onTab={setMenu}
@@ -1436,11 +1449,11 @@ export default function VaelonShell() {
         />
       )}
       {help && token && (
-        <HelpPanel token={token} lang={lang} section={help} owner={owner} onClose={() => setHelp(null)} onNote={note} />
+        <HelpPanel token={token} lang={lang} business={show.business} section={help} owner={owner} onClose={() => setHelp(null)} onNote={note} />
       )}
       {token && company?.locked && <SignIn token={token} t={t} state={company} onDone={setCompany} />}
       {billsPanel && token && (
-        <BillsPanel key={`${section}-${addTick}`} token={token} lang={lang} tab={billsPanel} perms={perms} only={[...SECTIONS[section]]}
+        <BillsPanel key={`${section}-${addTick}`} token={token} lang={lang} tab={billsPanel} perms={perms} only={[...SECTIONS[section]]} business={show.business}
           startAdding={startAdd}
           title={t.nav[section]} onOpen={(tab) => openMoney(tab)} onCompany={setCompany} onClose={() => { setBillsPanel(null); setHomeTick((n) => n + 1); }} onNote={note} />
       )}
@@ -1461,7 +1474,7 @@ export default function VaelonShell() {
         />
       )}
       {settingsPanel && token && owner && (
-        <SettingsPanel key={`set-${setTick}`} token={token} lang={lang} start={setStart} onClose={() => { setSettingsPanel(false); setHomeTick((n) => n + 1); }} onNote={note} />
+        <SettingsPanel key={`set-${setTick}`} token={token} lang={lang} start={setStart} onShown={refreshCompany} onClose={() => { setSettingsPanel(false); setHomeTick((n) => n + 1); }} onNote={note} />
       )}
       {setup && token && (
         <SetupWizard
