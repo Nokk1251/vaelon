@@ -23,6 +23,13 @@
   same goes for deep research reports and translations. Code, tables, rows of numbers, forms and a repetition, song or
   poem you asked for are not touched, and a tool call is never changed. Local models also get a light
   `repeat_penalty` (1.05), so that this happens less often.
+- **A scheduled task is no longer lost while another one runs** (#139): a task added in the meantime disappeared and a
+  removed one came back, because the list from before the run was saved again. Every change now reads, changes and saves
+  the list under one lock, which also covers `vaelon schedule add` while the app is open. Two schedulers never run the
+  same task twice.
+- **A new daily task waits for its hour** (#139): added at 10:00 for 08:00 it ran at once; now it starts tomorrow. A run
+  missed because the computer was off still happens when Vaelon is back that day. The answer after adding a task says when it
+  runs first ("every N minutes" tasks still start right away).
 - **Long answers of the local model no longer arrive as raw JSON** (#133). Vaelon now reads why the model stopped
   (Ollama, OpenAI-compatible servers, Anthropic). An answer that reached the length limit is carried on up to two times
   and, if it is still not finished, ends with a line that says it was cut. The same goes for deep research reports.

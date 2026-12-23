@@ -118,6 +118,8 @@ were really read, so links cannot be invented. The report is also saved as a Wor
 - "Every day at 08:00 give me a morning briefing" (`schedule_task`): the result arrives the same way and is kept in
   the inbox (`vaelon inbox`). It stays out of your conversations: a scheduled run does not see the open chat, does not
   add to it and teaches the profile nothing. Unattended runs can never do dangerous actions.
+  A daily task starts at its next hour: one added at 10:00 for 08:00 runs tomorrow. A task "every N minutes" runs for the
+  first time within a minute, or when the task running before it ends. Vaelon has to be open. If the computer was off or asleep at the hour, the task runs once when Vaelon is back that day.
 
 ## Attach files and pictures (vision)
 Press the paperclip, paste, or drop a file on the command bar: pictures (png, jpg, webp ...) and documents (pdf,

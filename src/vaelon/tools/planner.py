@@ -47,7 +47,9 @@ def schedule_task(ctx, prompt, daily="", every_minutes=""):
         job = scheduler.add(str(prompt), every_minutes=every, daily=str(daily).strip() or None)
     except ValueError as e:
         return f"ERROR: {e}"
-    return f"scheduled task {job['id']}: {job['prompt']} ({'daily at ' + job['daily'] if job['daily'] else f'every {every} minutes'})"
+    return (f"scheduled task {job['id']}: {job['prompt']} "
+            f"({'daily at ' + job['daily'] if job['daily'] else f'every {every} minutes'}; "
+            f"first run {scheduler.first_run(job)} - tell the user this)")
 
 
 @tool("scheduled_list", "List the scheduled (recurring) tasks", {}, group="planner")
