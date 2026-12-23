@@ -4,611 +4,515 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080a">
 <meta name="referrer" content="no-referrer">
-<title>VAELON</title>
+<title>Vaelon: your private AI, on your own computer</title>
 <meta name="description" content="Vaelon is a private, open-source AI assistant that lives on your own computer.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Vaelon: your private AI, on your own computer">
+<meta property="og:description" content="A private, open-source AI assistant for Windows and Mac.">
+<meta property="og:image" content="https://nokk1251.github.io/vaelon/social.jpg">
 <link rel="icon" type="image/webp" href="logo-v.webp">
 <style>
-/* Layout: a product page in the app's own world - graphite ground, one ember accent, the swarm behind the hero,
-   a working preview of the app as the thesis, then calm sections in one 1120px column. Dark by design. */
-:root {
-  --bg: #0b0b0d;
-  --surface: #141417;
-  --surface-2: #1b1b1f;
-  --surface-3: #24242a;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-2: rgba(255, 255, 255, 0.13);
-  --text: #ececf0;
-  --text-2: #a5a5ae;
-  --text-3: #6f6f79;
-  --accent: #ff7a1f;
-  --accent-2: #ffa060;
-  --accent-ink: #1c0d04;
-  --accent-soft: rgba(255, 122, 31, 0.12);
-  --danger: #f2545f;
-  --ok: #45c48b;
+:root { --bg: #08080a; --text: #f5f0ea; --soft: #bab2aa; --ember: #ff7a1f; --glow: #ffa060; --ink: #1c0d04; --line: rgba(255, 214, 180, .16);
   --display: "Segoe UI Variable Display", "SF Pro Display", system-ui, -apple-system, sans-serif;
   --body: "Segoe UI Variable Text", "SF Pro Text", system-ui, -apple-system, sans-serif;
-  --mono: "Cascadia Code", "SF Mono", ui-monospace, Consolas, monospace;
-  --maxw: 1120px;
-  --head-h: 64px;
-  color-scheme: dark;
-}
+  --serif: "Sitka Text", "New York", ui-serif, Georgia, serif;
+  --edge: max(20px, min(6vw, 96px)); --gap: clamp(130px, 21vh, 230px); color-scheme: dark; }
 *, *::before, *::after { box-sizing: border-box; }
-[hidden] { display: none !important; } /* the page must not depend on a host's reset */
 html { background: var(--bg); -webkit-text-size-adjust: 100%; }
-@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
-body { margin: 0; background: var(--bg); color: var(--text); font: 400 16.5px/1.65 var(--body); overflow-x: hidden; }
-body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 60; background: var(--bg); }
-img { max-width: 100%; display: block; }
-a { color: var(--accent-2); text-underline-offset: 3px; }
-a:hover { color: var(--text); }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
-h1, h2, h3 { margin: 0; font-family: var(--display); font-weight: 600; letter-spacing: -0.015em; text-wrap: balance; }
-p { margin: 0; }
-code { font-family: var(--mono); font-size: 0.9em; color: var(--accent-2); }
-.wrap { width: 100%; max-width: calc(var(--maxw) + 64px); margin-inline: auto;
-  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-@media (min-width: 720px) { .wrap { padding-left: max(32px, env(safe-area-inset-left, 0px)); padding-right: max(32px, env(safe-area-inset-right, 0px)); } }
-.eyebrow { font: 600 13px/1.4 var(--body); color: var(--accent-2); }
-.skip { position: absolute; left: 16px; top: -60px; z-index: 100; padding: 10px 14px; background: var(--surface); border: 1px solid var(--accent); color: var(--text); border-radius: 8px; }
-.skip:focus { top: calc(12px + env(safe-area-inset-top, 0px)); }
+body { margin: 0; color: var(--text); font: 400 18px/1.6 var(--body); overflow-x: clip; }
+h1, h2, h3, p, figure, ul, dl, dd, pre { margin: 0; padding: 0; }
+img, canvas, svg { display: block; } img { max-width: 100%; height: auto; }
+a { color: var(--glow); text-underline-offset: 4px; } a:hover { color: var(--text); }
+:focus-visible { outline: 3px solid #fff; outline-offset: 4px; border-radius: 8px; }
+.skip { position: absolute; left: 20px; top: -80px; z-index: 9; padding: 12px 18px; background: var(--text); color: #111; border-radius: 10px; } .skip:focus { top: 14px; }
+#embers { position: fixed; inset: 0; width: 100%; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none; }
+html:not(.gl) #embers { display: none; }
+.in { width: 100%; max-width: 1320px; margin-inline: auto; padding-inline: var(--edge); }
+h1, h2 { font-family: var(--display); font-weight: 600; text-wrap: balance; }
+h2 { font-size: clamp(38px, 5.4vw, 80px); line-height: 1.03; letter-spacing: -.032em; }
+.say { font-size: clamp(18px, 1.55vw, 22px); line-height: 1.5; color: var(--soft); max-width: 34em; text-wrap: pretty; }
+.fine { font-size: 15px; line-height: 1.55; color: var(--soft); }
 
-/* header */
-.site-header { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 50; background: rgba(11, 11, 13, 0.78);
-  backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); border-bottom: 1px solid var(--border); }
-.site-header .wrap { display: flex; align-items: center; gap: 16px; height: var(--head-h); }
-.brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font: 600 17px/1 var(--display); }
-.brand svg { width: 28px; height: 28px; }
-.nav { display: flex; align-items: center; gap: 2px; margin-left: auto; }
-.nav a { color: var(--text-2); text-decoration: none; padding: 8px 12px; border-radius: 8px; font-size: 14.5px; transition: color .15s, background-color .15s; }
-.nav a:hover { color: var(--text); background: var(--surface-2); }
-.nav a[aria-current="true"] { color: var(--text); background: var(--surface-2); }
-.nav .nav-cta { margin-left: 8px; color: var(--accent-ink); background: var(--accent); font-weight: 600; }
-.nav .nav-cta:hover { color: var(--accent-ink); background: var(--accent-2); }
-.nav-toggle { display: none; margin-left: auto; background: var(--surface-2); border: 1px solid var(--border-2); color: var(--text);
-  border-radius: 8px; padding: 8px 12px; font: 500 14px var(--body); cursor: pointer; }
-@media (max-width: 800px) {
-  .nav-toggle { display: inline-block; }
-  .nav { position: absolute; left: 0; right: 0; top: var(--head-h); flex-direction: column; align-items: stretch; gap: 2px; margin: 0;
-    padding: 8px max(16px, env(safe-area-inset-right, 0px)) 16px max(16px, env(safe-area-inset-left, 0px));
-    background: rgba(11, 11, 13, 0.97); border-bottom: 1px solid var(--border); }
-  .nav a { padding: 12px; }
-  .nav .nav-cta { margin: 8px 0 0; text-align: center; }
-  .nav[data-open="false"] { display: none; }
+.bar { position: absolute; inset: 0 0 auto; z-index: 5; }
+.bar .in { display: flex; align-items: center; gap: 8px; height: 88px; max-width: none; }
+.brand { display: flex; align-items: center; gap: 11px; margin-right: auto; color: var(--text); text-decoration: none; font: 600 19px/1 var(--display); min-height: 44px; }
+.brand svg { width: 30px; height: 30px; }
+.bar nav { display: flex; align-items: center; gap: 4px; } .bar nav a { display: flex; align-items: center; min-height: 44px; padding: 0 16px; color: var(--text); text-decoration: none; font-size: 16px; border-radius: 10px; }
+.bar nav a:hover { color: var(--glow); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 58px; padding: 0 32px; border-radius: 16px; background: var(--ember); color: var(--ink); font: 600 18px/1 var(--body); text-decoration: none;
+  box-shadow: 0 0 0 1px rgba(255, 190, 130, .5) inset, 0 12px 60px -10px rgba(255, 110, 30, .6); transition: background-color .25s, box-shadow .25s; }
+.btn:hover { background: #ff9447; color: var(--ink); box-shadow: 0 0 0 1px rgba(255, 220, 180, .8) inset, 0 12px 80px -6px rgba(255, 110, 30, .9); }
+
+/* the first screen */
+.hero { position: relative; min-height: 100vh; min-height: 100svh; display: flex; align-items: center; padding: 84px 0 48px; }
+.hero .in { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: none; }
+.word { width: min(100%, 1240px); aspect-ratio: 7.83; }
+.word { position: relative; } .word img { position: absolute; left: -6%; top: 50%; width: 112%; max-width: none; aspect-ratio: 5; transform: translateY(-50%); object-fit: cover; mix-blend-mode: screen; } .gl .word img { display: none; }
+.hero h1 { margin-top: clamp(44px, 8.5vh, 88px); font-size: clamp(32px, 3.9vw, 58px); line-height: 1.1; letter-spacing: -.026em; }
+.hero h1 em { font-style: normal; color: var(--glow); }
+.hero .say { margin-top: 20px; } .hero .btn { margin-top: 34px; } .hero .fine { margin-top: 18px; }
+
+/* real screens, in dark glass */
+.rise { perspective: 1800px; }
+.screen { --r: 0; position: relative; transform: translateY(calc(var(--r) * 90px)) rotateX(calc(var(--r) * 16deg)) scale(calc(1 - var(--r) * .05)); transform-origin: 50% 100%; }
+.glass { padding: clamp(6px, .8vw, 11px); border-radius: clamp(20px, 2.2vw, 30px); background: linear-gradient(180deg, rgba(255, 224, 196, .17), rgba(255, 224, 196, .05)); border: 1px solid rgba(255, 214, 180, .22); border-bottom-color: rgba(255, 150, 80, .5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.3); backdrop-filter: blur(22px) saturate(1.3); box-shadow: 0 50px 120px -30px #000; }
+.glass img { width: 100%; border-radius: clamp(14px, 1.6vw, 21px); background: #0b0b0d; }
+.home { padding-top: 24px; }
+.home .in { max-width: 1480px; }
+.under { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 32px clamp(32px, 6vw, 110px); align-items: end; margin-top: clamp(64px, 9vh, 104px); }
+.under .fine, .bills .fine { margin-top: 14px; }
+
+/* one idea at a time */
+.scene { padding-top: var(--gap); }
+.duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px clamp(40px, 7vw, 120px); align-items: center; }
+.duo .say, .mid .say { margin-top: clamp(20px, 2.2vw, 32px); }
+.sheet { position: relative; width: min(100%, 560px); aspect-ratio: .80; margin-inline: auto; }
+.sheet > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ltr { position: absolute; inset: 21% 17% auto 18%; font: 400 clamp(16px, 1.5vw, 21px)/1.62 var(--serif); color: #ffe9d3; } .ltr p + p { margin-top: 1.05em; } .ltr .mark { font: 400 14px/1.5 var(--body); color: #e0c3a8; margin-top: 2em; }
+.said { margin-top: 34px; padding-left: 22px; border-left: 3px solid var(--ember); font: 400 clamp(19px, 1.7vw, 24px)/1.45 var(--serif); color: var(--text); max-width: 22em; }
+.letter .fine { margin-top: 22px; }
+.w { transition: opacity .7s; } .blank .w { opacity: 0; }
+
+.bills .duo { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
+.bills .in { max-width: 1480px; }
+.house { width: min(100%, 380px); aspect-ratio: 1.1; margin: 0 0 30px -8px; } .house canvas { width: 100%; height: 100%; }
+
+.mid .in { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.laptop { width: min(100%, 820px); aspect-ratio: 1.6; } .laptop canvas { width: 100%; height: 100%; }
+.mid h2 { margin-top: 12px; max-width: 13em; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px clamp(48px, 9vw, 150px); margin-top: 60px; text-align: left; }
+.two h3 { font: 600 21px/1.3 var(--display); color: var(--glow); } .two div + div h3 { color: var(--text); }
+.two ul { list-style: none; margin-top: 12px; } .two li { padding: 6px 0; font-size: 19px; } .two div + div li { color: var(--soft); }
+
+.shield { position: relative; width: min(100%, 640px); aspect-ratio: .92; margin-inline: auto; display: grid; place-items: center; } .shield > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.card { position: relative; width: min(88%, 420px); padding: 24px; border-radius: 22px; background: rgba(15, 13, 13, .93); border: 1px solid rgba(255, 160, 96, .55); box-shadow: 0 40px 90px -20px #000; }
+.card b { font: 600 18px/1.3 var(--display); } .card span { float: right; font-size: 14px; color: var(--soft); line-height: 1.7; }
+.card pre { margin: 16px 0; padding: 14px 16px; border-radius: 12px; background: #000; color: #ffb98a; font: 500 14.5px/1.5 "Cascadia Code", "SF Mono", ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .acts button { min-height: 50px; border-radius: 13px; border: 1px solid rgba(255, 255, 255, .28); background: #201d1c; color: var(--text); font: 600 17px var(--body); cursor: pointer; } .acts button:hover { border-color: #fff; }
+.acts .yes { background: var(--ember); border-color: var(--ember); color: var(--ink); } .acts .yes:hover { background: #ff9447; }
+#card-note { margin-top: 14px; font-size: 15px; line-height: 1.45; min-height: 2.9em; color: var(--soft); }
+.safe .fine { margin-top: 26px; max-width: 34em; }
+
+.facts dl { border-top: 1px solid var(--line); margin-top: clamp(44px, 7vh, 72px); }
+.facts dl > div { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 2fr); gap: 8px 32px; padding: 26px 0; border-bottom: 1px solid var(--line); }
+.facts dt { font: 600 clamp(21px, 1.9vw, 27px)/1.3 var(--display); } .facts dd { color: var(--soft); font-size: clamp(17px, 1.4vw, 20px); max-width: 38em; }
+
+.get { padding-bottom: clamp(70px, 11vh, 130px); }
+.vee { width: min(92%, 560px, 54vh); aspect-ratio: 1.12; scroll-margin-top: 36px; } .vee canvas, .vee img { width: 100%; height: 100%; object-fit: contain; }
+.get h2 { font-size: clamp(46px, 7vw, 108px); margin-top: 28px; }
+.sys { display: grid; grid-template-columns: 1fr 1fr; gap: 20px clamp(20px, 3vw, 44px); margin-top: 44px; } .sys .btn { width: 100%; min-width: min(330px, 100%); } .sys p { margin-top: 14px; font-size: 16px; line-height: 1.5; color: var(--soft); }
+.get .fine { margin-top: 44px; max-width: 44em; text-wrap: balance; }
+footer { border-top: 1px solid var(--line); } footer .in { display: flex; flex-wrap: wrap; gap: 6px 32px; padding-block: 30px; font-size: 15px; color: var(--soft); } footer a { color: var(--text); } footer .src { margin-left: auto; }
+
+@media (max-width: 860px) {
+  :root { --gap: 120px; }
+  .bar .in { height: 68px; } .bar nav a:not(.dl) { display: none; } .bar nav .dl { padding-right: 0; }
+  .word { aspect-ratio: 6.86; } .hero { padding: 76px 0 40px; }
+  .hero h1 { margin-top: 40px; } .hero .btn { width: 100%; }
+  .under, .duo, .bills .duo { grid-template-columns: minmax(0, 1fr); } .under { gap: 20px; }
+  .letter .duo > :first-child { order: 2; } .house { width: 260px; margin: 0 0 18px -6px; }
+  .shield { width: calc(100% + 16px); margin-inline: -8px; aspect-ratio: .78; } .card { width: 84%; padding: 18px; }
+  .two { gap: 40px; grid-template-columns: 1fr; width: 100%; text-align: center; } .laptop { width: 112%; }
+  .facts dl > div { grid-template-columns: 1fr; padding: 20px 0; }
+  .sys { grid-template-columns: 1fr; width: 100%; gap: 30px; } footer .src { margin-left: 0; }
 }
-
-/* hero */
-.hero { position: relative; isolation: isolate; overflow: hidden; }
-.hero-media, .hero-canvas, .hero-shade { position: absolute; inset: 0; width: 100%; height: 100%; }
-.hero-media { object-fit: cover; opacity: 0.55; z-index: -3; }
-.hero-canvas { z-index: -2; pointer-events: none; }
-.hero-shade { z-index: -1; background:
-  radial-gradient(ellipse 70% 60% at 50% 30%, rgba(11,11,13,0.55), rgba(11,11,13,0.2) 60%, transparent),
-  linear-gradient(to bottom, rgba(11,11,13,0.35), rgba(11,11,13,0.1) 40%, var(--bg) 92%); }
-.hero .wrap { display: flex; flex-direction: column; align-items: center; text-align: center; padding-block: clamp(64px, 10vw, 120px) 0; }
-.wordmark { width: min(100%, 760px); }
-.wordmark-img { width: 100%; height: auto; aspect-ratio: 20 / 3; object-fit: cover; mix-blend-mode: screen; }
-.wordmark-text { display: block; font: 700 clamp(44px, 10vw, 112px)/1 var(--display); letter-spacing: 0.24em; margin-right: -0.24em; color: var(--accent); }
-.tagline { margin-top: 26px; font: 600 clamp(24px, 3.6vw, 38px)/1.2 var(--display); max-width: 24ch; }
-.tagline em { font-style: normal; color: var(--accent-2); }
-.hero-sub { margin-top: 16px; max-width: 58ch; color: var(--text-2); font-size: clamp(16px, 1.6vw, 18px); }
-.cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 30px; }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 46px; padding: 0 20px; border-radius: 12px;
-  text-decoration: none; cursor: pointer; font: 600 15px/1 var(--body); border: 1px solid transparent; transition: background-color .15s, border-color .15s, color .15s; }
-.btn svg { width: 18px; height: 18px; flex: none; }
-.btn-primary { background: var(--accent); color: var(--accent-ink); }
-.btn-primary:hover { background: var(--accent-2); color: var(--accent-ink); }
-.btn-ghost { background: rgba(27, 27, 31, 0.8); color: var(--text); border-color: var(--border-2); }
-.btn-ghost:hover { background: var(--surface-3); color: var(--text); }
-.btn[aria-disabled="true"] { background: transparent; color: var(--text-2); border: 1px dashed var(--border-2); cursor: default; }
-.fineprint { margin-top: 16px; font-size: 13.5px; color: var(--text-3); }
-
-/* the app pictures: real screens of Vaelon, filled with made-up demo data */
-.preview { margin-top: clamp(40px, 6vw, 64px); width: min(100%, 980px); border-radius: 18px; overflow: hidden; text-align: left;
-  background: var(--surface); border: 1px solid var(--border-2); box-shadow: 0 40px 120px -40px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,122,31,0.05); }
-.pv-bar { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
-.pv-bar i { width: 11px; height: 11px; border-radius: 50%; background: var(--surface-3); }
-.pv-bar span { margin-left: 8px; font-size: 12.5px; color: var(--text-3); }
-.preview img, .window img { width: 100%; height: auto; background: #0d0d10; }
-.preview-cap { padding: 12px 16px 14px; font-size: 14px; color: var(--text-2); border-top: 1px solid var(--border); }
-
-.showcase { display: grid; gap: 28px; grid-template-columns: 1fr; align-items: start; }
-@media (min-width: 900px) { .showcase { grid-template-columns: minmax(0, 1fr) 236px; } }
-.window { border-radius: 18px; overflow: hidden; background: var(--surface); border: 1px solid var(--border-2);
-  box-shadow: 0 40px 120px -50px rgba(0,0,0,0.9); min-width: 0; }
-.window figure, .phone { margin: 0; }
-.window figure + figure { border-top: 1px solid var(--border); }
-figcaption { padding: 12px 16px 14px; font-size: 14.5px; color: var(--text-2); }
-.tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
-.tabs button { min-height: 36px; padding: 0 14px; border-radius: 9px; cursor: pointer; font: 500 14px var(--body);
-  color: var(--text-2); background: transparent; border: 1px solid var(--border); }
-.tabs button:hover { color: var(--text); background: var(--surface-2); }
-.tabs button[aria-selected="true"] { color: var(--accent-2); background: var(--accent-soft); border-color: rgba(255,122,31,0.35); }
-.phone img { border-radius: 26px; border: 1px solid var(--border-2); width: min(100%, 236px); height: auto; margin-inline: auto; }
-.phone figcaption { padding-inline: 4px; }
-
-/* sections */
-main > section { scroll-margin-top: calc(var(--head-h) + env(safe-area-inset-top, 0px)); }
-.section { padding-block: clamp(72px, 9vw, 120px); }
-.section-head { display: grid; gap: 12px; max-width: 700px; margin-bottom: clamp(32px, 5vw, 52px); }
-.section-head h2 { font-size: clamp(28px, 4vw, 42px); line-height: 1.15; }
-.section-head p { color: var(--text-2); font-size: 17.5px; max-width: 60ch; }
-
-.grid { display: grid; gap: 14px; grid-template-columns: 1fr; }
-@media (min-width: 680px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1040px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.feat { display: flex; flex-direction: column; gap: 10px; padding: 24px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); min-width: 0; }
-.feat svg { width: 26px; height: 26px; color: var(--accent-2); }
-.feat h3 { font-size: 18px; }
-.feat p { color: var(--text-2); font-size: 15.5px; }
-.feat q { quotes: "\201C" "\201D"; color: var(--text); }
-
-.split { display: grid; gap: 14px; grid-template-columns: 1fr; }
-@media (min-width: 860px) { .split { grid-template-columns: 1.15fr 1fr; } }
-.col { padding: clamp(22px, 3vw, 32px); border-radius: 16px; background: var(--surface); border: 1px solid var(--border); min-width: 0; }
-.col.out { background: transparent; }
-.col h3 { font-size: 19px; }
-.col > p { margin-top: 6px; color: var(--text-2); font-size: 15px; }
-.col ul { list-style: none; margin: 18px 0 0; padding: 0; }
-.col li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; padding: 11px 0; border-top: 1px solid var(--border); font-size: 15.5px; }
-.col li svg { width: 18px; height: 18px; margin-top: 4px; color: var(--ok); }
-.col.out li svg { color: var(--text-3); }
-.note-row { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 16px 20px; border-radius: 14px; border: 1px solid var(--border); font-size: 14.5px; color: var(--text-2); }
-.note-row b { color: var(--text); font-weight: 600; }
-
-.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: 1fr; counter-reset: s; }
-@media (min-width: 900px) { .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.steps li { counter-increment: s; padding: 24px; border-radius: 16px; border: 1px solid var(--border); min-width: 0; }
-.steps li::before { content: counter(s); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
-  background: var(--accent-soft); color: var(--accent-2); font: 600 14px var(--display); }
-.steps h3 { margin-top: 16px; font-size: 19px; }
-.steps p { margin-top: 8px; color: var(--text-2); font-size: 15.5px; }
-
-.safety { display: grid; gap: clamp(28px, 5vw, 64px); grid-template-columns: 1fr; align-items: center; }
-@media (min-width: 900px) { .safety { grid-template-columns: 1fr 1fr; } }
-.rules { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 12px; }
-.rules li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; }
-.rules svg { width: 19px; height: 19px; color: var(--accent-2); margin-top: 3px; }
-.card { padding: 20px; border-radius: 18px; max-width: 470px; margin-inline: auto; width: 100%; background: var(--surface); border: 1px solid rgba(242,84,95,0.35);
-  box-shadow: 0 30px 80px -30px rgba(0,0,0,0.9); }
-.card-top { display: flex; align-items: center; gap: 8px; font: 600 14px var(--body); color: var(--danger); }
-.card-top svg { width: 17px; height: 17px; }
-.card-top span { margin-left: auto; color: var(--text-3); font-weight: 500; font-size: 12.5px; }
-.card pre { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); white-space: pre-wrap;
-  font: 13.5px/1.55 var(--mono); color: var(--text); overflow-wrap: anywhere; }
-.card .why { margin-top: 10px; padding: 8px 12px; border-radius: 9px; background: var(--accent-soft); border: 1px solid rgba(255,122,31,0.3); font-size: 13.5px; color: var(--accent-2); }
-.card-actions { display: flex; gap: 8px; margin-top: 14px; }
-.card-actions button { flex: 1; min-height: 42px; border-radius: 10px; font: 600 14px var(--body); cursor: pointer; }
-.card-actions .deny { background: var(--surface-2); color: var(--text); border: 1px solid var(--border-2); }
-.card-actions .allow { background: var(--danger); color: #fff; border: 0; }
-.card-note { margin-top: 12px; min-height: 1.5em; font-size: 13.5px; color: var(--text-2); }
-
-.platforms { display: grid; gap: 14px; grid-template-columns: 1fr; }
-@media (min-width: 760px) { .platforms { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.platform { display: flex; flex-direction: column; gap: 10px; padding: 24px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); min-width: 0; }
-.platform h3 { display: flex; align-items: center; gap: 10px; font-size: 20px; }
-.platform h3 svg { width: 22px; height: 22px; color: var(--text-2); }
-.platform dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 6px 0 0; font-size: 15px; }
-.platform dt { color: var(--text-3); }
-.platform dd { margin: 0; color: var(--text); }
-.platform .btn { align-self: flex-start; margin-top: 8px; }
-
-.faq { max-width: 860px; border-top: 1px solid var(--border); }
-.faq details { border-bottom: 1px solid var(--border); }
-.faq summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px 2px; font: 600 18px/1.35 var(--display); }
-.faq summary::-webkit-details-marker { display: none; }
-.faq summary svg { width: 20px; height: 20px; flex: none; color: var(--text-2); transition: transform .2s; }
-.faq details[open] summary svg { transform: rotate(45deg); }
-.faq .answer { padding: 0 2px 22px; color: var(--text-2); max-width: 66ch; }
-.faq .answer p + p { margin-top: 10px; }
-
-.download { text-align: center; }
-.download .wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; }
-.download h2 { font-size: clamp(28px, 4vw, 42px); }
-.download .lead { color: var(--text-2); max-width: 52ch; }
-
-.site-footer { border-top: 1px solid var(--border); padding-block: 44px calc(36px + env(safe-area-inset-bottom, 0px)); }
-.site-footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 32px; align-items: center; font-size: 14px; color: var(--text-3); }
-.site-footer .brand { font-size: 15px; }
-.site-footer a { color: var(--text-2); }
-.site-footer .grow { flex: 1; }
-
-@media (prefers-reduced-motion: no-preference) {
-  .reveal { transition: opacity .7s ease, transform .7s cubic-bezier(.2,.7,.2,1); }
-  .reveal.pre { opacity: 0; transform: translateY(14px); }
-}
+/* moving pictures can be paused */
+#pause { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 6; width: 46px; height: 46px; padding: 0; display: none; place-items: center; border-radius: 50%; border: 1px solid rgba(255, 214, 180, .3); background: rgba(16, 13, 12, .82); color: var(--soft); cursor: pointer; }
+.gl #pause { display: grid; } #pause:hover { color: #fff; border-color: #fff; } #pause svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; } #pause .off, .held #pause .on { display: none; } .held #pause .off { display: block; }
+@media (prefers-reduced-motion: reduce) { .gl #pause { display: none; } *, *::before, *::after { transition: none !important; } }
+/* the still page */
+.still [data-shape] > canvas { filter: drop-shadow(0 0 14px rgba(255, 100, 20, .75)); }
+.still .hero::before { content: ""; position: absolute; inset: 0 0 -20%; z-index: -1; background: linear-gradient(rgba(8, 8, 10, .35), rgba(8, 8, 10, .2) 60%, var(--bg)), radial-gradient(60% 50% at 50% 55%, rgba(8, 8, 10, .8), transparent), url(hero-3.webp) center / cover; }
 </style>
-
+<noscript><style>.hero::before { content: ""; position: absolute; inset: 0 0 -20%; z-index: -1; background: linear-gradient(rgba(8,8,10,.35), rgba(8,8,10,.2) 60%, #08080a), radial-gradient(60% 50% at 50% 55%, rgba(8,8,10,.8), transparent), url(hero-3.webp) center / cover; } .house, .laptop { display: none; } .ltr { background: #171110; inset: 6% 8% auto; padding: 14% 12%; border: 1px solid rgba(255,160,96,.5); border-radius: 6px; }</style></noscript>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-
-<header class="site-header">
-  <div class="wrap">
-    <a class="brand" href="#top" aria-label="Vaelon, back to top">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="vm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb064"/><stop offset="1" stop-color="#ff5a1c"/></linearGradient></defs><circle cx="5" cy="6" r="1.6" fill="url(#vm)"/><circle cx="8" cy="11" r="1.9" fill="url(#vm)"/><circle cx="12" cy="18.5" r="2.6" fill="url(#vm)"/><circle cx="16" cy="11" r="1.9" fill="url(#vm)"/><circle cx="19" cy="6" r="1.6" fill="url(#vm)"/></svg>
-      Vaelon
-    </a>
-    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
-    <nav class="nav" id="site-nav" aria-label="Main" data-open="false">
-      <a href="#app">The app</a>
-      <a href="#features">Features</a>
-      <a href="#privacy">Privacy</a>
-      <a href="#safety">Safety</a>
-      <a href="#faq">FAQ</a>
-      <a class="nav-cta" href="#download">Download</a>
-    </nav>
-  </div>
-</header>
+<canvas id="embers" aria-hidden="true"></canvas>
+<header class="bar"><div class="in">
+  <a class="brand" href="#top" aria-label="Vaelon, back to the top">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#ffa454"><circle cx="5" cy="6" r="1.6"/><circle cx="19" cy="6" r="1.6"/></g><g fill="#ff8433"><circle cx="8" cy="11" r="1.9"/><circle cx="16" cy="11" r="1.9"/></g><circle cx="12" cy="18.5" r="2.6" fill="#ff6a1c"/></svg>
+    Vaelon</a>
+  <nav aria-label="Main" data-quiet><a href="#does">What it does</a><a href="#privacy">Privacy</a><a href="#safety">Safety</a><a class="dl" href="#download">Download</a></nav>
+</div></header>
 
 <main id="main">
-  <section class="hero" id="top" aria-labelledby="hero-title">
-    <img class="hero-media" src="hero-3.webp" alt="" aria-hidden="true" data-fallback="hero">
-    <canvas class="hero-canvas" aria-hidden="true"></canvas>
-    <div class="hero-shade" aria-hidden="true"></div>
-    <div class="wrap">
-      <h1 class="wordmark" id="hero-title">
-        <img class="wordmark-img" src="wordmark.webp" alt="VAELON" width="2000" height="300" data-fallback="wordmark">
-        <span class="wordmark-text" hidden>VAELON</span>
-      </h1>
-      <p class="tagline">Your private AI, on your own computer. <em>On your side.</em></p>
-      <p class="hero-sub">Talk to it or type. Vaelon answers, writes real documents, keeps your calendar and money in order and remembers how you work, without sending your life to a cloud.</p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="#download">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
-          Get Vaelon
-        </a>
-        <a class="btn btn-ghost" href="#features">See what it does</a>
-      </div>
-      <p class="fineprint">Free and open source · Windows 10/11 and macOS 14+ on Apple silicon · works offline with a local model</p>
-
-      <div class="preview reveal">
-        <div class="pv-bar"><i></i><i></i><i></i><span>Vaelon</span></div>
-        <img src="app-home.webp" width="1440" height="570" alt="The Vaelon home screen: a message box to ask anything, and today's calendar and money">
-        <p class="preview-cap">Home: ask anything, and see today's calendar and the money that needs you. Demo data.</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="app" aria-labelledby="app-title">
-    <div class="wrap">
-      <div class="section-head reveal">
-        <p class="eyebrow">The app</p>
-        <h2 id="app-title">Home, money and calendar in one calm place.</h2>
-        <p>Vaelon opens on Home. The menu slides out from the left edge, and Paying, Getting paid, Planning, Business and the calendar are pages of their own. These are real screens of the app, filled with made-up demo data.</p>
-      </div>
-      <div class="showcase reveal">
-        <div class="window">
-          <div class="pv-bar"><i></i><i></i><i></i><span>Vaelon</span></div>
-          <div class="tabs" id="shot-tabs" role="tablist" aria-label="Screens of the app" hidden></div>
-          <div id="shots">
-            <figure data-title="Paying">
-              <img src="app-paying.webp" width="1440" height="860" loading="lazy" alt="The Paying page: bills to pay with amounts and due dates, and tabs for paid bills, receipts and the budget">
-              <figcaption>Paying: bills to pay, paid bills, receipts and the budget. Vaelon never pays anything; &ldquo;Paid&rdquo; only marks a bill.</figcaption>
-            </figure>
-            <figure data-title="Getting paid">
-              <img src="app-getting-paid.webp" width="1440" height="860" loading="lazy" alt="The Getting paid page: a form to make an invoice and a list of invoices with their numbers and amounts">
-              <figcaption>Getting paid: quotes, invoices, recurring invoices and payment reminders. Invoice numbers run in one unbroken series.</figcaption>
-            </figure>
-            <figure data-title="Calendar">
-              <img src="app-calendar.webp" width="1440" height="860" loading="lazy" alt="The calendar page: a month view with events, and a panel for the selected day">
-              <figcaption>Calendar: month, week and list views, repeating events and birthdays, and an export to a .ics file.</figcaption>
-            </figure>
-            <figure data-title="The menu">
-              <img src="app-menu.webp" width="1440" height="860" loading="lazy" alt="The menu slid out over the Home screen: Home, Chat, Paying, Getting paid, Planning, Business and Calendar">
-              <figcaption>The menu slides out when the mouse reaches the left edge of the window. Settings can keep it always visible.</figcaption>
-            </figure>
-          </div>
-        </div>
-        <figure class="phone">
-          <img src="app-phone-home.webp" width="780" height="1688" loading="lazy" alt="The Home screen in a narrow window, with the menu as a bar at the bottom">
-          <figcaption>In a narrow window the menu becomes a bar at the bottom.</figcaption>
-        </figure>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="features" aria-labelledby="features-title">
-    <div class="wrap">
-      <div class="section-head reveal">
-        <p class="eyebrow">What it does</p>
-        <h2 id="features-title">An assistant that finishes the job.</h2>
-        <p>Answers come with work behind them: the document written, the date in the calendar, the bill tracked. Anything that changes or sends something waits for your yes.</p>
-      </div>
-      <div class="grid">
-        <article class="feat reveal">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>
-          <h3>Talk, or type</h3>
-          <p>Hands-free conversation you can interrupt, a small companion window that stays on top, and a Voice Designer for pitch, speed and effects. The local voices are free and private.</p>
-        </article>
-        <article class="feat reveal">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>
-          <h3>Real documents</h3>
-          <p>Word, PDF, Excel and PowerPoint files that look made by a person, plus spoken audio. Each one carries a small note that an AI made it. Attach a picture or a file and ask about it.</p>
-        </article>
-        <article class="feat reveal">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3M4 7.5v10A2.5 2.5 0 0 0 6.5 20H20v-4M4 7.5A2.5 2.5 0 0 0 6.5 10H20v3M15.5 13h4.5v3h-4.5a1.5 1.5 0 0 1 0-3Z"/></svg>
-          <h3>Money in order</h3>
-          <p>Four pages: Paying (bills, receipts, budget), Getting paid (quotes, invoices, recurring invoices, payment reminders), Planning (cash flow, deals) and Business. Bank statements can be imported from a file. Vaelon keeps track; it never pays and never connects to your bank.</p>
-        </article>
-        <article class="feat reveal">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="1.5"/><path d="M4 9h16M8 3v4M16 3v4M9 14l2 2 4-4"/></svg>
-          <h3>One step ahead</h3>
-          <p><q>I have an exam in four days</q> becomes a calendar entry and a study plan. Birthdays come back every year with a reminder the day before. The calendar page has month, week and list views.</p>
-        </article>
-        <article class="feat reveal">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.4 5.2 3.4 8.5s-1 6.1-3.4 8.5c-2.4-2.4-3.4-5.2-3.4-8.5s1-6.1 3.4-8.5Z"/></svg>
-          <h3>Knows what is happening</h3>
-          <p>Weather, stocks, exchange rates, news and encyclopedia answers arrive instantly. For bigger questions, a deep research mode reads many sources and lists them.</p>
-        </article>
-        <article class="feat reveal">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V9l6-4v16M10 21V11l10 3v7M2 21h20"/></svg>
-          <h3>Ready for a small team</h3>
-          <p>Optional company mode: separate companies, people with roles and a PIN, a lock button and a journal of who changed what. Profiles for business, learning, coding or everyday life.</p>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="privacy" aria-labelledby="privacy-title">
-    <div class="wrap">
-      <div class="section-head reveal">
-        <p class="eyebrow">Privacy</p>
-        <h2 id="privacy-title">By default, nothing leaves your computer.</h2>
-        <p>Vaelon thinks with a local model. A cloud model is a choice you make yourself, with your own key, and the app tells you plainly when text leaves the computer.</p>
-      </div>
-      <div class="split">
-        <div class="col reveal">
-          <h3>Stays on your computer</h3>
-          <p>Everything, unless you decide otherwise.</p>
-          <ul>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Conversations and what Vaelon learns about you</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Calendar, bills, invoices, budget and deals</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Contacts and your keys</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>The model and the voices, when you run them locally</li>
-          </ul>
-        </div>
-        <div class="col out reveal">
-          <h3>Leaves only if you choose</h3>
-          <p>Each one happens only when you use it.</p>
-          <ul>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 12h10"/></svg>A cloud model you pick, with your own key</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 12h10"/></svg>A cloud voice</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 12h10"/></svg>Web searches</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 12h10"/></svg>Messages you ask it to send</li>
-          </ul>
-        </div>
-      </div>
-      <p class="note-row reveal"><span><b>No account.</b> No telemetry.</span><span>Your data is stored encrypted with AES-256-GCM, with the key protected by your system's key store.</span></p>
-    </div>
-  </section>
-
-  <section class="section" id="safety" aria-labelledby="safety-title">
-    <div class="wrap safety">
-      <div class="reveal">
-        <p class="eyebrow">Safety</p>
-        <h2 id="safety-title" style="margin-top:12px;font-size:clamp(28px,4vw,42px);line-height:1.15">The model can ask. Only you can say yes.</h2>
-        <p style="margin-top:14px;color:var(--text-2);font-size:17.5px;max-width:56ch">Before Vaelon deletes, sends or runs anything, it stops and shows you exactly what it wants to do. The model cannot press Allow for you.</p>
-        <ul class="rules">
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Text from a web page or a file can never approve anything.</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>After it reads outside content, sending your data anywhere asks first.</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>The approval card shows the whole action, hidden characters removed.</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Reviewed and attacked on purpose in several rounds by AI agents; most of what they found was fixed and is kept closed by automated tests. This is not an independent audit.</li>
-        </ul>
-      </div>
-      <div class="reveal">
-        <div class="card" role="group" aria-labelledby="card-title">
-          <div class="card-top">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.3 2.9 8 7 9.5 4.1-1.5 7-5.2 7-9.5V6Z"/></svg>
-            <span id="card-title" style="margin:0;color:inherit;font-size:14px;font-weight:600">Authorisation required</span>
-            <span id="card-state">Example</span>
-          </div>
-          <pre>PERMANENTLY DELETE Documents/report.pdf</pre>
-          <p class="why">Vaelon: this cannot be undone.</p>
-          <div class="card-actions">
-            <button class="deny" type="button" data-choice="deny">Deny</button>
-            <button class="allow" type="button" data-choice="allow">Allow</button>
-          </div>
-          <p class="card-note" aria-live="polite">Waiting for you.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="how" aria-labelledby="how-title">
-    <div class="wrap">
-      <div class="section-head reveal">
-        <p class="eyebrow">Getting started</p>
-        <h2 id="how-title">From download to first answer.</h2>
-      </div>
-      <ol class="steps">
-        <li class="reveal"><h3>Install</h3><p>Run the installer on Windows, or drag Vaelon from the disk image into Applications on a Mac. The first launch asks once, because the app is not paid-signed (Windows: More info, Run anyway; Mac: System Settings, Privacy &amp; Security, Open Anyway). Your data stays in your user folder, separate from the app.</p></li>
-        <li class="reveal"><h3>Choose where it thinks</h3><p>On your computer with the free Ollama app and a local model (about 2.5 GB; the setup has a button that opens its download page), or with a fast cloud model and your own key. You can switch any time.</p></li>
-        <li class="reveal"><h3>Ask</h3><p>Type or talk, attach a file, give it a task. The help page explains every part in plain words.</p></li>
-      </ol>
-    </div>
-  </section>
-
-  <section class="section" id="faq" aria-labelledby="faq-title">
-    <div class="wrap">
-      <div class="section-head reveal">
-        <p class="eyebrow">FAQ</p>
-        <h2 id="faq-title">Questions, answered plainly.</h2>
-      </div>
-      <div class="faq reveal">
-        <details><summary>Is it free?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-          <div class="answer"><p>Yes. Vaelon is free software under the GNU GPL v3 or later. No account, no subscription. If you pick a cloud model or voice, you use your own key with that provider.</p></div></details>
-        <details><summary>Does my data leave my computer?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-          <div class="answer"><p>Not by default. With a local model everything runs on your computer. Text leaves only when you choose it: a cloud model, a cloud voice, a web search or a message you ask Vaelon to send.</p></div></details>
-        <details><summary>Does it work on a Mac?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-          <div class="answer"><p>Yes, on Macs with Apple silicon (M1 or newer) and macOS 14 or newer. Intel Macs are not supported yet.</p><p>The app is not notarised by Apple (that needs a paid account), so the first time you open it macOS refuses: open System Settings, Privacy &amp; Security, scroll down and click Open Anyway. After that it opens normally.</p></div></details>
-        <details><summary>What else do I need?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-          <div class="answer"><p>A model to think with. Either the free Ollama app with a local model (private, nothing leaves your computer; the first-run setup has a button that opens Ollama's download page), or a key from a cloud provider such as Groq or Google Gemini, which both have free plans.</p><p>Without a model Vaelon still answers simple things at once, like the time, the weather, prices, your calendar and your bills.</p></div></details>
-        <details><summary>Which computer do I need?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-          <div class="answer"><p>A normal laptop or desktop: Windows 10 or 11 (64-bit), or a Mac with Apple silicon. The app takes a few hundred MB at most (about 130 MB on Windows); a local model needs about 2.5 GB more, and 8 GB of memory is comfortable.</p><p>A local model is slower on a weak processor (Apple silicon runs it well); a free cloud key makes any computer fast.</p></div></details>
-        <details><summary>Which languages does it speak?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-          <div class="answer"><p>The screens come in English, Bulgarian and German (Settings, Look and sound, Interface language). Vaelon answers in the language you write in.</p></div></details>
-        <details><summary>Can it pay bills?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-          <div class="answer"><p>No. It keeps track of bills, invoices and your budget and reminds you. Paying stays with you and your bank.</p></div></details>
-        <details><summary>Is it open source?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-          <div class="answer"><p>Yes, under GPL-3.0-or-later. The whole source is on GitHub: <a href="https://github.com/Nokk1251/vaelon" rel="noopener" target="_blank">github.com/Nokk1251/vaelon</a>.</p></div></details>
-      </div>
-    </div>
-  </section>
-
-  <section class="section download" id="download" aria-labelledby="download-title">
-    <div class="wrap">
-      <p class="eyebrow reveal">Download</p>
-      <h2 id="download-title" class="reveal">Get Vaelon</h2>
-      <p class="lead reveal">Version 0.20.0. Both versions are free.</p>
-      <div class="platforms reveal" style="width:100%;max-width:860px;margin-top:18px;text-align:left">
-        <div class="platform">
-          <h3><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.2 10.2 4v7.3H3zM11.2 3.9 21 2.5v8.8h-9.8zM3 12.6h7.2v7.4L3 18.8zM11.2 12.6H21v8.9l-9.8-1.4z"/></svg>Windows</h3>
-          <dl><dt>System</dt><dd>Windows 10 or 11, 64-bit</dd><dt>Download</dt><dd>Installer, about 43 MB</dd></dl>
-          <a class="btn btn-primary" href="https://github.com/Nokk1251/vaelon/releases/download/v0.20.0/Vaelon-Setup-0.20.0.exe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>Download for Windows</a>
-        </div>
-        <div class="platform">
-          <h3><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.9-.9-3.1-.8c-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.4-1-2.4-3.7zM14.2 5.6c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3z"/></svg>macOS</h3>
-          <dl><dt>System</dt><dd>macOS 14 or newer, Apple silicon (M1 or newer)</dd><dt>Download</dt><dd>Disk image (.dmg), about 71 MB</dd></dl>
-          <a class="btn btn-primary" href="https://github.com/Nokk1251/vaelon/releases/download/v0.20.0/Vaelon-0.20.0.dmg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>Download for Mac</a>
-        </div>
-      </div>
-      <p class="lead reveal" style="margin-top:10px">First launch: Windows may say "Windows protected your PC" (More info, Run anyway); a Mac asks once in System Settings, Privacy &amp; Security (Open Anyway). Checksums, the portable Windows version and every release: <a href="https://github.com/Nokk1251/vaelon/releases" rel="noopener" target="_blank">the release page</a>.</p>
-    </div>
-  </section>
-</main>
-
-<footer class="site-footer">
-  <div class="wrap">
-    <span class="brand"><svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22"><circle cx="5" cy="6" r="1.6" fill="#ff9a4d"/><circle cx="8" cy="11" r="1.9" fill="#ff8a3d"/><circle cx="12" cy="18.5" r="2.6" fill="#ff6a24"/><circle cx="16" cy="11" r="1.9" fill="#ff8a3d"/><circle cx="19" cy="6" r="1.6" fill="#ff9a4d"/></svg>Vaelon</span>
-    <span>Originally created by <a href="https://github.com/Nokk1251" rel="noopener" target="_blank">Nokk_7</a></span>
-    <span class="grow"></span>
-    <span>Free software under the GNU GPL v3 or later</span>
-    <span>No cookies. No tracking.</span>
+<section class="hero" id="top" data-river=".02,1.04 .55,1.2 1.3,.72 .80,-.18 .15 1">
+  <div class="in">
+    <div class="word" data-shape="word" role="img" aria-label="VAELON"><noscript><img src="wordmark.webp" alt=""></noscript></div>
+    <h1 data-quiet>Your private AI, on your own computer. <em>On&nbsp;your&nbsp;side.</em></h1>
+    <p class="say" data-quiet>It knows your day, writes your documents and remembers what matters, without sending your life to a cloud.</p>
+    <a class="btn" href="#download">Download Vaelon</a>
+    <p class="fine" data-quiet>Free and open source, for Windows and Mac.</p>
   </div>
-</footer>
+</section>
 
+<section class="home" id="does" data-river="-.35,.3 .25,1.2 .75,1.15 1.35,.2 .15 .9">
+  <div class="in">
+    <div class="rise"><figure class="screen glass" data-shape="halo">
+      <picture><source media="(max-width: 860px)" srcset="day-home-s.webp" width="780" height="1540"><img src="day-home.webp" width="1984" height="864" alt="The Home screen: good morning, a box to ask Vaelon anything, today's dentist appointment, tomorrow's dinner, two bills due this week and the budget that is left"></picture>
+    </figure></div>
+    <div class="under">
+      <h2 data-quiet>Your whole day, on&nbsp;one page.</h2>
+      <div data-quiet><p class="say">Appointments, birthdays and bills. Ask for the rest by typing or by voice.</p><p class="fine">The real Home screen, with demo data.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="scene letter" data-river="-.4,1.15 .6,1.02 .95,.55 1.2,-.25 .12 .8">
+  <div class="in duo">
+    <div>
+      <h2 data-quiet>The letter you keep putting off.</h2>
+      <p class="say" data-quiet>Say what it is about. You get a finished Word, PDF, Excel or PowerPoint file.</p>
+      <p class="said" data-quiet>Write to my landlord: the kitchen tap drips, please send someone this week.</p>
+    </div>
+    <figure><div class="sheet" data-shape="sheet"><div class="ltr" id="ltr" data-quiet>
+      <p>Dear Ms Novak,</p><p>The tap in our kitchen is dripping. Could you please send someone to repair it this week?</p><p>Kind regards,<br>Alex</p><p class="mark">Created with Vaelon, an AI assistant. Illustration.</p>
+    </div></div></figure>
+  </div>
+</section>
+
+<section class="scene bills" data-river="-.3,-.1 .1,.45 .35,1.1 1.35,.95 .13 .8">
+  <div class="in duo">
+    <div>
+      <div class="house" data-shape="house"></div>
+      <h2 data-quiet>The bills, before they are late.</h2>
+      <p class="say" data-quiet>See what is due and when. Vaelon keeps track. It never pays and never connects to your bank.</p>
+      <p class="fine" data-quiet>The real Paying page, with demo data.</p>
+    </div>
+    <div class="rise"><figure class="screen glass">
+      <picture><source media="(max-width: 860px)" srcset="day-bills-s.webp" width="780" height="1228"><img src="day-bills.webp" width="1344" height="1005" loading="lazy" alt="The Paying page: five household bills with amounts in euro and due dates, and tabs for the budget, paid bills and receipts"></picture>
+    </figure></div>
+  </div>
+</section>
+
+<section class="scene mid" id="privacy" data-river="-.4,.62 .2,1.12 .8,1.12 1.4,.62 .10 .65">
+  <div class="in">
+    <div class="laptop" data-shape="laptop"></div>
+    <h2 data-quiet>By default, nothing leaves your computer.</h2>
+    <p class="say" data-quiet>Vaelon thinks with a local model, and tells you plainly when text would leave.</p>
+    <div class="two">
+      <div data-quiet><h3>Stays with you</h3><ul><li>Conversations and memories</li><li>Calendar, bills and contacts</li><li>Your keys</li></ul></div>
+      <div data-quiet><h3>Leaves only if you choose</h3><ul><li>A cloud model or voice</li><li>Web searches</li><li>Messages you ask it to send</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="scene safe" id="safety" data-river="-.35,.85 .5,1.15 .95,.9 1.3,-.05 .12 .75">
+  <div class="in duo">
+    <div>
+      <h2 data-quiet>It can ask. Only you can say&nbsp;yes.</h2>
+      <p class="say" data-quiet>Before Vaelon deletes, sends or runs anything, it shows you exactly what, and waits.</p>
+      <p class="fine" data-quiet>Attacked on purpose by AI agents in several rounds; most of what they found was fixed. This is not an independent audit.</p>
+    </div>
+    <div class="shield" data-shape="shield">
+      <div class="card" role="group" aria-labelledby="card-title">
+        <span>Example</span><b id="card-title">Authorisation required</b>
+        <pre>PERMANENTLY DELETE Documents/report.pdf</pre>
+        <div class="acts"><button type="button" data-say="no">Deny</button><button type="button" class="yes" data-say="yes">Allow</button></div>
+        <p id="card-note" aria-live="polite">Waiting for you.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="scene facts" data-river=".55,1.5 .95,1.0 1.02,.5 1.3,-.3 .09 .75">
+  <div class="in">
+    <h2 data-quiet>Good to know.</h2>
+    <dl data-quiet>
+      <div><dt>Price</dt><dd>Free, under the GNU GPL v3 or later. No account, no telemetry.</dd></div>
+      <div><dt>Computer</dt><dd>Windows 10 or 11 (64-bit), or a Mac with Apple silicon and macOS 14 or newer.</dd></div>
+      <div><dt>Thinking</dt><dd>With the free Ollama app and a local model (about 2.5 GB, 8 GB of memory is comfortable), or in a cloud with your own key.</dd></div>
+      <div><dt>Languages</dt><dd>Screens in English, Bulgarian and German. It answers in the language you write in.</dd></div>
+      <div><dt>Business</dt><dd>Optional: quotes, invoices, payment reminders and cash flow.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="scene mid get" data-river="-.4,.85 .25,1.2 .75,1.15 1.35,.45 .15 1.1">
+  <div class="in">
+    <div class="vee" id="download" data-shape="v"><noscript><img src="logo-v.webp" alt=""></noscript></div>
+    <h2 data-quiet>Bring it home.</h2>
+    <p class="say" data-quiet>Version 0.20.0, free.</p>
+    <div class="sys">
+      <div><a class="btn" href="https://github.com/Nokk1251/vaelon/releases/download/v0.20.0/Vaelon-Setup-0.20.0.exe">Download for Windows</a><p data-quiet>Windows 10 or 11, about 44 MB</p></div>
+      <div><a class="btn" href="https://github.com/Nokk1251/vaelon/releases/download/v0.20.0/Vaelon-0.20.0.dmg">Download for Mac</a><p data-quiet>Apple silicon, macOS 14+, about 73 MB</p></div>
+    </div>
+    <p class="fine" data-quiet>The app is not paid-signed, so the first launch asks once. Windows: More info, Run anyway. Mac: System Settings, Privacy &amp; Security, Open Anyway. <a href="https://github.com/Nokk1251/vaelon/releases" rel="noopener" target="_blank">Checksums and all releases</a></p>
+  </div>
+</section>
+</main>
+<footer><div class="in"><span data-quiet>Originally created by <a href="https://github.com/Nokk1251" rel="noopener" target="_blank">Nokk_7</a></span><span data-quiet>No cookies. No tracking.</span><a class="src" data-quiet href="https://github.com/Nokk1251/vaelon" rel="noopener" target="_blank">Source code</a></div></footer>
+<button id="pause" type="button" aria-pressed="false" aria-label="Pause the moving embers" title="Pause the moving embers"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="on" d="M8 6v12M16 6v12"/><path class="off" d="M9 6.5v11l9-5.500z"/></svg></button>
 <script>
 (() => {
   "use strict";
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-  function onMissing(img, cb) { if (img.complete && img.naturalWidth === 0) cb(); else img.addEventListener("error", cb, { once: true }); }
-  document.querySelectorAll('img[data-fallback="wordmark"]').forEach(img => onMissing(img, () => {
-    img.hidden = true; const t = img.nextElementSibling; if (t) t.hidden = false;
+  const $ = (id) => document.getElementById(id), root = document.documentElement, calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
+  let seed = 7; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }, gauss = () => rnd() + rnd() + rnd() + rnd() - 2;
+  let W = root.clientWidth, H = innerHeight; const phone = () => W <= 860;
+
+  let paused = false; const quietNow = () => calm.matches || paused; // no motion: asked for in the system, or with the pause button
+
+  /* ---- the approval card */
+  let burst = 0;
+  document.querySelectorAll("[data-say]").forEach((b) => b.addEventListener("click", () => {
+    const yes = b.dataset.say === "yes"; burst = quietNow() ? 0 : yes ? 1 : -1; wake();
+    $("card-note").textContent = yes ? "Allowed by you. In the app, only now would the file be deleted." : "Denied. Nothing happened, and Vaelon is told so.";
   }));
 
-  /* a swarm of embers: the hero's ambient light, and the orb inside the app preview */
-  function sprite() {
-    const s = document.createElement("canvas"); s.width = s.height = 32;
-    const c = s.getContext("2d"), g = c.createRadialGradient(16, 16, 0, 16, 16, 16);
-    g.addColorStop(0, "rgba(255,214,170,1)"); g.addColorStop(0.25, "rgba(255,140,50,0.8)");
-    g.addColorStop(0.6, "rgba(255,110,25,0.15)"); g.addColorStop(1, "rgba(255,90,20,0)");
-    c.fillStyle = g; c.fillRect(0, 0, 32, 32); return s;
+  /* ---- the letter writes itself once, when it is reached */
+  const ltr = $("ltr");
+  if (!calm.matches && "IntersectionObserver" in window && ltr.getBoundingClientRect().top > innerHeight) {
+    ltr.querySelectorAll("p:not(.mark)").forEach((p) => [...p.childNodes].forEach((n) => {
+      if (n.nodeType !== 3) return; const f = document.createDocumentFragment();
+      n.data.split(/(?<= )/).forEach((w) => { const s = document.createElement("span"); s.className = "w"; s.textContent = w; f.append(s); }); n.replaceWith(f);
+    }));
+    ltr.classList.add("blank");
+    new IntersectionObserver((es, o) => { if (!es.some((e) => e.isIntersecting)) return; o.disconnect(); ltr.querySelectorAll(".w").forEach((s, i) => { s.style.transitionDelay = 300 + i * 55 + "ms"; }); ltr.classList.remove("blank"); }, { threshold: .6 }).observe(ltr);
   }
-  function swarm(canvas, opts) {
-    const ctx = canvas.getContext("2d"), spr = sprite(), rnd = Math.random;
-    const gauss = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
-    const P = Array.from({ length: opts.n }, () => ({ a: rnd() * 6.283, r: opts.ball ? Math.cbrt(rnd()) : 1 + gauss() * 0.16,
-      el: (rnd() - 0.5) * Math.PI, sp: 0.02 + rnd() * 0.04, s: rnd() < 0.03 ? 4 + rnd() * 6 : 0.8 + rnd() * rnd() * 2.6,
-      al: 0.3 + rnd() * 0.6, ph: rnd() * 6.283 }));
-    let w = 0, h = 0, raf = 0, running = false, visible = true;
-    const t0 = performance.now();
-    function size() {
-      const d = Math.min(devicePixelRatio || 1, 1.5);
-      w = canvas.clientWidth; h = canvas.clientHeight;
-      canvas.width = Math.max(1, Math.round(w * d)); canvas.height = Math.max(1, Math.round(h * d));
-      ctx.setTransform(d, 0, 0, d, 0, 0); draw(performance.now());
-    }
-    function draw(now) {
-      if (!w || !h) return;
-      const t = (now - t0) / 1000;
-      ctx.clearRect(0, 0, w, h); ctx.globalCompositeOperation = "lighter";
-      for (const p of P) {
-        let x, y;
-        if (opts.ball) {
-          const a = p.a + t * p.sp * 3, R = Math.min(w, h) * 0.42 * p.r * (1 + 0.04 * Math.sin(t * 1.3 + p.ph));
-          x = w / 2 + Math.cos(a) * Math.cos(p.el) * R; y = h / 2 + Math.sin(p.el) * R * 0.95 + Math.sin(a) * 2;
-        } else {
-          const a = p.a + t * p.sp, RX = Math.max(w * 0.5, 240), RY = Math.max(h * 0.3, 140);
-          const x0 = Math.cos(a) * p.r * RX, y0 = Math.sin(a) * p.r * RY;
-          x = w / 2 + x0 * 0.95 - y0 * 0.31; y = h * 0.42 + x0 * 0.31 + y0 * 0.95;
-        }
-        ctx.globalAlpha = p.al * (0.6 + 0.4 * Math.sin(t * 1.2 + p.ph));
-        const s = p.s * 2.3; ctx.drawImage(spr, x - s, y - s, s * 2, s * 2);
+
+  /* ---- shapes. Drawn once with canvas paths, then sampled into points: x, y, depth, tone + 4 * how much the wind takes it.
+     red = how many points land here, green = tone, blue = wind */
+  const ink = (c, tone, much = 1, wind = 0) => { c.fillStyle = c.strokeStyle = `rgb(${Math.round(much * 255)},${Math.round(tone * 255)},${Math.round(wind * 255)})`; };
+  const poly = (c, ...p) => { c.beginPath(); p.forEach((q) => { c.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 2) c.lineTo(q[i], q[i + 1]); c.closePath(); }); };
+  const line = (c, w, ...p) => { c.lineWidth = w; c.beginPath(); c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.stroke(); };
+  const disc = (c, x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }, box = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
+  const dots = [[185,222,5,0],[837,222,4.9,0],[215,257,6.5,0],[807,257,6.5,0],[245,293,8,0],[777,293,8,0],[286,331,9.1,0],[736,331,9.2,0],[244,331,8.9,0],[778,331,8.9,0],[272,371,10.6,0],[315,371,10.6,0],[708,371,10.7,0],[750,371,10.6,0],[296,413,13.5,0],[343,413,13.4,0],[679,413,13.4,0],[726,413,13.5,1],[323,455,15.7,0],[372,455,15.7,0],[650,455,15.8,0],[700,455,15.7,0],[350,501,18.4,0],[400,501,18.4,0],[622,501,18.3,0],[673,501,18.4,0],[376,546,20.3,0],[431,546,20.4,0],[592,546,20.4,0],[647,546,20.4,0],[403,593,22.3,0],[461,593,22.4,0],[562,593,22.5,0],[620,593,22.3,0],[429,641,23.7,0],[486,641,23.8,0],[537,641,23.8,0],[593,641,23.8,0],[460,692,26.4,0],[563,692,26.4,0],[512,697,21.2,0],[485,741,23.2,0],[538,741,23.3,0],[512,786,24.7,0]].map(([x, y, r, red]) => ({ x: (x - 511) / 345, y: (y - 512) / 345, r: r / 345, red }));
+  const LETTERS = [ // the brand wordmark, traced: width, then outlines
+    [233, [0, 0, 62, 0, 117, 126, 171, 0, 233, 0, 147, 189, 88, 189]],
+    [233, [0, 189, 89, 0, 147, 0, 233, 189, 174, 189, 159, 155, 73, 155, 58, 189], [117, 57, 142, 114, 93, 114]],
+    [160, [0, 0, 158, 0, 158, 41, 52, 41, 52, 70, 154, 70, 154, 111, 52, 111, 52, 142, 160, 142, 160, 189, 0, 189]],
+    [127, [0, 0, 53, 0, 53, 137, 127, 137, 127, 189, 0, 189]],
+    [216],
+    [190, [0, 0, 54, 0, 136, 107, 136, 0, 190, 0, 190, 189, 138, 189, 54, 82, 54, 189, 0, 189]]];
+  const DRAW = {
+    word(c) {
+      const gap = phone() ? 28 : 64, full = LETTERS.reduce((s, l) => s + l[0], 5 * gap), k = 2 / full; let x = 0;
+      for (const [w, ...p] of LETTERS) {
+        c.save(); c.translate(-1 + x * k, -94.5 * k); c.scale(k, k); const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, "rgb(255,120,0)"); g.addColorStop(.52, "rgb(255,120,0)"); g.addColorStop(.66, "rgb(255,120,70)"); g.addColorStop(.86, "rgb(235,130,190)"); g.addColorStop(1, "rgb(190,140,255)"); c.fillStyle = g;
+        if (p.length) poly(c, ...p); else { c.beginPath(); c.ellipse(108, 94.5, 108, 98, 0, 0, 7); c.ellipse(108, 94.5, 54, 52, 0, 0, 7); } c.fill("evenodd"); c.restore(); x += w + gap;
       }
-      ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+    },
+    sheet(c) { ink(c, .15, .055); poly(c, [-.74, -.95, .36, -.95, .74, -.57, .74, .95, -.74, .95]); c.fill(); ink(c, .5, 1, .1); c.lineWidth = .02; c.stroke(); ink(c, .8, .8, .25); line(c, .02, .74, -.5, .74, .9);
+      ink(c, .7, .6); poly(c, [.36, -.95, .36, -.57, .74, -.57]); c.fill(); ink(c, 1); line(c, .035, -.52, -.74, -.1, -.74); },
+    house(c) { ink(c, .12, .2); poly(c, [-.72, -.08, 0, -.72, .72, -.08, .72, .82, -.72, .82]); c.fill();
+      ink(c, .4); line(c, .035, -.72, -.02, -.72, .82, .72, .82, .72, -.02); ink(c, .6); line(c, .06, -.98, .12, 0, -.78, .98, .12); ink(c, .4); line(c, .09, .52, -.42, .52, -.74); ink(c, .5, 1, 1); c.fillRect(.47, -.84, .1, .06);
+      ink(c, 1); c.fillRect(-.48, .08, .4, .36); ink(c, 0, 0); line(c, .03, -.28, .08, -.28, .44); line(c, .03, -.48, .26, -.08, .26); ink(c, .55, .7); c.fillRect(.14, .22, .34, .6); ink(c, 1); disc(c, .4, .54, .03); },
+    laptop(c) { ink(c, .08, .05); box(c, -.98, -.78, 1.96, 1.28, .07); c.fill(); ink(c, .4, .8); c.lineWidth = .024; c.stroke(); ink(c, .5, .5); poly(c, [-1.04, .56, 1.04, .56, 1.26, .7, -1.26, .7]); c.fill();
+      for (const d of dots) { ink(c, clamp(.55 + d.y * .5)); disc(c, d.x * .6, d.y * .6 - .14, d.r * .54); } },
+    shield(c) { c.beginPath(); c.moveTo(0, -1); c.bezierCurveTo(.3, -.8, .6, -.72, .9, -.7); c.bezierCurveTo(.95, .15, .68, .72, 0, 1); c.bezierCurveTo(-.68, .72, -.95, .15, -.9, -.7); c.bezierCurveTo(-.6, -.72, -.3, -.8, 0, -1); c.closePath(); ink(c, .12, .14); c.fill(); ink(c, .6); c.lineWidth = .035; c.stroke(); c.save(); c.scale(.9, .9); ink(c, .3, .5); c.lineWidth = .014; c.stroke(); c.restore(); },
+  };
+  const WIND = { word: [1, -.05], sheet: [1, -.25], house: [.35, -1], halo: [.2, -1], v: [.1, -1], laptop: [0, 0], shield: [0, 0] };
+  function points(name, n, ratio = 1) {
+    const out = new Float32Array(n * 4);
+    if (name === "halo") { // a line of embers round a window, ratio = width / height
+      const a = ratio / (ratio + 1);
+      for (let i = 0; i < n; i++) { const flat = rnd() < a, u = rnd() * 2 - 1, side = rnd() < .5 ? -1 : 1, far = rnd() ** 3 * .2, w = rnd() * 6.2832, top = flat && side < 0;
+        out.set([(flat ? u * .98 : side) + Math.cos(w) * far, (flat ? side : u * .97) + Math.sin(w) * far * ratio, 0, .3 + rnd() * .5 + 4 * Math.round(top ? rnd() * 9 : 0)], i * 4); }
+      return out;
     }
-    function loop(now) { draw(now); raf = requestAnimationFrame(loop); }
-    function update() {
-      const go = visible && !document.hidden && !reduce.matches;
-      if (go && !running) { running = true; raf = requestAnimationFrame(loop); }
-      else if (!go && running) { running = false; cancelAnimationFrame(raf); }
+    if (name === "v") {
+      const sum = dots.reduce((s, d) => s + d.r ** 1.5, 0), bag = dots.map((d) => d.r ** 1.5 / sum);
+      for (let i = 0; i < n; i++) { let k = 0, r = rnd(); while (k < bag.length - 1 && r > bag[k]) r -= bag[k++]; const d = dots[k], a = rnd() * 6.2832, q = Math.sqrt(rnd()) * d.r;
+        out.set([d.x + Math.cos(a) * q, d.y + Math.sin(a) * q + .02, gauss() * d.r, (d.red ? 2 : clamp(.38 + d.y * .75)) + 4 * (rnd() < .06 ? Math.round(rnd() * 14) : 0)], i * 4); }
+      return out;
     }
-    addEventListener("resize", size); document.addEventListener("visibilitychange", update);
-    new IntersectionObserver(es => { visible = es[0].isIntersecting; update(); }).observe(canvas);
-    size(); update();
+    const wide = name === "word" ? 1400 : 560, high = name === "word" ? 260 : 560, span = name === "word" ? 2.02 : 2.7, cv = document.createElement("canvas"); cv.width = wide; cv.height = high; const c = cv.getContext("2d", { willReadFrequently: true });
+    c.setTransform(wide / span, 0, 0, wide / span, wide / 2, high / 2); c.lineCap = c.lineJoin = "round"; DRAW[name](c);
+    const px = c.getImageData(0, 0, wide, high).data, at = []; let sum = 0;
+    for (let i = 0; i < wide * high; i++) { const w = px[i * 4] * px[i * 4 + 3] / 65025; if (w > .02) { sum += w; at.push([i, sum]); } }
+    for (let i = 0; i < n; i++) { const r = (i + rnd()) / n * sum; let a = 0, b = at.length - 1; while (a < b) { const m = (a + b) >> 1; if (at[m][1] < r) a = m + 1; else b = m; }
+      const k = at[a][0], wind = px[k * 4 + 2] / 255, go = rnd() < wind ? .25 + .75 * rnd() * wind : 0;
+      out.set([((k % wide + rnd()) - wide / 2) * span / wide, ((Math.floor(k / wide) + rnd()) - high / 2) * span / wide, gauss() * (name === "word" ? .012 : .05), Math.min(1, px[k * 4 + 1] / 255) + 4 * Math.round(go * 15)], i * 4); }
+    for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); for (let q = 0; q < 4; q++) { const t = out[i * 4 + q]; out[i * 4 + q] = out[j * 4 + q]; out[j * 4 + q] = t; } } // mixed, so neighbours do not fly together
+    return out;
   }
-  const small = innerWidth < 700;
-  swarm(document.querySelector(".hero-canvas"), { n: small ? 260 : 520 });
 
-  /* menu on phones */
-  const toggle = document.querySelector(".nav-toggle"), nav = document.getElementById("site-nav");
-  const setMenu = open => { toggle.setAttribute("aria-expanded", String(open)); nav.dataset.open = String(open); toggle.textContent = open ? "Close" : "Menu"; };
-  toggle.addEventListener("click", () => setMenu(nav.dataset.open !== "true"));
-  nav.addEventListener("click", e => { if (e.target.closest("a")) setMenu(false); });
-  addEventListener("keydown", e => { if (e.key === "Escape" && nav.dataset.open === "true") { setMenu(false); toggle.focus(); } });
-
-  /* header highlight + gentle reveal of what is below the first screen */
-  const links = new Map([...nav.querySelectorAll("a")].map(a => [a.getAttribute("href").slice(1), a]));
-  const sections = [...document.querySelectorAll("main > section[id]")];
-  let pending = [];
-  if (!reduce.matches) document.querySelectorAll(".reveal").forEach(el => {
-    if (el.getBoundingClientRect().top > innerHeight) { el.classList.add("pre"); pending.push(el); }
-  });
-  let ticking = false;
-  function onScroll() {
-    ticking = false;
-    let cur = null;
-    for (const s of sections) if (s.getBoundingClientRect().top <= innerHeight * 0.4) cur = s.id;
-    if (cur === "how") cur = "safety";
-    links.forEach((a, id) => id === cur ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"));
-    pending = pending.filter(el => { if (el.getBoundingClientRect().top < innerHeight * 0.94) { el.classList.remove("pre"); return false; } return true; });
+  /* ---- where things are on the page */
+  const figs = [...document.querySelectorAll("[data-shape]")].map((el) => ({ el, shape: el.dataset.shape, wind: WIND[el.dataset.shape] }));
+  const quiet = [...document.querySelectorAll("[data-quiet]")].map((el) => ({ el })), screens = [...document.querySelectorAll(".screen")].map((el) => ({ el, r: -1 }));
+  const rivers = [...document.querySelectorAll("[data-river]")].map((el) => ({ el, v: el.dataset.river.split(/[ ,]/).map(Number) }));
+  function measure() {
+    W = root.clientWidth; H = innerHeight;
+    for (const s of screens) s.el.style.setProperty("--r", 0);
+    for (const o of [...figs, ...quiet, ...rivers, ...screens]) { const r = o.el.getBoundingClientRect(); o.x = r.left; o.y = r.top + scrollY; o.w = r.width; o.h = r.height; }
+    for (const s of screens) s.r = -1;
   }
-  addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
-  onScroll();
+  const UNIT = { word: .5, sheet: .5, house: .47, laptop: .4, shield: .5, v: .46 };
+  function seat(f) { const s = f.shape === "halo" ? [f.w / 2, f.h / 2] : f.shape === "sheet" ? [f.h * .5, f.h * .5] : f.shape === "shield" ? [f.w * .5, f.w * (phone() ? .62 : .53)] : [f.w * UNIT[f.shape], f.w * UNIT[f.shape]]; return [f.x + f.w / 2, f.y + f.h / 2 - scrollY, ...s]; }
+  function stepNow() { let s = 0; figs.forEach((f, i) => { if (i) s += clamp((H * 1.16 - (f.y + Math.min(f.h, H) / 2 - scrollY)) / (H * .56)); }); return s; }
+  function riverNow() {
+    const y = scrollY + H * .5; let v = rivers[0].v;
+    for (let i = 1; i < rivers.length; i++) { const k = smooth(rivers[i].y - H * .35, rivers[i].y + H * .3, y); if (k > 0) v = v.map((a, n) => mix(a, rivers[i].v[n], k)); } return v;
+  }
+  function raise() { for (const s of screens) { const r = quietNow() ? 0 : 1 - smooth(-.05, .62, (scrollY + H - s.y) / Math.min(H, s.h + 200)); if (Math.abs(r - s.r) > .002) { s.r = r; s.el.style.setProperty("--r", r.toFixed(3)); } } }
 
-  /* the screens of the app: tabs when scripts run, a plain stack of pictures without them */
-  const shotTabs = document.getElementById("shot-tabs"), shots = document.getElementById("shots");
-  if (shotTabs && shots) {
-    const figs = [...shots.querySelectorAll("figure")];
-    const pick = (n, focus) => {
-      figs.forEach((f, i) => { f.hidden = i !== n; });
-      [...shotTabs.children].forEach((b, i) => { b.setAttribute("aria-selected", String(i === n)); b.tabIndex = i === n ? 0 : -1; if (focus && i === n) b.focus(); });
+  /* ---- the still page: the same figures as plain dots */
+  function still() {
+    root.classList.remove("gl"); root.classList.add("still");
+    for (const f of figs) {
+      if (f.shape === "halo") continue;
+      if (f.shape === "word") { if (!f.el.querySelector(":scope > img")) { const im = new Image(); im.alt = ""; im.src = "wordmark.webp"; f.el.prepend(im); } continue; }
+      let cv = f.el.querySelector(":scope > canvas"); if (!cv) { cv = document.createElement("canvas"); cv.setAttribute("aria-hidden", "true"); f.el.prepend(cv); }
+      const w = f.w, h = f.h, d = Math.min(devicePixelRatio || 1, 2), s = seat(f); cv.width = w * d; cv.height = h * d; const c = cv.getContext("2d"), pt = points(f.shape, 30000); c.scale(d, d);
+      for (let i = 0; i < pt.length; i += 4) { const wd = Math.floor(pt[i + 3] / 4) / 15, t = pt[i + 3] % 4, far = wd ? rnd() ** 2 * wd * .12 : 0; c.fillStyle = t > 1.5 ? "#ff3a44" : `rgb(255,${Math.round(105 + 85 * t)},${Math.round(25 + 60 * t)})`; c.globalAlpha = .5 + .4 * Math.min(t, 1); c.fillRect(w / 2 + (pt[i] + far * f.wind[0]) * s[2], h / 2 + (pt[i + 1] + far * f.wind[1]) * s[3], 1.6, 1.6); }
+    }
+  }
+
+  /* ---- WebGL2 */
+  const cv = $("embers"), HEAD = "#version 300 es\nprecision highp float;\n";
+  const QUIET = `uniform vec4 uQ[8]; uniform float uHush;
+float hush(vec2 q) { float k = 1.; for (int i = 0; i < 8; i++) { if (uQ[i].z <= 0.) continue; vec2 d = abs(q - uQ[i].xy) - uQ[i].zw; k *= mix(uHush, 1., smoothstep(0., 46., length(max(d, 0.)))); } return k; }`;
+  const HEAT = `vec3 heat(float t) { return t > 1.5 ? vec3(1., .10, .13) : mix(mix(vec3(.86, .16, .02), vec3(1., .36, .055), clamp(t * 2., 0., 1.)), vec3(1., .66, .24), clamp(t * 2. - 1., 0., 1.)); }`;
+  const SH = {
+    quad: HEAD + "out vec2 uv; void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); uv = p; gl_Position = vec4(p * 2. - 1., 0., 1.); }",
+    flock: HEAD + `
+layout(location=0) in vec4 a; layout(location=1) in vec4 s0; layout(location=2) in vec4 s1; layout(location=3) in vec4 st; out vec4 vC; out vec4 vS;
+uniform vec2 uRes, uPtr, uPv, uW0, uW1; uniform vec4 uA, uB; uniform float uT, uDt, uDpr, uK, uIn, uBurst, uTurn0, uTurn1, uLum0, uLum1, uSz0, uSz1;
+${QUIET}${HEAT}
+vec2 place(vec4 s, vec4 at, vec2 wind, float turn, out float air) {
+  float take = floor(s.w * .25) / 15., life = fract(uT * (.05 + .11 * a.w) + a.x * 7.); air = take > 0. ? life : 0.;
+  vec3 p = s.xyz; float go = life * life * take;
+  p.xy += go * (wind * .20 + .055 * vec2(sin(a.y * 40. + uT * .7), cos(a.z * 40. + life * 5.)));
+  p.xy += .0022 * sin(uT * vec2(1.1, 1.3) * (.5 + a.z) + a.wz * 40.);
+  float b = max(uBurst, 0.) * (.12 + a.z * a.z * 1.1) - max(-uBurst, 0.) * .07 * a.z; p *= 1. + b * step(.95, uK);
+  float c = cos(turn), n = sin(turn); p.xz = mat2(c, n, -n, c) * p.xz;
+  return at.xy + p.xy * at.zw / (1. + .25 * p.z);
+}
+void main() {
+  float e = smoothstep(a.x * .5, a.x * .5 + .5, uK), fly = sin(e * 3.1416), f0, f1, span = min(uRes.x, 1400.);
+  vec2 q0 = place(s0, uA, uW0, uTurn0, f0), q1 = place(s1, uB, uW1, uTurn1, f1), q = mix(q0, q1, e); float air = mix(f0, f1, step(.5, e));
+  vec2 way = q1 - q0;                                                                        // between two figures: a loose braid, not a straight line
+  q += fly * (vec2(-way.y, way.x) * (.42 * (a.w - .35)) + span * .06 * vec2(sin(a.z * 19. + e * 5. + uT * .4), cos(a.y * 17. + e * 4. - uT * .3)));
+  float o = 1. - smoothstep(a.x * .55, a.x * .55 + .45, uIn);                                 // the first seconds: the wind blows the embers in from the right
+  q += o * o * vec2(uRes.x * (.55 + .8 * a.y), uRes.y * (.55 * sin(a.z * 6.28) + .25 * sin(o * 5. + a.w * 6.)));
+  vec2 off = st.xy, v = st.zw, d = q + off - uPtr; float near = exp(-dot(d, d) / 9800.);
+  v += (normalize(d + .01) * near * (500. + 1500. * a.z) + uPv * near * (1.2 + 2.6 * a.y) + vec2(-d.y, d.x) * near * 7. * (a.w - .5) - off * (7. + 9. * a.w) - v * 4.2) * uDt;
+  off += v * uDt; vS = vec4(off, v); q += off;
+  gl_Position = vec4(q.x / uRes.x * 2. - 1., 1. - q.y / uRes.y * 2., 0., 1.);
+  float tone = mod(e < .5 ? s0.w : s1.w, 4.), big = step(.988, a.z), hot = min(length(off) / 70., 1.);
+  gl_PointSize = max(1.05, mix(uSz0, uSz1, e) * (mix(.8, 1.35, a.w) + big * .9 + step(.001, air) * .5 * a.y + fly * .5)) * uDpr;
+  float sweep = pow(.5 + .5 * sin(q.x / uRes.x * 6. - q.y * .005 - uT * .55), 6.), wave = .82 + .9 * sweep;
+  float lum = mix(uLum0, uLum1, e) * mix(.55, 1., min(tone, 1.)) * wave * (.65 + .7 * a.w) * (1. + big * .8 + hot * .9) * (1. - .75 * fly) * (1. - air * air) * (1. - .45 * o);
+  vC = vec4(heat(tone > 1.5 ? tone : min(tone + hot * .3 + sweep * .35, 1.)) * lum * hush(q), 0.);
+}`,
+    river: HEAD + `
+layout(location=0) in vec4 a; out vec4 vC; uniform vec2 uRes, uP[4]; uniform float uT, uDpr, uWide, uLum, uIn, uSmall;
+${QUIET}${HEAT}
+float r1(float n) { return fract(sin(n * 91.345) * 47453.5453); }
+void main() {
+  float id = float(gl_VertexID), b1 = r1(id + .5), t = fract(a.x + uT * (.006 + .013 * a.y)), k = 1. - t;
+  vec2 p = k*k*k*uP[0] + 3.*k*k*t*uP[1] + 3.*k*t*t*uP[2] + t*t*t*uP[3], g = 3.*k*k*(uP[1]-uP[0]) + 6.*k*t*(uP[2]-uP[1]) + 3.*t*t*(uP[3]-uP[2]);
+  p *= uRes; vec2 dir = normalize(g * uRes), nor = vec2(-dir.y, dir.x); float big = max(uRes.y, uRes.x * .6);
+  float strand = floor(a.z * 30.), h = r1(strand + 3.), dust = step(.74, a.w);
+  float lane = (h - .5) * 1.25 + .26 * sin(t * (5. + h * 6.) + h * 40. + uT * .10) + .16 * sin(t * 17. + h * 90. - uT * .17);
+  float fray = (r1(id + 7.) + r1(id + 11.) + r1(id + 13.) - 1.5) * mix(.035 + .10 * h, 1.6, dust);
+  float across = lane + fray, swell = .45 + .85 * sin(3.1416 * clamp(t * 1.05, 0., 1.));
+  float depth = sin(across * 2.2 + t * 5. + h * 3.); p += nor * across * uWide * big * swell;
+  float bokeh = step(.9955 , b1), near = bokeh * (.4 + .6 * r1(id + 2.)); p += bokeh * (vec2(r1(id + 21.), r1(id + 22.)) - .5) * big * .34;
+  p.y -= (1. - uIn) * 90. * a.y; 
+  gl_Position = vec4(p.x / uRes.x * 2. - 1., 1. - p.y / uRes.y * 2., 0., 1.);
+  gl_PointSize = (mix(1., 2.1, a.y * a.y) * (1. + .35 * depth) + near * near * mix(46., 24., uSmall)) * uDpr;
+  float core = exp(-across * across * 1.5), tw = .7 + .3 * sin(uT * (.6 + 2. * a.y) + id), tone = clamp(core * .95 - .1 + .25 * a.y, 0., 1.);
+  float lum = 1.35 * (.45 + 1.1 * h * h + .5 * step(.8, h)) * uLum * uIn * (.12 + 1.9 * core * core) * (.62 + .38 * depth) * tw * smoothstep(0., .1, t) * smoothstep(1., .9, t) * mix(1., .75, dust);
+  lum = mix(lum, uLum * uIn * .045 * tw, bokeh);
+  vC = vec4(heat(b1 < .012 ? 2. : tone) * lum * hush(p), bokeh);
+}`,
+    dot: HEAD + "in vec4 vC; out vec4 o; void main() { vec2 q = gl_PointCoord * 2. - 1.; float r = dot(q, q); if (r > 1.) discard; o = vec4(vC.rgb * mix((1. - r) * (1.2 - r * .5), smoothstep(1., .35, r), vC.a), 1.); }",
+    blur: HEAD + `in vec2 uv; out vec4 o; uniform sampler2D t; uniform vec2 d; void main() { vec4 c = texture(t, uv) * .227;
+  c += (texture(t, uv + d * 1.385) + texture(t, uv - d * 1.385)) * .316; c += (texture(t, uv + d * 3.23) + texture(t, uv - d * 3.23)) * .0703; o = c; }`,
+    out: HEAD + `
+in vec2 uv; out vec4 o; uniform sampler2D tDot, tB1, tB2, tB3; uniform float uT; uniform vec2 uRes;
+float h(vec2 p) { p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
+float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+void main() {
+  vec2 p = uv * uRes / uRes.y; float m = n(p * 2.2 + vec2(uT * .02, -uT * .03)) * .55 + n(p * 5. - uT * .025) * .3 + n(p * 11. + uT * .03) * .15;
+  vec3 g = texture(tDot, uv).rgb * 1.15 + texture(tB1, uv).rgb * .55 + texture(tB2, uv).rgb * .55 + texture(tB3, uv).rgb * (.25 + 1.35 * m * m);
+  float l = max(g.r, max(g.g, g.b)); vec3 c = g / max(l, 1e-4) * (1. - exp(-l * 1.35)); c += vec3(.0, .42, .22) * (1. - exp(-max(l - 1.1, 0.) * .32));                          // keep the ember orange; only the hottest turn gold
+  o = vec4(vec3(.031, .031, .039) * (1. - c) + c + (h(gl_FragCoord.xy + fract(uT) * 61.) - .5) / 110., 1.); }`,
+  };
+
+  let gl, G = null, dpr = 1, quality = 1, raf = 0, bad = false;
+  function init() {
+    gl = cv.getContext("webgl2", { antialias: false, alpha: false, failIfMajorPerformanceCaveat: true, powerPreference: "high-performance" }); if (!gl) return null;
+    if (!(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"))) return null; gl.getExtension("OES_texture_float_linear");
+    const prog = (vs, fs, tf) => {
+      const p = gl.createProgram();
+      for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); }
+      if (tf) gl.transformFeedbackVaryings(p, [tf], gl.SEPARATE_ATTRIBS); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+      const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n.replace("[0]", "")] = gl.getUniformLocation(p, n); } return { p, u };
     };
-    figs.forEach((f, i) => {
-      const b = document.createElement("button");
-      b.type = "button"; b.id = "shot-tab-" + i; b.setAttribute("role", "tab"); b.textContent = f.dataset.title;
-      f.setAttribute("role", "tabpanel"); f.setAttribute("aria-labelledby", b.id);
-      b.addEventListener("click", () => pick(i));
-      b.addEventListener("keydown", e => {
-        const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-        if (d) { e.preventDefault(); pick((i + d + figs.length) % figs.length, true); }
-      });
-      shotTabs.append(b);
-    });
-    shotTabs.hidden = false; pick(0);
+    const buf = (d, use = gl.STATIC_DRAW) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d, use); return b; };
+    const N = phone() ? 20000 : 64000, R = phone() ? 18000 : 70000, r = new Float32Array(Math.max(N, R) * 4); for (let i = 0; i < r.length; i++) r[i] = rnd();
+    const shapes = {}; for (const f of figs) shapes[f.shape] = buf(points(f.shape, N, f.w / f.h));
+    return { small: phone(), N, R, rnd: buf(r), shapes, st: [0, 1].map(() => buf(new Float32Array(N * 4), gl.DYNAMIC_COPY)), tf: gl.createTransformFeedback(), vao: gl.createVertexArray(), none: gl.createVertexArray(), flock: prog(SH.flock, SH.dot, "vS"), river: prog(SH.river, SH.dot), blur: prog(SH.quad, SH.blur), out: prog(SH.quad, SH.out), rt: null };
   }
+  function target(w, h) {
+    w = Math.max(1, w | 0); h = Math.max(1, h | 0); const t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f, w, h };
+  }
+  function size() {
+    measure(); raise(); if (!G) return; dpr = Math.min(devicePixelRatio || 1, 2) * quality; const w = Math.round(W * dpr), h = Math.round(cv.clientHeight * dpr); if (G.rt && w === cv.width && Math.abs(h - cv.height) < 2) return;
+    cv.width = w; cv.height = h; if (G.rt) for (const x of Object.values(G.rt)) { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); }
+    const s = W < 861 ? 3 : 4; G.rt = { dot: target(w, h), a: target(w / 2, h / 2), b: target(w / 2, h / 2), c: target(w / 8, h / 8), d: target(w / 8, h / 8), e: target(w / 8 / s, h / 8 / s), f: target(w / 8 / s, h / 8 / s) };
+  }
+  const ptr = [-9999, -9999], pv = [0, 0], old = [-9999, -9999]; let turn = 0, touched = 0;
+  addEventListener("pointermove", (e) => { ptr[0] = e.clientX; ptr[1] = e.clientY; wake(); }, { passive: true });
+  for (const n of ["pointercancel", "pointerup"]) addEventListener(n, (e) => { if (e.pointerType !== "mouse") ptr[0] = ptr[1] = -9999; }, { passive: true });
+  root.addEventListener("pointerleave", () => { ptr[0] = ptr[1] = -9999; });
+  addEventListener("scroll", () => { raise(); wake(); }, { passive: true });
+  function wake() { touched = performance.now(); if (G && !raf) raf = requestAnimationFrame(frame); }
 
-  /* the approval card example */
-  const note = document.querySelector(".card-note"), state = document.getElementById("card-state");
-  document.querySelectorAll(".card-actions [data-choice]").forEach(b => b.addEventListener("click", () => {
-    const allow = b.dataset.choice === "allow";
-    note.textContent = allow ? "Allowed by you. (In this example nothing is deleted.)" : "Denied. report.pdf was not touched.";
-    state.textContent = allow ? "Allowed" : "Denied";
-  }));
+  const hold = $("pause");
+  hold.addEventListener("click", () => { paused = !paused; hold.setAttribute("aria-pressed", paused); root.classList.toggle("held", paused); raise(); last = performance.now(); wake(); });
+
+  let last = 0, age = 0, spent = 0, seen = 0, good = 0, back = 0, share = 1, even = false, step = 0, flip = 0;
+  function frame(now) {
+    const still = quietNow(); raf = still ? 0 : requestAnimationFrame(frame);
+    if (!still && now - touched > 12000 && (even = !even)) return; // nobody is moving: half the frames are enough
+    const raw = (now - last) / 1000, dt = Math.min(.034, raw); last = now; if (!paused) age += Math.min(raw, .5); const T = calm.matches ? 31 : age + 30, ease = (r) => still ? 1 : 1 - Math.exp(-dt * r);
+    if (age > .6 && raw < 1 && now - touched < 12000) { // a slow second: fewer pixels first, then fewer embers. Some smooth seconds: back up again, twice at most
+      spent += raw; if (++seen && spent > 1) { const fps = seen / spent; spent = seen = 0;
+        if (fps < 40) { good = 0; if (quality > .5) { quality = Math.max(.49, quality - (fps < 15 ? .34 : .17)); size(); } else share = Math.max(.3, share * .7); }
+        else if (++good > 4 && back < 2 && (quality < 1 || share < 1)) { good = 0; back++; quality = share = 1; size(); } } }
+    step += (stepNow() - step) * ease(5.5); if (still) step = Math.round(step); burst *= Math.exp(-dt * 1.6); turn += ((ptr[0] > -99 ? ptr[0] / W - .5 : 0) - turn) * ease(2);
+    for (const i of [0, 1]) { const v = old[i] > -99 && ptr[i] > -99 ? clamp((ptr[i] - old[i]) / Math.max(dt, .008), -1800, 1800) : 0; pv[i] += (v - pv[i]) * .35; old[i] = ptr[i]; }
+    const ch = cv.clientHeight, { rt } = G, pass = (p, to, w, h) => { gl.useProgram(p.p); gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.viewport(0, 0, w, h); }, full = () => { gl.bindVertexArray(G.none); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+    const tex = (i, t, l) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(l, i); }, attr = (i, b) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 0, 0); };
+    const q = new Float32Array(32); let n = 0; for (const o of quiet) { const y = o.y - scrollY; if (n < 8 && y < H + 60 && y + o.h > -60) { q.set([o.x + o.w / 2, y + o.h / 2, o.w / 2, o.h / 2], n * 4); n++; } }
+    const begun = calm.matches ? 1 : smooth(0, 2.2, age);
+
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindFramebuffer(gl.FRAMEBUFFER, rt.dot.f); gl.viewport(0, 0, rt.dot.w, rt.dot.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindVertexArray(G.vao); attr(0, G.rnd);
+    { gl.useProgram(G.river.p); const u = G.river.u, v = riverNow(); for (const i of [1, 2, 3]) gl.disableVertexAttribArray(i); gl.uniform2fv(u.uP, v.slice(0, 8)); gl.uniform1f(u.uWide, v[8]); gl.uniform1f(u.uLum, v[9] * (phone() ? 1.5 : 1)); gl.uniform1f(u.uSmall, phone() ? 1 : 0);
+      gl.uniform2f(u.uRes, W, ch); gl.uniform1f(u.uT, T); gl.uniform1f(u.uDpr, dpr); gl.uniform1f(u.uIn, begun); gl.uniform4fv(u.uQ, q); gl.uniform1f(u.uHush, .10); gl.drawArrays(gl.POINTS, 0, G.R * share | 0); }
+    { gl.useProgram(G.flock.p); const u = G.flock.u, i = Math.min(figs.length - 2, Math.floor(step)), A = figs[i], B = figs[i + 1], LUM = { word: phone() ? 1.5 : 1.0, halo: .5, sheet: .62, house: .34, laptop: .5, shield: .5, v: .36 }, k = 1 / share, SZ = { word: phone() ? 1.1 : 1.75, halo: 1.5, sheet: 1.5, house: 1.4, laptop: 1.5, shield: 1.5, v: 1.9 };
+      attr(1, G.shapes[A.shape]); attr(2, G.shapes[B.shape]); attr(3, G.st[flip]); gl.uniform4fv(u.uA, seat(A)); gl.uniform4fv(u.uB, seat(B)); gl.uniform2fv(u.uW0, A.wind); gl.uniform2fv(u.uW1, B.wind); gl.uniform1f(u.uLum0, LUM[A.shape] * k); gl.uniform1f(u.uLum1, LUM[B.shape] * k); gl.uniform1f(u.uSz0, SZ[A.shape]); gl.uniform1f(u.uSz1, SZ[B.shape]);
+      gl.uniform2f(u.uRes, W, ch); gl.uniform2fv(u.uPtr, still ? [-9999, -9999] : ptr); gl.uniform2fv(u.uPv, pv); gl.uniform1f(u.uT, T); gl.uniform1f(u.uDt, still ? 0 : dt); gl.uniform1f(u.uDpr, dpr); gl.uniform1f(u.uK, clamp(step - i)); gl.uniform1f(u.uIn, calm.matches ? 1 : clamp((age - .15) / 3.4)); gl.uniform1f(u.uBurst, burst);
+      { const w = still ? 0 : .10 * Math.sin(T * .4) + turn * .22; gl.uniform1f(u.uTurn0, A.shape === "halo" ? 0 : w); gl.uniform1f(u.uTurn1, B.shape === "halo" ? 0 : w); } gl.uniform4fv(u.uQ, q); gl.uniform1f(u.uHush, .16);
+      gl.bindBuffer(gl.ARRAY_BUFFER, null); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, G.tf); gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, G.st[1 - flip]); gl.beginTransformFeedback(gl.POINTS); gl.drawArrays(gl.POINTS, 0, G.N * share | 0); gl.endTransformFeedback(); gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null); flip = 1 - flip; }
+
+    gl.disable(gl.BLEND); const blur = (a, b, x, y) => { pass(G.blur, b.f, b.w, b.h); tex(0, a.t, G.blur.u.t); gl.uniform2f(G.blur.u.d, x / b.w, y / b.h); full(); };
+    blur(rt.dot, rt.a, 1, 0); blur(rt.a, rt.b, 0, 1); blur(rt.b, rt.c, 1, 0); blur(rt.c, rt.d, 0, 1); blur(rt.d, rt.c, 1.6, 0); blur(rt.c, rt.d, 0, 1.6); blur(rt.d, rt.e, 1, 0); blur(rt.e, rt.f, 0, 1); blur(rt.f, rt.e, 2, 0); blur(rt.e, rt.f, 0, 2);
+    pass(G.out, null, cv.width, cv.height); const o = G.out.u; tex(0, rt.dot.t, o.tDot); tex(1, rt.b.t, o.tB1); tex(2, rt.d.t, o.tB2); tex(3, rt.f.t, o.tB3); gl.uniform1f(o.uT, T); gl.uniform2f(o.uRes, W, ch); full();
+  }
+  function start() {
+    cancelAnimationFrame(raf); raf = 0; measure(); raise();
+    if (!G && !bad) { try { G = init(); } catch (e) { console.warn("The embers could not start, the still page is shown.", e); G = null; } bad = !G; }
+    if (!G) return still();
+    root.classList.add("gl"); root.classList.remove("still"); size(); raise(); age = 0; step = stepNow(); last = performance.now(); wake(); if (!raf) raf = requestAnimationFrame(frame);
+  }
+  cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); cancelAnimationFrame(raf); raf = 0; G = null; still(); });
+  cv.addEventListener("webglcontextrestored", start); calm.addEventListener("change", start);
+  let wait = 0; const again = () => { clearTimeout(wait); wait = setTimeout(() => { if (G && G.small !== (root.clientWidth <= 860)) { G = null; return start(); } size(); raise(); if (!G) still(); else wake(); }, 120); };
+  addEventListener("resize", again); addEventListener("load", again); if ("ResizeObserver" in window) new ResizeObserver(again).observe($("main"));
+  start();
 })();
 </script>
-
 </body>
 </html>
