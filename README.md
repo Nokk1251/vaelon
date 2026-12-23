@@ -212,6 +212,10 @@ The normal conversation works like this - the microphone stays open and you simp
   safety rules always stay in. If your own message is too long for the local model, Vaelon says that it left out the middle.
 - **Long answers:** a local answer is written in pieces of up to 400 tokens. One that reaches the limit is carried on up
   to two times; if that is still not enough, it ends with a line that says it was cut. A tool call that was cut never runs.
+- **A stuck model is stopped:** a small model sometimes writes the same words over and over. Vaelon notices it while the
+  answer is being written, stops the model, removes the repeated part, keeps the good beginning and says so in one line.
+  Code, tables, rows of numbers and a repetition, song or poem you asked for are left alone. This makes an answer
+  shorter, not better: long Bulgarian answers of the default 4B model still contain wrong facts and made-up words.
 - On a weak CPU with little free RAM, a 4B model still needs seconds per answer. For near-instant answers use a free
   cloud model (below) - at the cost of privacy.
 

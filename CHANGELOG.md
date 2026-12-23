@@ -16,6 +16,13 @@
 - **Honest security wording on the website** (#60): it now says the code reviews and attack rounds were done by AI
   agents, that most of what they found was fixed and is kept closed by automated tests, and that this is not an independent audit.
 ### Fixed
+- **A model that gets stuck repeating itself is stopped** (#142): the default local model can write the same words or
+  the same list item until its limit, and since #133 such an answer was even carried on. Vaelon now notices it while the
+  text is being written, stops the model at once and never carries that answer on. The repeated part does not reach the
+  screen, the voice or the saved conversation; the good beginning stays, with one line that says why it ends there. The
+  same goes for deep research reports and translations. Code, tables, rows of numbers, forms and a repetition, song or
+  poem you asked for are not touched, and a tool call is never changed. Local models also get a light
+  `repeat_penalty` (1.05), so that this happens less often.
 - **Long answers of the local model no longer arrive as raw JSON** (#133). Vaelon now reads why the model stopped
   (Ollama, OpenAI-compatible servers, Anthropic). An answer that reached the length limit is carried on up to two times
   and, if it is still not finished, ends with a line that says it was cut. The same goes for deep research reports.
