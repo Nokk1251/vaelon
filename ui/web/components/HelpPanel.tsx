@@ -10,11 +10,11 @@ import Rich from "./Rich";
 const KINDS = ["idea", "problem", "question", "praise"] as const;
 
 /** Help and feedback: every part of Vaelon explained in one place, plus a note to the author (saved as a file). */
-export default function HelpPanel(props: { token: string; lang: Lang; section?: string; owner: boolean; onClose: () => void;
+export default function HelpPanel(props: { token: string; lang: Lang; section?: string; business: boolean; owner: boolean; onClose: () => void;
   onNote: (s: string) => void }) {
   const { token, lang, section, owner, onClose, onNote } = props;
   const t = STRINGS[lang];
-  const HELP = useMemo(() => helpFor(lang), [lang]); // the Help text in the interface language
+  const HELP = useMemo(() => helpFor(lang, props.business || section === "company"), [lang, props.business, section]); // the Help text in the interface language
   const [open, setOpen] = useState(section && HELP.some((h) => h.id === section) ? section : "start");
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<(typeof KINDS)[number]>("idea");

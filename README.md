@@ -275,8 +275,15 @@ arXiv, Open Library, FreeToGame, Hacker News, OSV.dev, CISA KEV, NIST NVD. Plus 
 investing research, books, games, science, computers, cyber-defence, legal hacking practice, geopolitics, economics,
 history, writing, learning...). Investing tools give data, not personal advice.
 
+## Personal or business
+Vaelon starts as a personal assistant: Home, Chat and Calendar. Household money (bills, paid, receipts, budget) joins the
+menu once you have any, or when you turn on **Settings > You > Show household money**. If you also write invoices or
+quotes, or follow deals, turn on **Settings > You > I also use Vaelon for a business**: Getting paid, Planning and
+Business appear too. It only shows and hides - nothing is deleted, and in the chat everything works either way. It is not a
+security control, and it is separate from company mode (people, roles, PIN), which stays an option inside the business part.
+
 ## Profiles (optional)
-Settings > You > Profiles (also in the first-run setup): **Business**, **Learning**, **Coding**, **Creator**, **Everyday
+Settings > You > Profiles (also in the first-run setup): **Business** (with the business part), **Learning**, **Coding**, **Creator**, **Everyday
 life** - pick none, one or several. A profile keeps a few of its tools always ready (they work without the usual
 words), adds one line about how you like to be helped and puts its examples first in the menu. Nothing is switched off
 and no right is granted.
@@ -330,7 +337,7 @@ encrypted in `~/.vaelon/calendar.enc`; nothing is synced anywhere unless you exp
 
 ## Bills and invoices
 **Paying** (or `/bills`) keeps the bills you have to pay and the ones you paid; **Getting paid** the invoices you issue;
-**Business** your business details. **Vaelon never pays anything** - you pay in your bank and press Paid (or say "I paid the electricity bill").
+**Business** your business details (the last two are shown with the business part, see *Personal or business*). **Vaelon never pays anything** - you pay in your bank and press Paid (or say "I paid the electricity bill").
 - Add a bill by saying it ("add a bill: electricity 45.20 EUR due 25.11", "add a bill: rent 400 EUR due 1.12 every
   month"), in the panel, or by attaching its PDF / photo and saying "add this bill".
 - Reminders come a few days before the due date (default 3), on the day, and once when it is overdue.

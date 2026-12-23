@@ -142,7 +142,7 @@ export function BrainCards(props: { presets: ModelPreset[]; current: string | nu
   );
 }
 
-export default function SettingsPanel(props: { token: string; lang: Lang; start?: Section; onClose: () => void;
+export default function SettingsPanel(props: { token: string; lang: Lang; start?: Section; onShown: () => void; onClose: () => void;
   onNote: (s: string) => void }) {
   const { token, lang, onClose, onNote } = props;
   const t = STRINGS[lang];
@@ -214,6 +214,7 @@ export default function SettingsPanel(props: { token: string; lang: Lang; start?
       if (r.ok) {
         take(r.settings);
         if ("provider" in changes) setModels(null);
+        if ("use_for" in changes || "home_money" in changes) props.onShown(); // the menu follows at once
         onNote(done ?? t.settingsSaved);
       } else onNote(r.error || t.settingsFail);
     } catch {
@@ -306,6 +307,24 @@ export default function SettingsPanel(props: { token: string; lang: Lang; start?
                 </button>
               </form>
 
+              <h3>{t.useTitle}</h3>
+              <label className="check">
+                <input type="checkbox" checked={s.show.business} disabled={busy || s.company_mode}
+                  onChange={(e) => void change({ use_for: e.target.checked ? "business" : "personal" })} />
+                <span>{t.useBusiness}</span>
+              </label>
+              <p className="muted small">{s.company_mode ? t.useCompanyOn : t.useBusinessNote}</p>
+              {!s.show.business && (
+                <>
+                  <label className="check">
+                    <input type="checkbox" checked={s.show.household} disabled={busy}
+                      onChange={(e) => void change({ home_money: e.target.checked })} />
+                    <span>{t.useMoney}</span>
+                  </label>
+                  <p className="muted small">{t.useMoneyNote}</p>
+                </>
+              )}
+
               <h3>{t.setProfiles} <HelpLink section="profiles" t={t} /></h3>
               <p className="muted">{t.profilesNote}</p>
               <ProfilePicker profiles={s.profiles} t={t} busy={busy}
@@ -326,7 +345,7 @@ export default function SettingsPanel(props: { token: string; lang: Lang; start?
               <label className="field-line">
                 <span>{t.lookHome}</span>
                 <select value={prefs.homeStyle} onChange={(e) => keep({ ...readPrefs(), homeStyle: e.target.value as HomeStyle })}>
-                  {HOME_STYLES.map((h) => <option key={h} value={h}>{t.homeStyles[h]}</option>)}
+                  {HOME_STYLES.filter((h) => h !== "money" || s.show.household || prefs.homeStyle === h).map((h) => <option key={h} value={h}>{t.homeStyles[h]}</option>)}
                 </select>
               </label>
               <label className="check">

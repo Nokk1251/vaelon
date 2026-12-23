@@ -29,7 +29,7 @@ const cents = (c: number | null | undefined) => (c == null ? "" : (c / 100).toFi
 /** Paying > Receipts (issue #45): photos / PDFs of receipts are read and SHOWN first; the user checks the fields and
  *  saves each as an expense (the file is kept with it), or keeps it with a payment a bank statement brought in.
  *  Below: the month's pack for the accountant - nothing is sent, the user passes it on. */
-export default function ReceiptsTab(props: { token: string; t: Strings; onNote: (s: string) => void; onFile: (f: MadeFile) => void }) {
+export default function ReceiptsTab(props: { token: string; t: Strings; business: boolean; onNote: (s: string) => void; onFile: (f: MadeFile) => void }) {
   const { token, t, onNote } = props;
   const [data, setData] = useState<ReceiptsOverview | null>(null);
   const [failed, setFailed] = useState(false);
@@ -194,7 +194,7 @@ export default function ReceiptsTab(props: { token: string; t: Strings; onNote: 
           </span>
         </div>
       ))}
-      {data.may_export && (
+      {data.may_export && props.business && (
         <>
           <h4 className="remsub">{t.rcptPackTitle}</h4>
           <p className="muted small">{t.rcptPackIntro}</p>

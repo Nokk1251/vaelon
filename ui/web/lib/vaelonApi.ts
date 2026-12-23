@@ -68,13 +68,16 @@ export type Settings = {
     phone_ready: boolean; contacts: number; providers: string[] };
   ollama?: { reachable: boolean; models: string[] };
   profiles: Profile[]; feedback_mail: boolean; warnings?: string[];
+  use_for: "personal" | "business"; show: Shown; company_mode: boolean;
 };
+/** Which parts of the money tools the app shows (Settings > You). It hides, it never protects. */
+export type Shown = { business: boolean; household: boolean };
 export type Profile = { name: string; title: string; blurb: string; on: boolean };
 export type FeedbackAnswer = { ok: boolean; error?: string | null; path?: string; mailto?: string };
 export type SettingsChange = Partial<{ address_as: string; provider: string; model: string; tts_engine: string;
   stt_engine: string; auto_learn: boolean; elevenlabs_monthly_chars: number; setup_done: true; mail_provider: string;
   smtp_host: string; smtp_port: number; imap_host: string; profiles: string[]; update_check: boolean; ui_lang: string;
-  attachments_days: number }>;
+  attachments_days: number; use_for: "personal" | "business"; home_money: boolean }>;
 /** Cash flow (issue #42): amounts in cents of `currency`; balance null = the user has not given one. */
 export type CashFlow = { currency: string; days: number; today: string; balance: number | null; balance_on: string;
   weeks: { from: string; to: string; in: number; out: number; net: number; balance: number }[];
@@ -167,7 +170,7 @@ export type ReceiptsOverview = { month: string; label: string; currency: string;
 export type Workspace = { id: string; name: string; created: string };
 export type Person = { id: string; name: string; role: string; workspaces: string[] };
 export type CompanyState = { enabled: boolean; user: Person | null; locked: boolean; workspace: Workspace; workspaces: Workspace[];
-  perms: string[]; roles: string[]; people: { id: string; name: string }[]; lock_on_start: boolean };
+  perms: string[]; roles: string[]; people: { id: string; name: string }[]; lock_on_start: boolean; show: Shown };
 export type JournalEntry = { t: string; who: string; role: string; action: string; detail: string; ws: string };
 export type BillsAnswer = { ok: boolean; error?: string | null; path?: string; kb?: number; bill?: Bill; invoice?: Invoice };
 

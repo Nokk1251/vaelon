@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePage } from "@/lib/usePage";
-import { VaelonApi, readNumber, type Bill, type BillsOverview, type CompanyState, type Invoice, type MadeFile } from "@/lib/vaelonApi";
+import { VaelonApi, readNumber, type Bill, type BillsOverview, type CompanyState, type Invoice, type MadeFile, type Shown } from "@/lib/vaelonApi";
 import { STRINGS, type Lang } from "@/lib/i18n";
 import FileCard from "./FileCard";
 import Icon from "./Icon";
@@ -28,6 +28,11 @@ const NEEDS: Record<Tab, string> = { budget: "budget.read", cashflow: "bills.rea
 /** May this role open the tab? perms null = no company mode: everything. */
 export function tabAllowed(id: MoneyTab, perms: string[] | null | undefined): boolean {
   return !perms || !NEEDS[id] || NEEDS[id].split(",").every((p) => perms.includes(p));
+}
+const HOUSEHOLD: MoneyTab[] = ["due", "paid", "receipts", "budget"];
+/** Is the tab part of what the app shows (Settings > You)? Everything that is not household money is the business part. */
+export function tabShown(id: MoneyTab, show: Shown): boolean {
+  return show.business || (show.household && HOUSEHOLD.includes(id));
 }
 const pad = (n: number) => String(n).padStart(2, "0");
 const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -56,7 +61,7 @@ const PROFILE: [string, "text" | "area"][] = [
 /** Bills to pay, paid bills, the invoices you issue, your business details. Vaelon never pays anything:
  *  "Paid" only marks a bill in the list. Everything is stored encrypted on this computer. */
 export default function BillsPanel(props: { token: string; lang: Lang; tab?: MoneyTab; perms?: string[] | null;
-  only?: MoneyTab[]; title?: string; startAdding?: boolean; onOpen?: (tab: MoneyTab) => void; onCompany?: (s: CompanyState) => void; onClose: () => void; onNote: (s: string) => void }) {
+  only?: MoneyTab[]; business: boolean; title?: string; startAdding?: boolean; onOpen?: (tab: MoneyTab) => void; onCompany?: (s: CompanyState) => void; onClose: () => void; onNote: (s: string) => void }) {
   const { token, lang, onClose, onNote } = props;
   const t = STRINGS[lang];
   // a section (Paying, Getting paid ...) shows only its own tabs; a link to another tab still opens it
@@ -307,7 +312,7 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
             <RecurringTab token={token} t={t} onNote={onNote} onBusiness={() => setTab("business")} onMade={() => void load()} />
           )}
           {tab === "reminders" && <RemindersTab token={token} t={t} onNote={onNote} />}
-          {tab === "receipts" && <ReceiptsTab token={token} t={t} onNote={onNote} onFile={(f) => setMade(f)} />}
+          {tab === "receipts" && <ReceiptsTab token={token} t={t} business={props.business} onNote={onNote} onFile={(f) => setMade(f)} />}
           {data && tab === "due" && (
             <>
               <p className="billtotal">

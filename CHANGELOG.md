@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased
+### Added
+- **Personal by default, business when you want it** (#134): a new installation shows Home, Chat and Calendar. Household
+  money (bills, paid, receipts, budget) appears once there is any, or with a switch. **Settings > You > I also use Vaelon
+  for a business** brings back invoices, quotes, recurring invoices, payment reminders, cash flow, deals and company
+  mode - in the menu, the phone bar, the + sheet, Home, the examples, the lists of tools and commands and Help. The
+  switch only shows and hides: nothing is deleted, the chat does everything either way, and it is not a security control.
+  An installation that already has invoices, quotes, deals, business details or company mode starts with it on after the
+  update. While company mode is on, the business part is always shown.
 ### Changed
 - **Local model: a shorter prompt** (#133): the special tools a request needs (money, files, documents ...) now come
   as a short list after the everyday ones, and only the few that match the request are described in full. Every tool

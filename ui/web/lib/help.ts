@@ -10,7 +10,9 @@ export const HELP_IDS = ["start", "profiles", "voice", "models", "files", "money
   "safety", "memory", "folders", "updates", "trouble"] as const;
 export type HelpId = (typeof HELP_IDS)[number];
 /** One language's Help: every section, no more, no less. */
-export type HelpBook = Record<HelpId, { title: string; body: string }>;
+export type HelpBook = Record<HelpId, { title: string; body: string; home?: string }>;
+// `home`: the title in personal use. In a body, a line that starts with [b] is shown only with the business part
+// (Settings > You), one that starts with [p] only without it.
 export type HelpSection = { id: HelpId; title: string; body: string };
 
 const HELP_EN: HelpBook = {
@@ -19,7 +21,9 @@ const HELP_EN: HelpBook = {
     body: `Vaelon is an assistant that runs on **your** computer. Type what you want in the command box, or talk to it.
 
 - **Home**: Vaelon opens on Home: ask anything in its message box, see today's calendar and money. Settings > Look and sound picks its look (*Assistant and today*, *Assistant first*, *Vaelon briefs you* or *Money overview*) and can hide the example questions.
-- **The menu** (Home, Chat, Paying, Getting paid, Planning, Calendar, Business...) slides out when the mouse reaches the left edge of the window, or with the menu button at the top left. Settings > Look and sound can keep it always visible. On a phone it is the bar at the bottom.
+[b]- **The menu** (Home, Chat, Paying, Getting paid, Planning, Calendar, Business...) slides out when the mouse reaches the left edge of the window, or with the menu button at the top left. Settings > Look and sound can keep it always visible. On a phone it is the bar at the bottom.
+[p]- **The menu** (Home, Chat, Calendar, and Paying for household money...) slides out when the mouse reaches the left edge of the window, or with the menu button at the top left. Settings > Look and sound can keep it always visible. On a phone it is the bar at the bottom.
+- **Personal or business**: Vaelon starts as a personal assistant. If you also write invoices or quotes, or follow deals, turn on **Settings > You > I also use Vaelon for a business**: the menu then shows those pages too, and company mode. The switch only shows and hides - nothing is deleted, and in the chat everything works either way.
 - **Examples**: example requests you can click, every tool, skill and command.
 - **Slash commands**: type \`/help\`, \`/new\`, \`/chats\`, \`/calendar\`, \`/budget\`, \`/settings\`... in the command box.
 - **Several tasks at once**: send a new request while one is running. Up to four run at the same time. Click a task's label to see its steps or stop it.
@@ -38,7 +42,7 @@ const HELP_EN: HelpBook = {
 
 | Profile | Good for |
 |---|---|
-| Business | bills, invoices, budget, deals, meetings |
+[b]| Business | bills, invoices, budget, deals, meetings |
 | Learning | lessons, exam plans, explanations, practice tests |
 | Coding | writing and checking code, project files |
 | Creator | reports, slides, spreadsheets, podcasts, research |
@@ -76,25 +80,29 @@ Keys are entered **only** in Settings (or with \`vaelon key set NAME\` in a term
 - **Paperclip**: attach a document or a picture. *"What is in this picture?"*, *"Summarise this PDF"*, *"Add this bill"*.
 - Each attached file is kept as an ordinary copy in *Documents/Vaelon/Attachments*. **Settings → Memory and folders → Attached files** shows them and deletes them (one, all, or older than N days), or deletes them automatically after 7, 30, 90 or 365 days. Deleting a conversation offers to delete the files attached in it. A file a bill or an expense uses is kept.
 - Vaelon asks before it deletes, moves or overwrites anything outside its own folder.
-- Documents, sheets, slides, audio and research reports that Vaelon makes are **marked as AI-made**, following article 50 of the EU AI Act: in the file's properties (machine-readable) and with one short visible line, *"Created with Vaelon, an AI assistant."* Not marked: invoices, quotes and exports (plain code builds them from your own records), files written with the file and code tools, the chat answers and messages sent in your name.`,
+[b]- Documents, sheets, slides, audio and research reports that Vaelon makes are **marked as AI-made**, following article 50 of the EU AI Act: in the file's properties (machine-readable) and with one short visible line, *"Created with Vaelon, an AI assistant."* Not marked: invoices, quotes and exports (plain code builds them from your own records), files written with the file and code tools, the chat answers and messages sent in your name.
+[p]- Documents, sheets, slides, audio and research reports that Vaelon makes are **marked as AI-made**, following article 50 of the EU AI Act: in the file's properties (machine-readable) and with one short visible line, *"Created with Vaelon, an AI assistant."* Not marked: exports (plain code builds them from your own records), files written with the file and code tools, the chat answers and messages sent in your name.`,
   },
   money: {
     title: "Money: Paying, Getting paid, Planning, Business",
-    body: `The **Home** page shows what needs you today and how the month looks. The money lives in four sections: **Paying** (bills, receipts, budget), **Getting paid** (invoices, quotes, recurring, reminders), **Planning** (cash flow, deals) and **Business** (your details, company mode). The **+** button adds anything. Open them from the menu or with \`/budget\`, \`/cashflow\`, \`/bills\`, \`/deals\`, \`/quotes\`, \`/recurring\`, \`/overdue\`, \`/receipts\`. **Vaelon never pays anything and never connects to a bank.** "Paid" only marks a bill.
+    home: "Household money",
+    body: `[b]The **Home** page shows what needs you today and how the month looks. The money lives in four sections: **Paying** (bills, receipts, budget), **Getting paid** (invoices, quotes, recurring, reminders), **Planning** (cash flow, deals) and **Business** (your details, company mode). The **+** button adds anything. Open them from the menu or with \`/budget\`, \`/cashflow\`, \`/bills\`, \`/deals\`, \`/quotes\`, \`/recurring\`, \`/overdue\`, \`/receipts\`. **Vaelon never pays anything and never connects to a bank.** "Paid" only marks a bill.
+[p]Household money lives in **Paying**: bills, what you have paid, receipts and your budget. It appears in the menu once you have any of it, or when you turn on **Settings > You > Show household money**. The **+** button adds a bill, an expense or a receipt; \`/bills\`, \`/budget\` and \`/receipts\` open the pages. **Vaelon never pays anything and never connects to a bank.** "Paid" only marks a bill.
 
 - **Bills**: *"Add a bill: electricity 45.20 EUR due 25.11"*, *"I paid the electricity bill"*, *"What bills do I have to pay?"*. Vaelon reminds you a few days before, on the day, and when a bill is late (08:00-22:00 only).
-- **Invoices**: fill in **My business** first (name, ID, VAT, bank). Invoices get an unbroken 10-digit number. To continue the numbering of the program you used before, set the next number before your first invoice: once an invoice is issued, the number can no longer jump ahead, so no gap is left. They are never deleted: *void* keeps the number.
+[b]- **Invoices**: fill in **My business** first (name, ID, VAT, bank). Invoices get an unbroken 10-digit number. To continue the numbering of the program you used before, set the next number before your first invoice: once an invoice is issued, the number can no longer jump ahead, so no gap is left. They are never deleted: *void* keeps the number.
 - **Budget**: *"Spent 30 EUR on groceries"*, *"Set a budget of 400 EUR for groceries"*, *"How is my budget?"*. A warning comes at 80 % of a limit. Paid bills count by themselves.
-- **Cash flow**: the next 30, 60 or 90 days, week by week: unpaid invoices and bills, the next bills of repeating ones, and your usual income and spending (estimates). Type the money you have now to see each week's balance and a warning when it may run short. *"How does my cash flow look?"*, *"Can I afford 2000 EUR next month?"*. Open deals are shown apart and never counted.
+[b]- **Cash flow**: the next 30, 60 or 90 days, week by week: unpaid invoices and bills, the next bills of repeating ones, and your usual income and spending (estimates). Type the money you have now to see each week's balance and a warning when it may run short. *"How does my cash flow look?"*, *"Can I afford 2000 EUR next month?"*. Open deals are shown apart and never counted.
 - **Bank statement**: download the CSV from your online banking and use **Import bank CSV** (you see a preview first). Lines already imported are skipped, and payments that match a bill mark it paid.
-- **Quotes**: *"Make a quote for Acme: 10 hours of design at 60 EUR"*, *"What quotes do I have?"*. Quotes have their own numbers (Q-000001) and never use an invoice number. Mark a quote sent; Vaelon reminds you before it expires. When the client says yes, **Accepted** makes the invoice with the same lines and moves a linked deal to won.
-- **Recurring invoices**: a retainer or rent - client, lines, every month / quarter / year, on a day. On that day Vaelon issues the invoice in your normal numbering, makes its PDF and tells you. **It never sends it.** If Vaelon was not running on the day, the invoice is made the next time it runs (dated that day, with the period printed on it). Pausing or deleting a plan never takes back an invoice it made.
-- **Payment reminders**: when an invoice is overdue (7 days by default, a firmer one at 21), Vaelon writes a polite reminder in **Getting paid > Reminders**, made only from your own data: the invoice number, date, amount, due date and the payment details of **My business**. **It is never sent by itself**: change it if you like, then **Send** (you are asked every time; email must be set up in Settings > Phone and email) or **Copy text**. A reminder is never sent twice. If one under **Sent** says **not confirmed**, Vaelon could not confirm that it went out, so it may have; only if you are sure it did not, press **Not in Sent - back to drafts** (some mail services do not keep mail sent by apps in the Sent folder). An invoice marked paid, also by a bank CSV import, closes its reminder. In company mode the owner and the accountant may send them; they go out from the email account set up in Settings > Phone and email.
+[b]- **Quotes**: *"Make a quote for Acme: 10 hours of design at 60 EUR"*, *"What quotes do I have?"*. Quotes have their own numbers (Q-000001) and never use an invoice number. Mark a quote sent; Vaelon reminds you before it expires. When the client says yes, **Accepted** makes the invoice with the same lines and moves a linked deal to won.
+[b]- **Recurring invoices**: a retainer or rent - client, lines, every month / quarter / year, on a day. On that day Vaelon issues the invoice in your normal numbering, makes its PDF and tells you. **It never sends it.** If Vaelon was not running on the day, the invoice is made the next time it runs (dated that day, with the period printed on it). Pausing or deleting a plan never takes back an invoice it made.
+[b]- **Payment reminders**: when an invoice is overdue (7 days by default, a firmer one at 21), Vaelon writes a polite reminder in **Getting paid > Reminders**, made only from your own data: the invoice number, date, amount, due date and the payment details of **My business**. **It is never sent by itself**: change it if you like, then **Send** (you are asked every time; email must be set up in Settings > Phone and email) or **Copy text**. A reminder is never sent twice. If one under **Sent** says **not confirmed**, Vaelon could not confirm that it went out, so it may have; only if you are sure it did not, press **Not in Sent - back to drafts** (some mail services do not keep mail sent by apps in the Sent folder). An invoice marked paid, also by a bank CSV import, closes its reminder. In company mode the owner and the accountant may send them; they go out from the email account set up in Settings > Phone and email.
 - **Receipts**: Paying > Receipts > **Add receipts…** (photos or PDFs, several at once), or attach one and say *"add this receipt"*. Vaelon reads the shop, amount, date and VAT and **shows them first**; you correct what is wrong and press **Save expense** - the file is kept with it in *Documents/Vaelon/Receipts*. A receipt already saved, or a payment a bank statement already brought in, is pointed out (the receipt can be kept with that payment instead of a second expense). A photo is read by your vision model: the local one, or your cloud model if you chose one.
-- **Pack for the accountant**: Paying > Receipts > **Make the pack** (or *"make the pack for my accountant for last month"*) puts one Excel - income, expenses with VAT, invoices, bills paid - and every invoice PDF, receipt and bill file of the month into one folder in *Documents/Vaelon/Accountant*, optionally as a .zip. Nothing is sent: you pass it on. Void invoices are listed but never counted. In your personal space only expenses with a receipt or a bill file go in, and no other income than paid invoices (untick to include everything).
-- After Vaelon has read a web page, a mail or a document, it asks before it changes any money data, and changing your bank details or the next invoice number always asks, showing the old and the new value.
-- **Deals**: *"New deal with Acme: website 5000 EUR"*, *"Move Acme to proposal"*, *"We won the Acme deal"*, *"Make the invoice for the Acme deal"*.
-- **Excel**: *"Export my money to Excel"* gives one file with Bills, Invoices, Budget and Deals sheets.
+[b]- **Pack for the accountant**: Paying > Receipts > **Make the pack** (or *"make the pack for my accountant for last month"*) puts one Excel - income, expenses with VAT, invoices, bills paid - and every invoice PDF, receipt and bill file of the month into one folder in *Documents/Vaelon/Accountant*, optionally as a .zip. Nothing is sent: you pass it on. Void invoices are listed but never counted. In your personal space only expenses with a receipt or a bill file go in, and no other income than paid invoices (untick to include everything).
+[b]- After Vaelon has read a web page, a mail or a document, it asks before it changes any money data, and changing your bank details or the next invoice number always asks, showing the old and the new value.
+[p]- After Vaelon has read a web page, a mail or a document, it asks before it changes any money data.
+[b]- **Deals**: *"New deal with Acme: website 5000 EUR"*, *"Move Acme to proposal"*, *"We won the Acme deal"*, *"Make the invoice for the Acme deal"*.
+[b]- **Excel**: *"Export my money to Excel"* gives one file with Bills, Invoices, Budget and Deals sheets.
 - **Demo data**: *"Load demo data"* fills everything with made-up examples. *"Remove the demo data"* deletes only those.
 
 Amounts are kept in euro by default; the budget can use another currency.`,
@@ -210,8 +218,12 @@ Every tool of a server is fingerprinted. If the server later changes a tool, Vae
 
 const BOOKS: Record<Lang, HelpBook> = { en: HELP_EN, bg: HELP_BG, de: HELP_DE };
 
-/** The Help page in a language, in the usual order. */
-export function helpFor(lang: Lang): HelpSection[] {
+/** The Help page in a language, in the usual order; without the business part its sections and lines are left out. */
+export function helpFor(lang: Lang, business: boolean): HelpSection[] {
   const book = BOOKS[lang];
-  return HELP_IDS.map((id) => ({ id, ...book[id] }));
+  const [keep, drop] = business ? ["[b]", "[p]"] : ["[p]", "[b]"];
+  const text = (body: string) => body.split("\n").filter((l) => !l.startsWith(drop))
+    .map((l) => (l.startsWith(keep) ? l.slice(3) : l)).join("\n");
+  return HELP_IDS.filter((id) => business || id !== "company").map((id) => ({
+    id, title: (!business && book[id].home) || book[id].title, body: text(book[id].body) }));
 }

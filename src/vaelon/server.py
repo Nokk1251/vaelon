@@ -574,9 +574,9 @@ def make_handler(service: Service, token: str, port: int):
             if self._gate(route):
                 return
             if route == "/company":  # who is signed in, which company is open, the people and companies
-                from . import company
+                from . import company, usefor
 
-                return self._send(200, company.state())
+                return self._send(200, {**company.state(), "show": usefor.shows(service.cfg)})
             if route == "/journal":  # the journal of the open company (who changed what), and whether it is intact
                 from . import company, journal
 
@@ -805,12 +805,14 @@ def make_handler(service: Service, token: str, port: int):
                 job = service.jobs.get(str(data.get("job")))
                 return self._send(200, {"ok": bool(job) and self._mine(job) and service.cancel(str(data.get("job")))})
             if self.path == "/company":
-                from . import company_api
+                from . import company_api, usefor
 
                 origin = self.headers.get("Origin", "")
                 if origin and not origin.startswith(LOCAL_ORIGINS):
                     return self._send(403, {"error": "only the app itself may change company mode"})
                 code, body = company_api.act(service, data)
+                if isinstance(body.get("state"), dict):
+                    body["state"]["show"] = usefor.shows(service.cfg)
                 return self._send(code, body)
             if self.path == "/feedback":  # the Help page: saved as a text file; mail only through the user's own program
                 from . import feedback

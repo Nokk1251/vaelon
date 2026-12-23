@@ -100,6 +100,8 @@ class Config:
     ui_lang: str = "en"  # the app's interface language (en | bg | de): notifications use it; answers follow the user
     setup_done: bool = False  # the first-run setup in the app was finished (or skipped)
     profiles: list = field(default_factory=list)  # optional focus: business, learning, coding, creator, life (focus.py)
+    use_for: str = "personal"  # personal | business: which money tools the app shows (usefor.py); shows and hides only
+    home_money: str = "auto"  # household money in personal use: auto (when there is such data) | on | off
     attachments_days: int = 0  # delete attached files older than this many days (attachments.KEEP_DAYS); 0 = never
 
     @property
@@ -127,6 +129,7 @@ class Config:
                 data = json.loads(p.read_text("utf-8"))
             except Exception:
                 data = {}
+        raw = dict(data)  # as it is in the file, before anything below changes it
         names = {f.name for f in fields(cls)}
         if data and "setup_done" not in data:
             data["setup_done"] = True  # settings from before the first-run setup existed: already set up
@@ -156,7 +159,26 @@ class Config:
             v = data.get(f.name)
             if f.type in ("bool", bool) and f.name in data and not isinstance(v, bool):
                 data[f.name] = bool(v) if type(v) is int and v in (0, 1) else f.default
+        from . import usefor
+
+        if data.get("use_for") not in usefor.USES:  # settings from before it existed: look at the data once
+            data["use_for"] = usefor.start()
+            if raw:
+                cls._write_down({**raw, "use_for": data["use_for"]})
+        if data.get("home_money") not in usefor.HOME_MONEY:
+            data["home_money"] = "auto"
         return cls(**{k: v for k, v in data.items() if k in names})
+
+    @classmethod
+    def _write_down(cls, raw: dict) -> None:
+        """Keep one decided value in the file, everything else exactly as it was there. Not `save`: that would seal
+        guarded settings somebody changed outside Vaelon, and the owner would never see the warning."""
+        tmp = cls.path().with_suffix(".tmp")
+        try:
+            tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False), "utf-8")
+            os.replace(tmp, cls.path())
+        except OSError:
+            pass  # decided again at the next start
 
     def save(self) -> None:
         HOME.mkdir(parents=True, exist_ok=True)

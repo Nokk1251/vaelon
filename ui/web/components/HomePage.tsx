@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { VaelonApi, type BillsOverview, type BudgetMonth, type CalEvent, type ChatRow, type PayReminder } from "@/lib/vaelonApi";
+import { VaelonApi, type BillsOverview, type BudgetMonth, type CalEvent, type ChatRow, type PayReminder, type Shown } from "@/lib/vaelonApi";
 import type { Strings } from "@/lib/i18n";
 import type { HomeStyle } from "@/lib/prefs";
 import { category } from "@/lib/categories";
 import CatIcon from "./CatIcon";
 import Icon from "./Icon";
 import MiniOrb from "./MiniOrb";
-import { money, tabAllowed, type MoneyTab } from "./BillsPanel";
+import { money, tabAllowed, tabShown, type MoneyTab } from "./BillsPanel";
 import { locale, monthName } from "@/lib/locale";
-import { catName } from "@/lib/coreText";
+import { catName, suggestionsFor } from "@/lib/coreText";
 
 const DAY = 86_400_000;
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(a.slice(0, 10)) - Date.parse(b.slice(0, 10))) / DAY);
@@ -32,16 +32,16 @@ type Ev = { ev: CalEvent; day: string };
  *  Vaelon briefs you, or the money overview. It only READS: every change happens in the sections or by asking Vaelon,
  *  so nothing here can move money or send anything. */
 export default function HomePage(props: {
-  token: string; t: Strings; perms: string[] | null; owner: boolean; ready: boolean; hello: string; refresh: number;
+  token: string; t: Strings; perms: string[] | null; show: Shown; owner: boolean; ready: boolean; hello: string; refresh: number;
   look: HomeStyle; suggest: boolean; working: number; asking: boolean;
   onAsk: (text: string) => void; onChat: () => void; onMoney: (tab: MoneyTab) => void; onCalendar: () => void;
   onOpenChat: (id: string) => void;
 }) {
-  const { token, t, perms, owner, look } = props;
+  const { token, t, perms, show, owner, look } = props;
   const h = t.homeP;
-  const mayBudget = tabAllowed("budget", perms);
-  const mayBills = tabAllowed("due", perms);
-  const mayInvoices = tabAllowed("invoices", perms);
+  const mayBudget = tabAllowed("budget", perms) && tabShown("budget", show);
+  const mayBills = tabAllowed("due", perms) && tabShown("due", show);
+  const mayInvoices = tabAllowed("invoices", perms) && tabShown("invoices", show);
   const [month, setMonth] = useState<BudgetMonth | null>(null);
   const [bills, setBills] = useState<BillsOverview | null>(null);
   const [drafts, setDrafts] = useState<PayReminder[]>([]);
@@ -134,7 +134,7 @@ export default function HomePage(props: {
   const askBox = <AskBox t={t} value={draft} onChange={setDraft} onAsk={props.onAsk} onChat={props.onChat} big={look !== "money"} />;
   const chips = props.suggest ? (
     <div className={`home-chips ${look === "today" ? "left" : ""}`}>
-      {t.suggestions.filter((s) => owner || !/calendar|remind/i.test(s)).map((s) => (
+      {suggestionsFor(t, show).filter((s) => owner || !/calendar|remind/i.test(s)).map((s) => (
         <button type="button" key={s} onClick={() => {
           setDraft(s);
           setTimeout(() => document.querySelector<HTMLInputElement>(".home-ask input")?.focus(), 0);
@@ -417,7 +417,7 @@ export default function HomePage(props: {
             )}
           </>
         )}
-        {!mayBudget && !mayBills && !mayInvoices && <p className="home-empty">{h.noMoney}</p>}
+        {props.ready && !mayBudget && !mayBills && !mayInvoices && <p className="home-empty">{h.noMoney}</p>}
       </div>
     </section>
   );

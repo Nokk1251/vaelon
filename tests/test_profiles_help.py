@@ -67,6 +67,7 @@ class Profiles(unittest.TestCase):
             self.assertIsNotNone(settings.apply(cfg, {"profiles": bad})[1], bad)
         self.assertEqual(cfg.profiles, ["learning", "life"])
         self.assertEqual(settings.apply(cfg, {"profiles": []}), (["profiles"], None))
+        cfg.use_for = "business"  # without the business part its card is left out (test_use_for.py)
         snap = settings.snapshot(cfg)
         self.assertEqual([p["name"] for p in snap["profiles"]], list(focus.PROFILES))
         self.assertIn("feedback_mail", snap)

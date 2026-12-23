@@ -94,6 +94,9 @@ def order_examples(examples: dict, cfg) -> dict:
     return {**{s: examples[s] for s in first}, **{s: v for s, v in examples.items() if s not in first}}
 
 
-def listing(cfg) -> list[dict]:
+def listing(cfg, business: bool = True) -> list[dict]:
+    """The cards of the picker. Without the business part (usefor.py) the Business card is left out, unless it is
+    already chosen - then it stays, so it can be taken off."""
     have = set(chosen(cfg))
-    return [{"name": n, "title": p["title"], "blurb": p["blurb"], "on": n in have} for n, p in PROFILES.items()]
+    return [{"name": n, "title": p["title"], "blurb": p["blurb"], "on": n in have} for n, p in PROFILES.items()
+            if n != "business" or business or n in have]
