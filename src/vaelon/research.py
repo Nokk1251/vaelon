@@ -12,7 +12,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlparse
 
-from . import advice, intents, window
+from . import advice, intents, stuck, window
 from .security.injection import fence
 
 WANT_RX = re.compile(
@@ -153,23 +153,40 @@ def run(agent, topic: str, on_event=None, lang: str | None = None, search=None, 
     msgs = [{"role": "system", "content": system},
             {"role": "user", "content": f"TOPIC: {topic}\n\n" + "".join(h + "\n\n" for h in advice.hints(topic))
              + f"SOURCES\n{material}"}]  # a health / legal / money topic: the same reminder as a chat answer (#57)
-    report, cut = "", False
+    report, cut, guard, stream = "", "", stuck.Guard(topic), None
+
+    def show(text: str) -> None:
+        if text and on_event:
+            on_event("token", text)
+
     try:
         if on_event and hasattr(agent.llm, "chat_stream"):
-            for chunk in agent.llm.chat_stream(msgs):
+            stream = agent.llm.chat_stream(msgs)
+            for chunk in stream:
                 report += chunk
-                cut = cut or isinstance(chunk, window.Cut)
-                on_event("token", chunk)
+                cut = window.CUT if isinstance(chunk, window.Cut) else cut
+                show(guard.feed(chunk))
+                if guard.stuck:  # the model only repeats itself: stop it now
+                    break
         else:
             report = agent.llm.chat(msgs)
-            cut = isinstance(report, window.Cut)
-            if on_event:
-                on_event("token", report)
+            cut = window.CUT if isinstance(report, window.Cut) else ""
+            show(guard.feed(report))
     except Exception as e:
         if not report.strip():
             return f"I could not reach any language model: {e}"
-    if cut and report.strip():
-        report, cut = window.carry_on(agent.llm, agent.cfg, msgs, str(report), on_event)
+    finally:
+        stuck.close(stream)
+    show(guard.end())
+    if guard.stuck:
+        report, cut = guard.kept, stuck.STUCK
+    elif cut and report.strip():
+        report, cut = window.carry_on(agent.llm, agent.cfg, msgs, str(report), on_event, request=topic)
+    if cut == stuck.STUCK and not stuck.useful(report):
+        if on_event:
+            on_event("reset", "")
+            on_event("token", stuck.nothing(lang))
+        return stuck.nothing(lang)
     # some models write their own citation marks (【3†source】): every reference becomes a plain [3]
     tidy = re.sub(r"【\s*(\d+)[^】]*】", r"[\1]", report)
     tidy = re.sub(r"\[(?:source|източник)\s*(\d+)\]", r"[\1]", tidy, flags=re.I)
@@ -178,9 +195,9 @@ def run(agent, topic: str, on_event=None, lang: str | None = None, search=None, 
         on_event("token", tidy)
     report = tidy
     if cut:
-        report += window.note(lang)
+        report += window.note(lang, cut)
         if on_event:
-            on_event("token", window.note(lang))
+            on_event("token", window.note(lang, cut))
     listing = ("\n\n## Източници\n" if bg else "\n\n## Sources\n") + "\n".join(
         f"{n}. [{s['title']}]({s['url']})" for n, s in enumerate(sources, 1))
     if on_event:

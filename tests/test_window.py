@@ -230,7 +230,7 @@ class CutAnswer(unittest.TestCase):
         call = '{ "tool": "undo", "args": { "text": "whole", "more": "' + "x" * 300 + '" } }'
         inner = '{"tool": "fs_write", "args": {"path": "a", "content": {"tool": "undo", "args": {}}, "x": "ha'
         proper, done = '{"tool": "now", "args": {}, "answer": ""}', '{"tool": "none", "args": {}, "answer": "Saved."}'
-        talk = "ed by chlorophyll. " * 15
+        talk = "ed by chlorophyll. " + " ".join(f"Part {i} is about leaf {i * 7}." for i in range(12))  # no loop
         for cls in (Fake, FakeStream):
             for pieces in ([(call, False)], [(talk + "\n\n" + call, False)], [(talk + call[:-30], True)], [(call[:60], True)],
                            [("ed. " + call[:5], True), (call[5:], False)], [("ed.\n" + inner, True)],
@@ -437,6 +437,7 @@ class StopReason(unittest.TestCase):
             sent = post.call_args.kwargs["json"]
             self.assertEqual(sent["messages"][0]["content"], "RULES")
             self.assertLessEqual(window.size(sent["messages"]) + sent["options"]["num_predict"], 4096)
+            self.assertEqual(sent["options"]["repeat_penalty"], 1.05)  # measured in #142: 1.1 lost an amount in a call
 
 
 class Research(unittest.TestCase):

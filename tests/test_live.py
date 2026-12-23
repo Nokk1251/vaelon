@@ -1,6 +1,7 @@
 """Live voice bridge: the messages it builds and reads, and how a spoken request reaches the normal agent.
 Offline: no connection to Google is made."""
 import base64
+import itertools
 import os
 import sys
 import tempfile
@@ -116,9 +117,9 @@ class SpokenRequest(unittest.TestCase):
     def test_a_cancelled_request_says_so(self):
         class Slow:
             def chat_stream(self, messages, **kw):
-                for _ in range(200):
+                for letters in itertools.islice(itertools.permutations("storyline", 6), 200):  # never the same word: no loop
                     time.sleep(0.02)
-                    yield "word "
+                    yield "".join(letters) + " "
 
             def chat(self, messages):
                 return "x"

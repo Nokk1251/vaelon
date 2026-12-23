@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import config, conversation, fastpath, intents, profile, research, router, skills, window
+from . import config, conversation, fastpath, intents, profile, research, router, skills, stuck, window
 from .config import Config
 from . import advice as _advice
 from . import crisis as _crisis
@@ -173,7 +173,7 @@ CALL_ONLY = ("You wrote a long answer and then asked for a tool inside its text.
              "tool, send ONLY the tool call now, as one JSON object, with an empty \"answer\".")
 FAILURE_PREFIXES = ("I could not reach any language model", "The model returned an empty answer", "error:",
                     "I did not run the last step",
-                    "Step limit reached", "I stopped: I was repeating")
+                    "Step limit reached", "I stopped: I was repeating", *stuck.NOTHING)
 
 
 def _wrong_language(question: str, answer: str) -> bool:
@@ -363,8 +363,9 @@ class Agent:
         return "\n\n".join(parts)
 
     def _complete(self, msgs: list[dict], on_event, fmt: dict | None = None, active: set | None = None,
-                  roomy: bool = False):
-        """One model turn. Returns (reply, streamed); the reply is a window.Cut when the length limit stopped it.
+                  roomy: bool = False, request: str = ""):
+        """One model turn. Returns (reply, streamed); the reply is a window.Cut when the length limit stopped it, and
+        a stuck.Stuck (the readable text, never JSON) when the model was stopped because it only repeated itself.
         Structured mode streams only the "answer" field; legacy mode streams plain text (a reply starting with '{' is
         a tool call and is never streamed)."""
         kw = {"fmt": fmt} if fmt else {}
@@ -374,28 +375,40 @@ class Agent:
             kw["tools"] = registry.openai_tools(sorted(active))
         if on_event and hasattr(self.llm, "chat_stream"):
             buf, mode, streamer, streamed, cut = "", None, AnswerStreamer(), False, False
+            guard, stream = stuck.Guard(request), None
+
+            def show(text: str) -> None:
+                nonlocal streamed
+                if text:
+                    on_event("token", text)
+                    streamed = True
+
             try:
-                for chunk in self.llm.chat_stream(msgs, **kw):
+                stream = self.llm.chat_stream(msgs, **kw)
+                for chunk in stream:
                     buf += chunk
                     cut = cut or isinstance(chunk, window.Cut)
+                    text = ""  # what the person may read of this chunk
                     if fmt:
                         text = streamer.feed(chunk)
-                        if text:
-                            on_event("token", text)
-                            streamed = True
-                        continue
-                    if mode is None and buf.strip():
+                    elif mode is None and buf.strip():
                         mode = "json" if buf.lstrip().startswith(("{", "`", "<think>")) else "text"
-                        if mode == "text":
-                            on_event("token", buf)
-                            continue
+                        text = buf if mode == "text" else ""
                     elif mode == "text":
-                        on_event("token", chunk)
+                        text = chunk
+                    show(guard.feed(text))
+                    if guard.stuck:
+                        return stuck.Stuck(guard.kept), True
                 if buf:
-                    return window.Cut(buf) if cut else buf, streamed or mode == "text"
+                    show(guard.end())
+                    if guard.stuck:
+                        return stuck.Stuck(guard.kept), True
+                    return window.Cut(buf) if cut else buf, streamed
             except Exception:
                 if buf:  # partial stream then failure: let the caller fall back
                     on_event("reset", "")
+            finally:
+                stuck.close(stream)
         return self.llm.chat(msgs, **kw), False
 
     def _window(self) -> list[dict]:
@@ -657,7 +670,8 @@ class Agent:
                                                  f"result{' in Bulgarian' if is_bg else ''}, as long as the question needs (see LENGTH)."}]
         seen: dict[str, int] = {}
         trace: list[tuple[str, bool]] = []
-        repaired = roomy = still_cut = False
+        repaired = roomy = False
+        still_cut = ""  # why the answer is not whole: window.CUT or stuck.STUCK
         steps, talk = max_steps or self.cfg.max_steps, ""
 
         def run_one(name: str, args: dict) -> str:
@@ -699,25 +713,30 @@ class Agent:
         for step in range(steps):
             try:
                 reply, streamed = self._complete(self._trim(msgs, req_at, roomy), on_event, self._schema(active),
-                                                 active, roomy)
+                                                 active, roomy, request)
             except Exception as e:  # LLMError after retries/fallbacks
                 final = f"I could not reach any language model: {e}"
+                break
+            if isinstance(reply, stuck.Stuck):  # stopped while it was writing; never carried on
+                final, still_cut = str(reply), stuck.STUCK
                 break
             obj = extract_json(reply)
             cut = isinstance(reply, window.Cut)
             if obj is None and is_wrapped(reply):  # Vaelon's own JSON, but cut or broken: never shown as it is
                 final = answer_in(reply)
                 if final.strip():  # the answer is readable up to the cut: go on from there
-                    if on_event and not streamed:
-                        on_event("token", final)
-                    if cut:
+                    if not streamed:
+                        final, still_cut = stuck.check(final, request)
+                        if on_event:
+                            on_event("token", final)
+                    if cut and not still_cut:
                         try:
                             final, still_cut = window.carry_on(self.llm, self.cfg, msgs, final, on_event, req_at,
-                                                               _asks_for_tool)
+                                                               _asks_for_tool, request)
                         except window.Call as c:  # it chatted first, then asked for a tool
                             if ask_again(c.text):
                                 continue
-                            final, still_cut = c.text, True
+                            final, still_cut = c.text, window.CUT
                     break
             if obj is None and (is_wrapped(reply) or _asks_for_tool(reply)):
                 # a tool call that is cut or broken (also after some text) never runs and is never shown: ask once more
@@ -745,21 +764,25 @@ class Agent:
                 "answer" in obj and set(obj) <= {"args", "answer", "thought", "thoughts", "thinking", "reasoning"}))
             if own and obj and ("final" in obj or idle):
                 final = str(obj.get("final", obj.get("answer", ""))).strip()
-                if on_event and not streamed:
-                    on_event("token", final)
+                if not streamed:
+                    final, still_cut = stuck.check(final, request)
+                    if on_event:
+                        on_event("token", final)
                 break
             if not isinstance(obj, dict) or idle:
                 final = visible(reply)  # plain text; also "show me a JSON example": the reply is the answer
-                if on_event and not streamed:
-                    on_event("token", final)
-                if cut and final.strip():
+                if not streamed:
+                    final, still_cut = stuck.check(final, request)
+                    if on_event:
+                        on_event("token", final)
+                if cut and final.strip() and not still_cut:
                     try:
                         final, still_cut = window.carry_on(self.llm, self.cfg, msgs, final, on_event, req_at,
-                                                           _asks_for_tool)
+                                                           _asks_for_tool, request)
                     except window.Call as c:  # it chatted first, then asked for a tool
                         if ask_again(c.text):
                             continue
-                        final, still_cut = c.text, True
+                        final, still_cut = c.text, window.CUT
                 break
             if streamed and on_event:
                 on_event("reset", "")  # it chatted, then called a tool: drop the partial text
@@ -787,11 +810,16 @@ class Agent:
         else:
             final = "Step limit reached before the task finished."
         final = _clean(final)
-        final = self._fix_language(final, ctx.extra.get("lang"), on_event)
+        if still_cut == stuck.STUCK and not stuck.useful(final):
+            final, still_cut = stuck.nothing(want), ""
+            if on_event:
+                on_event("reset", "")
+                on_event("token", final)
+        final = self._fix_language(final, ctx.extra.get("lang"), on_event, request)
         if shortened and not final.startswith(FAILURE_PREFIXES):
             final = self._add(final, window.long_request_note(want), on_event)
         if still_cut:
-            final = self._add(final, window.note(want), on_event)
+            final = self._add(final, window.note(want, still_cut), on_event)
         if not final.strip():
             final = ("The model returned an empty answer. Please ask again - if it keeps happening, run "
                      "`vaelon models` and pick another model.")
@@ -818,7 +846,7 @@ class Agent:
             on_event("token", line)
         return final + line
 
-    def _fix_language(self, final: str, want: str | None, on_event=None) -> str:
+    def _fix_language(self, final: str, want: str | None, on_event=None, request: str = "") -> str:
         """Safety net: an English question must get an English answer, a Bulgarian one a Bulgarian answer,
         even when the sources were in German. Translates once if the model drifted."""
         if not want or not final.strip() or final.startswith(FAILURE_PREFIXES):
@@ -832,18 +860,18 @@ class Agent:
         msgs = [{"role": "system", "content": f"Translate the user's text into {target}. Keep the meaning, numbers, "
                                               "names, lists and line breaks. Output only the translation."},
                 {"role": "user", "content": final}]
-        still_cut = False
         try:
-            fixed = self.llm.chat(msgs)
-            if isinstance(fixed, window.Cut) and fixed.strip():  # a long answer: its translation must not lose the end
-                fixed, still_cut = window.carry_on(self.llm, self.cfg, msgs, visible(fixed))
+            reply = self.llm.chat(msgs)
+            fixed, still_cut = stuck.check(visible(reply), request)
+            if isinstance(reply, window.Cut) and fixed.strip() and not still_cut:  # its end must not be lost
+                fixed, still_cut = window.carry_on(self.llm, self.cfg, msgs, fixed, request=request)
         except Exception:
             return final
         fixed = _clean(fixed or "")
-        if not fixed.strip():
+        if not fixed.strip() or (still_cut == stuck.STUCK and not stuck.useful(fixed)):
             return final
         if still_cut:
-            fixed += window.note(want)
+            fixed += window.note(want, still_cut)
         if on_event:
             on_event("reset", "")
             on_event("token", fixed)

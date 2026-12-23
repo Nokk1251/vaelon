@@ -12,11 +12,13 @@ from __future__ import annotations
 
 import re
 
+from . import stuck
 from .structured import is_wrapped
 
 PER_MESSAGE = 6  # the role marks around every message
 MARK = "\n[... shortened to fit the model's window ...]\n"
 MORE = 2  # a cut answer is carried on at most this many times, then it is marked as cut
+CUT = "cut"  # why an answer is not whole (the other reason: stuck.STUCK)
 ROOMY = 3  # the second try of a cut tool call may be this many times longer than a normal answer
 CONTINUE = ("Your answer above was cut by the length limit. Begin with its last five words, repeated exactly as they "
             "stand there, and go on from that point. Do not start over, no introduction. Plain text only.")
@@ -141,7 +143,9 @@ def fit(msgs: list[dict], limit: int, req: int | None = None) -> list[dict]:
     return system + rest
 
 
-def note(lang: str | None) -> str:
+def note(lang: str | None, why: str = CUT) -> str:
+    if why == stuck.STUCK:
+        return stuck.note(lang)
     if lang == "bg":
         return ("\n\n[Отговорът е прекъснат: достигна ограничението за дължина. Попитай за липсващата част или поискай "
                 "по-кратък отговор.]")
@@ -188,10 +192,11 @@ def _asked(before: str, piece: str, asks) -> int:
 
 
 def carry_on(llm, cfg, msgs: list[dict], text: str, on_event=None, req: int | None = None,
-             asks=None) -> tuple[str, bool]:
-    """Continue a cut answer. Returns (the whole text, is it still cut). The text so far must already have been sent
-    to `on_event`; only the new part is sent. Nothing ever runs from this free text: if `asks` (is this a tool call?) finds
-    one in it, `Call` is raised."""
+             asks=None, request: str = "") -> tuple[str, str]:
+    """Continue a cut answer. Returns (the whole text, why it is still not whole: CUT, STUCK or ""). The text so far
+    must already have been sent to `on_event`; only the new part is sent. Nothing ever runs from this free text: if
+    `asks` (is this a tool call?) finds one in it, `Call` is raised. A model that begins to repeat itself is stopped
+    (`request`: what the person asked for, see stuck.wanted)."""
     prefill = bool(getattr(llm, "supports_prefill", False))  # the model goes on inside its own message
     limit = prompt_limit(cfg)
     for _ in range(MORE):
@@ -202,8 +207,19 @@ def carry_on(llm, cfg, msgs: list[dict], text: str, on_event=None, req: int | No
         if limit is not None:
             base = fit(msgs, limit - size(tail), req)
             if size(base) + size(tail) > limit or base[0] != msgs[0]:
-                return text, True  # no room left to read the answer so far and write more
+                return text, CUT  # no room left to read the answer so far and write more
         start, sent, piece, cut, told = text, False, "", False, 0
+        guard, stream = stuck.Guard(request, text), None
+
+        def show(new: str) -> None:
+            if new and on_event:
+                on_event("token", new)
+
+        def stopped() -> tuple[str, str]:
+            if on_event and len(guard.kept) < len(start):  # the loop began before the cut: take its start back
+                on_event("reset", "")
+                on_event("token", guard.kept)
+            return guard.kept, stuck.STUCK
 
         def begin(first: str) -> str | None:
             """The new text without what was repeated; None = the model started over."""
@@ -219,34 +235,41 @@ def carry_on(llm, cfg, msgs: list[dict], text: str, on_event=None, req: int | No
 
         try:
             if on_event and hasattr(llm, "chat_stream"):
-                for chunk in llm.chat_stream(base + tail):
+                stream = llm.chat_stream(base + tail)
+                for chunk in stream:
                     cut = cut or isinstance(chunk, Cut)
                     piece += chunk
                     if sent:
                         if len(piece) > told and not (asks and _MAYBE.search((start[-30:] + piece)[told:])):  # maybe a call: not on the screen
-                            on_event("token", piece[told:])
+                            show(guard.feed(piece[told:]))
                             told = len(piece)
                     elif len(piece) >= 200 and not (asks and _MAYBE.search((start[-30:] + piece)[told:])):
                         fresh = begin(piece)
                         if fresh is None:
-                            return text, True
-                        on_event("token", fresh)
+                            return text, CUT
+                        show(guard.feed(fresh))
                         piece, sent, told = fresh, True, len(fresh)
+                    if guard.stuck:
+                        return stopped()
             else:
                 reply = llm.chat(base + tail)
                 piece, cut = str(reply), isinstance(reply, Cut)
         except Exception:  # the model went away: keep what there is, and say that it is not all
-            return text + piece[:told], True
+            show(guard.end())
+            return stopped() if guard.stuck else (text + piece[:told], CUT)
+        finally:
+            stuck.close(stream)
         fresh = piece if sent else begin(piece)
         at = _asked(start, piece if fresh is None else fresh, asks)
         if at != -1:
             raise Call((start + (fresh or ""))[:at].rstrip())
         if fresh is None:
-            return text, True
+            return text, CUT
         piece = fresh
-        if len(piece) > told and on_event:
-            on_event("token", piece[told:])
+        show(guard.feed(piece[told:]) + guard.end())
+        if guard.stuck:
+            return stopped()
         text += piece
         if not cut or not piece.strip():
-            return text, cut
-    return text, True
+            return text, CUT if cut else ""
+    return text, CUT
