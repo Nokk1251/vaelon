@@ -10,6 +10,11 @@
   An installation that already has invoices, quotes, deals, business details or company mode starts with it on after the
   update. While company mode is on, the business part is always shown.
 ### Changed
+- **A new website** (#146): the same look, now alive. Glowing embers form the VAELON wordmark, move aside for the
+  mouse, and travel down the page to form a letter, a house, a laptop, a shield and the dotted V. The page is less than
+  half as long to read, shows two large real screens with made-up demo data, and keeps the requirements, the
+  first-launch note and the honest security wording. The embers can be paused, stand still when the system asks for
+  reduced motion, and become plain pictures without WebGL or scripts, or on a computer that is too slow. No cookies, tracking, libraries or outside requests.
 - **Local model: a shorter prompt** (#133): the special tools a request needs (money, files, documents ...) now come
   as a short list after the everyday ones, and only the few that match the request are described in full. Every tool
   stays reachable, and a call with wrong arguments is answered with the right ones. The start of the prompt is the same
