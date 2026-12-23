@@ -1030,7 +1030,6 @@ code.grow { font-size: 12.5px; word-break: break-all; }
 /* ---------- the Home looks: assistant and today / assistant first / Vaelon briefs you ---------- */
 .home-orb { display: block; margin: 0 auto; flex: none; }
 .home-sub { color: var(--text-2); font-size: 16px; margin-top: 4px; text-align: center; }
-.home-sub.left { text-align: left; }
 .home.centred .home-in { text-align: center; padding-top: 24px; }
 .home.centred h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; margin-top: 6px; text-wrap: balance; }
 .home.centred .home-ask { margin-top: 22px; text-align: left; }
@@ -1047,28 +1046,11 @@ code.grow { font-size: 12.5px; word-break: break-all; }
   background: var(--surface); color: var(--text); font-size: 14px; cursor: pointer; text-align: left; }
 .pill-x:hover { background: var(--surface-2); }
 .pill-x small { color: var(--text-2); font-size: 13px; }
-.pill-x small.bad, .tli small.bad, .row-amt.bad { color: var(--danger); }
-.pill-x small.warn, .tli small.warn { color: var(--warn); }
-.pill-x small.good, .tli small.good { color: var(--ok); }
+.pill-x small.bad { color: var(--danger); }
+.pill-x small.warn { color: var(--warn); }
+.pill-x small.good { color: var(--ok); }
 .home-in.wide { max-width: 1120px; }
-.today-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 28px; align-items: start; }
-.hello-orb { display: flex; align-items: center; gap: 16px; }
-.hello-orb h1 { font-size: 30px; }
-.label-x { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); font-weight: 600; margin: 0 4px 10px; }
-.home-convs { margin-top: 4px; }
-.home-conv { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 0; border-radius: 16px; background: none;
-  color: var(--text); cursor: pointer; text-align: left; }
-.home-conv:hover { background: var(--surface); }
-.today-col { position: sticky; top: 0; }
-.tcard { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 14px 16px; margin-bottom: 12px; }
-.tcard h3 { display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 650; margin-bottom: 6px; }
-.tcard h3 button { border: 0; background: none; color: var(--accent); font-weight: 600; font-size: 13px; cursor: pointer; }
-.tli { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 0; border: 0; background: none; color: var(--text);
-  text-align: left; cursor: pointer; }
-.tli.col { flex-direction: column; align-items: stretch; gap: 8px; }
-.tli-row { display: flex; align-items: center; gap: 12px; }
-.tli .row-t small { display: block; }
-.tmuted { color: var(--text-2); font-size: 14px; padding: 4px 0 6px; }
+.today-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 44px; align-items: start; }
 .brief-in { max-width: 780px; }
 .brief-say { display: flex; gap: 14px; align-items: flex-start; margin: 4px 0 12px; }
 .brief-say .home-orb { margin: 4px 0 0; }
@@ -1082,13 +1064,72 @@ code.grow { font-size: 12.5px; word-break: break-all; }
 .brief-acts button { padding: 9px 14px; border-radius: 999px; border: 0; background: var(--accent-soft); color: var(--accent); font-weight: 600;
   font-size: 14px; cursor: pointer; }
 .brief-acts button:hover { background: var(--accent); color: var(--accent-ink); }
+/* the look "Assistant and today" */
+.home-in.wide { padding: 24px 30px 60px; }
+.home-in.wide.first { max-width: 760px; padding-top: min(9vh, 90px); }
+.day-working { margin-bottom: 6px; }
+.day-hello { display: flex; align-items: center; gap: 22px; min-height: 172px; margin-bottom: 22px; }
+/* the picture is larger than the place it takes, so a wing that swings out is not cut off */
+.home-flock { flex: none; width: 318px; height: 250px; margin: -44px -70px -44px -72px; pointer-events: none;
+  -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent); mask-image: radial-gradient(closest-side, #000 72%, transparent); }
+.day-hello > div { position: relative; min-width: 0; }
+.day-hello h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; margin: 3px 0 6px; text-wrap: balance; }
+.day-say { min-height: 1.5em; font-size: 16px; color: var(--text); text-wrap: pretty; overflow-wrap: anywhere; }
+.home-in.wide .home-chips { margin: -8px 0 0; }
+.day-ai { margin: 14px 4px 0; font-size: 12.5px; color: #85858f; }
+.home-in.wide .home-convs { margin-top: 32px; }
+.day-h { font-size: 14.5px; font-weight: 650; }
+.home-convs .day-h { margin: 0 0 6px; }
+.day-talk { display: block; width: 100%; padding: 9px 12px; margin: 0 -12px; border: 0; border-radius: 14px; background: none; text-align: left; cursor: pointer; }
+.day-talk:hover { background: var(--surface); }
+.day-talk b { display: block; font-size: 14.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-talk small, .day-n small { display: block; margin-top: 1px; font-size: 13px; font-weight: 400; color: #8f8f99; }
+.day-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.day-card { padding: 16px 12px 10px; border-radius: 22px; background: var(--surface); border: 1px solid var(--border); }
+.day-card ul { list-style: none; }
+.day-top { display: flex; align-items: baseline; gap: 12px; padding: 0 8px; margin-bottom: 8px; }
+.day-top .day-h { flex: 1; }
+.day-top time, .day-top > span { font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.day-top button { border: 0; background: none; color: var(--accent); font-weight: 600; font-size: 13px; cursor: pointer; }
+.day-row { display: flex; align-items: center; gap: 13px; width: 100%; padding: 8px; border: 0; border-radius: 14px; background: none;
+  font-size: 14.5px; text-align: left; cursor: pointer; }
+.day-row:hover { background: var(--surface-2); }
+.day-t { flex: none; width: 82px; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.day-n { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.day-n > span:first-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.day-a { flex: none; max-width: 45%; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+.day-a.plus { color: var(--ok); }
+.day-row.past .day-t, .day-row.past .day-n { color: #83838d; }
+.day-row.next .day-t, .day-row.on .day-t { color: var(--accent-2); font-weight: 650; }
+.day-row.next .day-n, .day-row.on .day-n { font-weight: 600; }
+.day-row.next, .day-row.on { background: rgba(255, 122, 31, 0.085); }
+li:has(> .day-row.on) ~ li > .day-row.next:not(:hover) { background: none; } /* one thing stands out: what is going on, else what is next */
+.day-row.late .day-t, .day-row.late .day-a, .day-t.bad { color: #ff7b78; }
+.day-row.more .day-n { color: var(--text-2); font-size: 13.5px; }
+.day-row.more .day-a { color: var(--text-2); font-weight: 500; font-size: 13.5px; }
+.day-row.budget { flex-direction: column; align-items: stretch; gap: 8px; color: var(--text-2); font-size: 13.5px; }
+.day-row.budget .track { height: 6px; }
+.day-quiet { padding: 2px 8px 10px; font-size: 14px; color: var(--text-2); }
+.dayline { position: relative; height: 3px; margin: 16px 8px 16px; border-radius: 3px; background: var(--surface-3); }
+.dayline i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: linear-gradient(90deg, rgba(255, 122, 31, 0.2), var(--accent)); }
+.dayline b { position: absolute; top: 50%; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: #ffd0a8; box-shadow: 0 0 0 2px var(--surface); }
+.dayline b.past { background: #83838d; }
+.dayline em { position: absolute; top: 50%; width: 3px; height: 13px; margin: -6.5px -1.5px; border-radius: 3px; background: var(--accent-2);
+  box-shadow: 0 0 10px 1px rgba(255, 122, 31, 0.7); }
 @media (max-width: 860px) {
-  .today-grid { grid-template-columns: minmax(0, 1fr); }
-  .today-col { position: static; }
+  .today-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .today-grid > div:first-child { display: contents; } /* one column: the day comes before the old conversations */
+  .today-grid .day-side { margin-top: 22px; }
+  .today-grid .home-convs { order: 1; }
 }
 @media (max-width: 560px) {
   .home.centred h1 { font-size: 27px; }
-  .hello-orb h1 { font-size: 25px; }
+  .home-in.wide { padding: 4px 16px 40px; }
+  .day-hello { gap: 8px; min-height: 128px; margin-bottom: 18px; }
+  .day-hello h1 { font-size: 26px; }
+  .home-in.wide .home-chips { flex-wrap: nowrap; overflow-x: auto; margin: -8px -16px 0; padding: 0 16px 4px; }
+  .home-in.wide .home-chips button { flex: none; }
+  .home-flock { width: 192px; height: 160px; margin: -30px -40px -30px -46px; }
   .brief-acts { margin-left: 0; }
   .brief-say { flex-direction: column; align-items: center; }
   .home-hl { white-space: normal; }

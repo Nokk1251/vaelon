@@ -10,6 +10,12 @@
   An installation that already has invoices, quotes, deals, business details or company mode starts with it on after the
   update. While company mode is on, the business part is always shown.
 ### Changed
+- **The Home look "Assistant and today" is refreshed** (#140): the same layout with a livelier flock, and one sentence
+  under the greeting that says what is left today and what is next. The Today card has a thin line of the day with your
+  appointments on it; what is over is dimmed, what is going on or next stands out. A new "Coming up" card shows the next
+  30 days, apart from money. A late bill says "late" in words. A first day shows no empty boxes, only how to start. The
+  flock is drawn without WebGL, rests while it is off the screen and stands still with "reduce motion". The look you
+  chose in Settings > Look and sound stays as it is, and the other three looks did not change.
 - **Local model: a shorter prompt** (#133): the special tools a request needs (money, files, documents ...) now come
   as a short list after the everyday ones, and only the few that match the request are described in full. Every tool
   stays reachable, and a call with wrong arguments is answered with the right ones. The start of the prompt is the same

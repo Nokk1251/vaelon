@@ -25,6 +25,7 @@ import HomePage from "./HomePage";
 import PickSheet, { type PickItem } from "./PickSheet";
 import SignIn from "./SignIn";
 import { suggestionsFor } from "@/lib/coreText";
+import { greeting } from "@/lib/day";
 import type { CompanyState, Shown } from "@/lib/vaelonApi";
 import SetupWizard from "./SetupWizard";
 import TaskPanel, { taskStatus, type Task } from "./TaskPanel";
@@ -87,11 +88,6 @@ const SECTIONS = {
 } as const satisfies Record<string, readonly MoneyTab[]>;
 type Section = keyof typeof SECTIONS;
 const SECTION_ICON: Record<Section, string> = { pay: "out", get: "in", plan: "chart", biz: "briefcase" };
-
-function greeting(t: { greetMorning: string; greetDay: string; greetEvening: string }): string {
-  const h = new Date().getHours();
-  return h < 5 ? t.greetEvening : h < 12 ? t.greetMorning : h < 18 ? t.greetDay : t.greetEvening;
-}
 
 export default function VaelonShell() {
   const stageRef = useRef<HTMLDivElement>(null);
