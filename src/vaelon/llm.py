@@ -109,6 +109,11 @@ class MockLLM:
         return self.replies.pop(0) if self.replies else '{"final": "done"}'
 
 
+# A light push against repeating (#142). The default model comes with 1 (off) and got stuck in about half of the long
+# Bulgarian answers; with 1.05 in none of 8. Do not raise it without measuring tool calls: at 1.1 a call lost an amount.
+REPEAT_PENALTY = 1.05
+
+
 def _ollama_body(c: Config, messages: list[dict], fmt: dict | None, stream: bool, roomy: bool) -> dict:
     """Request body for Ollama. The prompt always fits the window (Ollama refuses a longer one), and the answer can never push the prompt out of it."""
     messages = fit(messages, prompt_limit(c, roomy))
@@ -118,7 +123,7 @@ def _ollama_body(c: Config, messages: list[dict], fmt: dict | None, stream: bool
             "think": False,  # skip qwen3-style hidden reasoning: much faster
             **({"format": fmt} if fmt else {}),
             "keep_alive": "30m",  # keep the model in RAM between requests
-            "options": {"num_ctx": c.num_ctx, "temperature": 0.2, "num_predict": room}}
+            "options": {"num_ctx": c.num_ctx, "temperature": 0.2, "num_predict": room, "repeat_penalty": REPEAT_PENALTY}}
 
 
 class LLM:

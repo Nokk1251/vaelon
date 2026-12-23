@@ -1,4 +1,5 @@
 """Several tasks at once, several tools at once, the lookup cache, cancel, spoken mode, legal notices (all offline)."""
+import itertools
 import os
 import sys
 import tempfile
@@ -123,9 +124,9 @@ class SlowLLM:
 
     def chat_stream(self, messages, **kw):
         self.calls += 1
-        for _ in range(100):
+        for letters in itertools.islice(itertools.permutations("storyline", 6), 100):  # never the same word: no loop
             time.sleep(0.03)
-            yield "word "
+            yield "".join(letters) + " "
 
     def chat(self, messages):
         return "never used"
