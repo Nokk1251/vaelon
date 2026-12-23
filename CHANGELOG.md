@@ -10,6 +10,12 @@
   An installation that already has invoices, quotes, deals, business details or company mode starts with it on after the
   update. While company mode is on, the business part is always shown.
 ### Changed
+- **The Home look "Assistant and today" is refreshed** (#140): the same layout with a livelier flock, and one sentence
+  under the greeting that says what is left today and what is next. The Today card has a thin line of the day with your
+  appointments on it; what is over is dimmed, what is going on or next stands out. A new "Coming up" card shows the next
+  30 days, apart from money. A late bill says "late" in words. A first day shows no empty boxes, only how to start. The
+  flock is drawn without WebGL, rests while it is off the screen and stands still with "reduce motion". The look you
+  chose in Settings > Look and sound stays as it is, and the other three looks did not change.
 - **A new website** (#146): the same look, now alive. Glowing embers form the VAELON wordmark, move aside for the
   mouse, and travel down the page to form a letter, a house, a laptop, a shield and the dotted V. The page is less than
   half as long to read, shows two large real screens with made-up demo data, and keeps the requirements, the
