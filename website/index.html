@@ -50,7 +50,7 @@ h2 { font-size: clamp(38px, 5.4vw, 80px); line-height: 1.03; letter-spacing: -.0
 .hero { position: relative; min-height: 100vh; min-height: 100svh; display: flex; align-items: center; padding: 84px 0 48px; }
 .hero .in { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: none; }
 .word { width: min(100%, 1240px); aspect-ratio: 7.83; }
-.word { position: relative; } .word img { position: absolute; left: -6%; top: 50%; width: 112%; max-width: none; aspect-ratio: 5; transform: translateY(-50%); object-fit: cover; mix-blend-mode: screen; } .gl .word img { display: none; }
+.word { position: relative; } .word img { position: absolute; left: -6%; top: 50%; width: 112%; max-width: none; aspect-ratio: 5; transform: translateY(-50%); object-fit: cover; mix-blend-mode: screen; } .gl [data-shape]:not(.word) > canvas { display: none; } .word > canvas { filter: drop-shadow(0 0 16px rgba(255, 100, 20, .7)); }
 .hero h1 { margin-top: clamp(44px, 8.5vh, 88px); font-size: clamp(32px, 3.9vw, 58px); line-height: 1.1; letter-spacing: -.026em; }
 .hero h1 em { font-style: normal; color: var(--glow); }
 .hero .say { margin-top: 20px; } .hero .btn { margin-top: 34px; } .hero .fine { margin-top: 18px; }
@@ -74,7 +74,7 @@ h2 { font-size: clamp(38px, 5.4vw, 80px); line-height: 1.03; letter-spacing: -.0
 .sheet > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ltr { position: absolute; inset: 21% 17% auto 18%; font: 400 clamp(16px, 1.5vw, 21px)/1.62 var(--serif); color: #ffe9d3; } .ltr p + p { margin-top: 1.05em; } .ltr .mark { font: 400 14px/1.5 var(--body); color: #e0c3a8; margin-top: 2em; }
 .said { margin-top: 34px; padding-left: 22px; border-left: 3px solid var(--ember); font: 400 clamp(19px, 1.7vw, 24px)/1.45 var(--serif); color: var(--text); max-width: 22em; }
-.letter .fine { margin-top: 22px; }
+.letter .fine { margin-top: 20px; text-align: center; }
 .w { transition: opacity .7s; } .blank .w { opacity: 0; }
 
 .bills .duo { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
@@ -114,7 +114,7 @@ footer { border-top: 1px solid var(--line); } footer .in { display: flex; flex-w
   .word { aspect-ratio: 6.86; } .hero { padding: 76px 0 40px; }
   .hero h1 { margin-top: 40px; } .hero .btn { width: 100%; }
   .under, .duo, .bills .duo { grid-template-columns: minmax(0, 1fr); } .under { gap: 20px; }
-  .letter .duo > :first-child { order: 2; } .house { width: 260px; margin: 0 0 18px -6px; }
+  .house { width: 260px; margin: 0 0 18px -6px; }
   .shield { width: calc(100% + 16px); margin-inline: -8px; aspect-ratio: .78; } .card { width: 84%; padding: 18px; }
   .two { gap: 40px; grid-template-columns: 1fr; width: 100%; text-align: center; } .laptop { width: 112%; }
   .facts dl > div { grid-template-columns: 1fr; padding: 20px 0; }
@@ -171,8 +171,8 @@ footer { border-top: 1px solid var(--line); } footer .in { display: flex; flex-w
       <p class="said" data-quiet>Write to my landlord: the kitchen tap drips, please send someone this week.</p>
     </div>
     <figure><div class="sheet" data-shape="sheet"><div class="ltr" id="ltr" data-quiet>
-      <p>Dear Ms Novak,</p><p>The tap in our kitchen is dripping. Could you please send someone to repair it this week?</p><p>Kind regards,<br>Alex</p><p class="mark">Created with Vaelon, an AI assistant. Illustration.</p>
-    </div></div></figure>
+      <p>Dear Ms Novak,</p><p>The tap in our kitchen is dripping. Could you please send someone to repair it this week?</p><p>Kind regards,<br>Alex</p><p class="mark">Created with Vaelon, an AI assistant.</p>
+    </div></div><figcaption class="fine" data-quiet>An illustration.</figcaption></figure>
   </div>
 </section>
 
@@ -265,15 +265,15 @@ footer { border-top: 1px solid var(--line); } footer .in { display: flex; flex-w
     $("card-note").textContent = yes ? "Allowed by you. In the app, only now would the file be deleted." : "Denied. Nothing happened, and Vaelon is told so.";
   }));
 
-  /* ---- the letter writes itself once, when it is reached */
-  const ltr = $("ltr");
-  if (!calm.matches && "IntersectionObserver" in window && ltr.getBoundingClientRect().top > innerHeight) {
-    ltr.querySelectorAll("p:not(.mark)").forEach((p) => [...p.childNodes].forEach((n) => {
+  /* ---- the letter writes itself once, when it is reached. It is written out at once when drawing is slow */
+  const ltr = $("ltr"); let blank = false;
+  function write(now) { if (!blank) return; blank = false; if (now) ltr.querySelectorAll(".w").forEach((s) => { s.style.transition = "none"; }); ltr.classList.remove("blank"); }
+  if (!calm.matches && ltr.getBoundingClientRect().top > innerHeight) {
+    ltr.querySelectorAll("p").forEach((p) => [...p.childNodes].forEach((n) => {
       if (n.nodeType !== 3) return; const f = document.createDocumentFragment();
       n.data.split(/(?<= )/).forEach((w) => { const s = document.createElement("span"); s.className = "w"; s.textContent = w; f.append(s); }); n.replaceWith(f);
     }));
-    ltr.classList.add("blank");
-    new IntersectionObserver((es, o) => { if (!es.some((e) => e.isIntersecting)) return; o.disconnect(); ltr.querySelectorAll(".w").forEach((s, i) => { s.style.transitionDelay = 300 + i * 55 + "ms"; }); ltr.classList.remove("blank"); }, { threshold: .6 }).observe(ltr);
+    ltr.querySelectorAll(".w").forEach((s, i) => { s.style.transitionDelay = 200 + i * 45 + "ms"; }); blank = true; ltr.classList.add("blank");
   }
 
   /* ---- shapes. Drawn once with canvas paths, then sampled into points: x, y, depth, tone + 4 * how much the wind takes it.
@@ -350,19 +350,16 @@ footer { border-top: 1px solid var(--line); } footer .in { display: flex; flex-w
     const y = scrollY + H * .5; let v = rivers[0].v;
     for (let i = 1; i < rivers.length; i++) { const k = smooth(rivers[i].y - H * .35, rivers[i].y + H * .3, y); if (k > 0) v = v.map((a, n) => mix(a, rivers[i].v[n], k)); } return v;
   }
-  function raise() { for (const s of screens) { const r = quietNow() ? 0 : 1 - smooth(-.05, .62, (scrollY + H - s.y) / Math.min(H, s.h + 200)); if (Math.abs(r - s.r) > .002) { s.r = r; s.el.style.setProperty("--r", r.toFixed(3)); } } }
+  function raise() { if (blank && ltr.getBoundingClientRect().top < H * .72) write(); for (const s of screens) { const r = quietNow() ? 0 : 1 - smooth(-.05, .62, (scrollY + H - s.y) / Math.min(H, s.h + 200)); if (Math.abs(r - s.r) > .002) { s.r = r; s.el.style.setProperty("--r", r.toFixed(3)); } } }
 
-  /* ---- the still page: the same figures as plain dots */
-  function still() {
-    root.classList.remove("gl"); root.classList.add("still");
-    for (const f of figs) {
-      if (f.shape === "halo") continue;
-      if (f.shape === "word") { if (!f.el.querySelector(":scope > img")) { const im = new Image(); im.alt = ""; im.src = "wordmark.webp"; f.el.prepend(im); } continue; }
-      let cv = f.el.querySelector(":scope > canvas"); if (!cv) { cv = document.createElement("canvas"); cv.setAttribute("aria-hidden", "true"); f.el.prepend(cv); }
-      const w = f.w, h = f.h, d = Math.min(devicePixelRatio || 1, 2), s = seat(f); cv.width = w * d; cv.height = h * d; const c = cv.getContext("2d"), pt = points(f.shape, 30000); c.scale(d, d);
-      for (let i = 0; i < pt.length; i += 4) { const wd = Math.floor(pt[i + 3] / 4) / 15, t = pt[i + 3] % 4, far = wd ? rnd() ** 2 * wd * .12 : 0; c.fillStyle = t > 1.5 ? "#ff3a44" : `rgb(255,${Math.round(105 + 85 * t)},${Math.round(25 + 60 * t)})`; c.globalAlpha = .5 + .4 * Math.min(t, 1); c.fillRect(w / 2 + (pt[i] + far * f.wind[0]) * s[2], h / 2 + (pt[i + 1] + far * f.wind[1]) * s[3], 1.6, 1.6); }
-    }
+  /* ---- still pictures: the same figures as plain dots. The wordmark always starts as one, so it can be read at once */
+  function plain(f) {
+    if (f.shape === "halo") return; if (!f.cv) { f.cv = document.createElement("canvas"); f.cv.setAttribute("aria-hidden", "true"); f.el.prepend(f.cv); }
+    const w = f.w, h = f.h, d = Math.min(devicePixelRatio || 1, 2), s = seat(f), key = [w, h, d].join(); if (f.key === key) return; f.key = key; f.cv.width = w * d; f.cv.height = h * d;
+    const c = f.cv.getContext("2d"), pt = points(f.shape, f.shape === "word" && !phone() ? 60000 : 30000); c.scale(d, d);
+    for (let i = 0; i < pt.length; i += 4) { const wd = Math.floor(pt[i + 3] / 4) / 15, t = pt[i + 3] % 4, far = wd ? rnd() ** 2 * wd * .12 : 0; c.fillStyle = t > 1.5 ? "#ff3a44" : `rgb(255,${Math.round(105 + 85 * t)},${Math.round(25 + 60 * t)})`; c.globalAlpha = t < .2 ? .2 : .5 + .4 * Math.min(t, 1); c.fillRect(w / 2 + (pt[i] + far * f.wind[0]) * s[2], h / 2 + (pt[i + 1] + far * f.wind[1]) * s[3], 1.6, 1.6); }
   }
+  function still() { root.classList.remove("gl"); root.classList.add("still"); write(true); figs.forEach(plain); if (figs[0].cv) figs[0].cv.style.opacity = 1; }
 
   /* ---- WebGL2 */
   const cv = $("embers"), HEAD = "#version 300 es\nprecision highp float;\n";
@@ -373,7 +370,7 @@ float hush(vec2 q) { float k = 1.; for (int i = 0; i < 8; i++) { if (uQ[i].z <= 
     quad: HEAD + "out vec2 uv; void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); uv = p; gl_Position = vec4(p * 2. - 1., 0., 1.); }",
     flock: HEAD + `
 layout(location=0) in vec4 a; layout(location=1) in vec4 s0; layout(location=2) in vec4 s1; layout(location=3) in vec4 st; out vec4 vC; out vec4 vS;
-uniform vec2 uRes, uPtr, uPv, uW0, uW1; uniform vec4 uA, uB; uniform float uT, uDt, uDpr, uK, uIn, uBurst, uTurn0, uTurn1, uLum0, uLum1, uSz0, uSz1;
+uniform vec2 uRes, uPtr, uPv, uW0, uW1; uniform vec4 uA, uB; uniform float uT, uDt, uHome, uDpr, uK, uIn, uBurst, uTurn0, uTurn1, uLum0, uLum1, uSz0, uSz1;
 ${QUIET}${HEAT}
 vec2 place(vec4 s, vec4 at, vec2 wind, float turn, out float air) {
   float take = floor(s.w * .25) / 15., life = fract(uT * (.05 + .11 * a.w) + a.x * 7.); air = take > 0. ? life : 0.;
@@ -393,7 +390,7 @@ void main() {
   q += o * o * vec2(uRes.x * (.55 + .8 * a.y), uRes.y * (.55 * sin(a.z * 6.28) + .25 * sin(o * 5. + a.w * 6.)));
   vec2 off = st.xy, v = st.zw, d = q + off - uPtr; float near = exp(-dot(d, d) / 9800.);
   v += (normalize(d + .01) * near * (500. + 1500. * a.z) + uPv * near * (1.2 + 2.6 * a.y) + vec2(-d.y, d.x) * near * 7. * (a.w - .5) - off * (7. + 9. * a.w) - v * 4.2) * uDt;
-  off += v * uDt; vS = vec4(off, v); q += off;
+  off = (off + v * uDt) * uHome; v *= uHome; vS = vec4(off, v); q += off;
   gl_Position = vec4(q.x / uRes.x * 2. - 1., 1. - q.y / uRes.y * 2., 0., 1.);
   float tone = mod(e < .5 ? s0.w : s1.w, 4.), big = step(.988, a.z), hot = min(length(off) / 70., 1.);
   gl_PointSize = max(1.05, mix(uSz0, uSz1, e) * (mix(.8, 1.35, a.w) + big * .9 + step(.001, air) * .5 * a.y + fly * .5)) * uDpr;
@@ -437,7 +434,7 @@ void main() {
   o = vec4(vec3(.031, .031, .039) * (1. - c) + c + (h(gl_FragCoord.xy + fract(uT) * 61.) - .5) / 110., 1.); }`,
   };
 
-  let gl, G = null, dpr = 1, quality = 1, raf = 0, bad = false;
+  let gl, resting = false, G = null, dpr = 1, quality = 1, raf = 0, bad = false;
   function init() {
     gl = cv.getContext("webgl2", { antialias: false, alpha: false, failIfMajorPerformanceCaveat: true, powerPreference: "high-performance" }); if (!gl) return null;
     if (!(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"))) return null; gl.getExtension("OES_texture_float_linear");
@@ -458,7 +455,7 @@ void main() {
     gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f, w, h };
   }
   function size() {
-    measure(); raise(); if (!G) return; dpr = Math.min(devicePixelRatio || 1, 2) * quality; const w = Math.round(W * dpr), h = Math.round(cv.clientHeight * dpr); if (G.rt && w === cv.width && Math.abs(h - cv.height) < 2) return;
+    measure(); raise(); if (!G || resting) return; dpr = Math.min(devicePixelRatio || 1, 2) * quality; const w = Math.round(W * dpr), h = Math.round(cv.clientHeight * dpr); if (G.rt && w === cv.width && Math.abs(h - cv.height) < 2) return;
     cv.width = w; cv.height = h; if (G.rt) for (const x of Object.values(G.rt)) { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); }
     const s = W < 861 ? 3 : 4; G.rt = { dot: target(w, h), a: target(w / 2, h / 2), b: target(w / 2, h / 2), c: target(w / 8, h / 8), d: target(w / 8, h / 8), e: target(w / 8 / s, h / 8 / s), f: target(w / 8 / s, h / 8 / s) };
   }
@@ -467,22 +464,24 @@ void main() {
   for (const n of ["pointercancel", "pointerup"]) addEventListener(n, (e) => { if (e.pointerType !== "mouse") ptr[0] = ptr[1] = -9999; }, { passive: true });
   root.addEventListener("pointerleave", () => { ptr[0] = ptr[1] = -9999; });
   addEventListener("scroll", () => { raise(); wake(); }, { passive: true });
-  function wake() { touched = performance.now(); if (G && !raf) raf = requestAnimationFrame(frame); }
+  function wake() { touched = performance.now(); if (G && !raf && !resting) raf = requestAnimationFrame(frame); }
 
   const hold = $("pause");
   hold.addEventListener("click", () => { paused = !paused; hold.setAttribute("aria-pressed", paused); root.classList.toggle("held", paused); raise(); last = performance.now(); wake(); });
 
-  let last = 0, age = 0, spent = 0, seen = 0, good = 0, back = 0, share = 1, even = false, step = 0, flip = 0;
+  let last = 0, age = 0, spent = 0, seen = 0, good = 0, poor = 0, back = 0, tries = 0, share = 1, even = false, step = 0, flip = 0;
   function frame(now) {
     const still = quietNow(); raf = still ? 0 : requestAnimationFrame(frame);
     if (!still && now - touched > 12000 && (even = !even)) return; // nobody is moving: half the frames are enough
-    const raw = (now - last) / 1000, dt = Math.min(.034, raw); last = now; if (!paused) age += Math.min(raw, .5); const T = calm.matches ? 31 : age + 30, ease = (r) => still ? 1 : 1 - Math.exp(-dt * r);
-    if (age > .6 && raw < 1 && now - touched < 12000) { // a slow second: fewer pixels first, then fewer embers. Some smooth seconds: back up again, twice at most
+    const raw = Math.max(0, now - last) / 1000, dt = Math.min(raw, 1); last = now; if (!paused) age += raw; // real time: a slow computer sees fewer pictures, not a slower film
+    const T = calm.matches ? 31 : age + 30, ease = (r) => still ? 1 : 1 - Math.exp(-dt * r);
+    if (!still && raw < 3 && now - touched < 12000) { // a slow second: fewer pixels first, then fewer embers, then the still page. Some smooth seconds: back up again, twice at most
       spent += raw; if (++seen && spent > 1) { const fps = seen / spent; spent = seen = 0;
-        if (fps < 40) { good = 0; if (quality > .5) { quality = Math.max(.49, quality - (fps < 15 ? .34 : .17)); size(); } else share = Math.max(.3, share * .7); }
-        else if (++good > 4 && back < 2 && (quality < 1 || share < 1)) { good = 0; back++; quality = share = 1; size(); } } }
+        if (fps < 40) { good = 0; poor = fps < 12 || (fps < 24 && share <= .35) ? poor + 1 : 0; if (poor > 2) return rest(); if (quality > .5) { quality = Math.max(.49, quality - (fps < 15 ? .34 : .17)); size(); } else share = Math.max(.3, share * .7); }
+        else { poor = 0; if (++good > 4 && back < 2 && (quality < 1 || share < 1)) { good = 0; back++; quality = share = 1; size(); } } } }
     step += (stepNow() - step) * ease(5.5); if (still) step = Math.round(step); burst *= Math.exp(-dt * 1.6); turn += ((ptr[0] > -99 ? ptr[0] / W - .5 : 0) - turn) * ease(2);
-    for (const i of [0, 1]) { const v = old[i] > -99 && ptr[i] > -99 ? clamp((ptr[i] - old[i]) / Math.max(dt, .008), -1800, 1800) : 0; pv[i] += (v - pv[i]) * .35; old[i] = ptr[i]; }
+    for (const i of [0, 1]) { const v = old[i] > -99 && ptr[i] > -99 ? clamp((ptr[i] - old[i]) / Math.max(dt, .008), -1800, 1800) * Math.min(1, .034 / dt) : 0; pv[i] += (v - pv[i]) * .35; old[i] = ptr[i]; }
+    if (figs[0].cv) figs[0].cv.style.opacity = calm.matches ? 0 : 1 - smooth(2.3, 3.5, age);
     const ch = cv.clientHeight, { rt } = G, pass = (p, to, w, h) => { gl.useProgram(p.p); gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.viewport(0, 0, w, h); }, full = () => { gl.bindVertexArray(G.none); gl.drawArrays(gl.TRIANGLES, 0, 3); };
     const tex = (i, t, l) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(l, i); }, attr = (i, b) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 0, 0); };
     const q = new Float32Array(32); let n = 0; for (const o of quiet) { const y = o.y - scrollY; if (n < 8 && y < H + 60 && y + o.h > -60) { q.set([o.x + o.w / 2, y + o.h / 2, o.w / 2, o.h / 2], n * 4); n++; } }
@@ -493,7 +492,7 @@ void main() {
       gl.uniform2f(u.uRes, W, ch); gl.uniform1f(u.uT, T); gl.uniform1f(u.uDpr, dpr); gl.uniform1f(u.uIn, begun); gl.uniform4fv(u.uQ, q); gl.uniform1f(u.uHush, .10); gl.drawArrays(gl.POINTS, 0, G.R * share | 0); }
     { gl.useProgram(G.flock.p); const u = G.flock.u, i = Math.min(figs.length - 2, Math.floor(step)), A = figs[i], B = figs[i + 1], LUM = { word: phone() ? 1.5 : 1.0, halo: .5, sheet: .62, house: .34, laptop: .5, shield: .5, v: .36 }, k = 1 / share, SZ = { word: phone() ? 1.1 : 1.75, halo: 1.5, sheet: 1.5, house: 1.4, laptop: 1.5, shield: 1.5, v: 1.9 };
       attr(1, G.shapes[A.shape]); attr(2, G.shapes[B.shape]); attr(3, G.st[flip]); gl.uniform4fv(u.uA, seat(A)); gl.uniform4fv(u.uB, seat(B)); gl.uniform2fv(u.uW0, A.wind); gl.uniform2fv(u.uW1, B.wind); gl.uniform1f(u.uLum0, LUM[A.shape] * k); gl.uniform1f(u.uLum1, LUM[B.shape] * k); gl.uniform1f(u.uSz0, SZ[A.shape]); gl.uniform1f(u.uSz1, SZ[B.shape]);
-      gl.uniform2f(u.uRes, W, ch); gl.uniform2fv(u.uPtr, still ? [-9999, -9999] : ptr); gl.uniform2fv(u.uPv, pv); gl.uniform1f(u.uT, T); gl.uniform1f(u.uDt, still ? 0 : dt); gl.uniform1f(u.uDpr, dpr); gl.uniform1f(u.uK, clamp(step - i)); gl.uniform1f(u.uIn, calm.matches ? 1 : clamp((age - .15) / 3.4)); gl.uniform1f(u.uBurst, burst);
+      gl.uniform2f(u.uRes, W, ch); gl.uniform2fv(u.uPtr, still ? [-9999, -9999] : ptr); gl.uniform2fv(u.uPv, pv); gl.uniform1f(u.uT, T); gl.uniform1f(u.uDt, still ? 0 : Math.min(dt, .06)); gl.uniform1f(u.uHome, still ? 1 : Math.exp(-3 * Math.max(0, dt - .06))); gl.uniform1f(u.uDpr, dpr); gl.uniform1f(u.uK, clamp(step - i)); gl.uniform1f(u.uIn, calm.matches ? 1 : clamp((age - .15) / 3.4)); gl.uniform1f(u.uBurst, burst);
       { const w = still ? 0 : .10 * Math.sin(T * .4) + turn * .22; gl.uniform1f(u.uTurn0, A.shape === "halo" ? 0 : w); gl.uniform1f(u.uTurn1, B.shape === "halo" ? 0 : w); } gl.uniform4fv(u.uQ, q); gl.uniform1f(u.uHush, .16);
       gl.bindBuffer(gl.ARRAY_BUFFER, null); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, G.tf); gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, G.st[1 - flip]); gl.beginTransformFeedback(gl.POINTS); gl.drawArrays(gl.POINTS, 0, G.N * share | 0); gl.endTransformFeedback(); gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null); flip = 1 - flip; }
 
@@ -501,15 +500,21 @@ void main() {
     blur(rt.dot, rt.a, 1, 0); blur(rt.a, rt.b, 0, 1); blur(rt.b, rt.c, 1, 0); blur(rt.c, rt.d, 0, 1); blur(rt.d, rt.c, 1.6, 0); blur(rt.c, rt.d, 0, 1.6); blur(rt.d, rt.e, 1, 0); blur(rt.e, rt.f, 0, 1); blur(rt.f, rt.e, 2, 0); blur(rt.e, rt.f, 0, 2);
     pass(G.out, null, cv.width, cv.height); const o = G.out.u; tex(0, rt.dot.t, o.tDot); tex(1, rt.b.t, o.tB1); tex(2, rt.d.t, o.tB2); tex(3, rt.f.t, o.tB3); gl.uniform1f(o.uT, T); gl.uniform2f(o.uRes, W, ch); full();
   }
+  // too slow even with few embers: the still page. When the computer is smooth again, one more try
+  function rest() {
+    cancelAnimationFrame(raf); raf = 0; resting = true; still(); if (tries++) return;
+    (function look() { setTimeout(() => { let n = 0; const t = performance.now(); requestAnimationFrame(function f(now) { n++; if (now - t < 1000) return requestAnimationFrame(f); if (n < 50 || document.hidden) return look(); if (G && resting) { resting = false; quality = .66; share = .7; good = poor = spent = seen = 0; show(9); } }); }, 5000); })();
+  }
+  function show(from) { root.classList.add("gl"); root.classList.remove("still"); size(); age = from; step = stepNow(); last = performance.now(); wake(); if (!raf) raf = requestAnimationFrame(frame); }
   function start() {
-    cancelAnimationFrame(raf); raf = 0; measure(); raise();
+    cancelAnimationFrame(raf); raf = 0; measure(); raise(); if (resting) return still(); plain(figs[0]);
     if (!G && !bad) { try { G = init(); } catch (e) { console.warn("The embers could not start, the still page is shown.", e); G = null; } bad = !G; }
-    if (!G) return still();
-    root.classList.add("gl"); root.classList.remove("still"); size(); raise(); age = 0; step = stepNow(); last = performance.now(); wake(); if (!raf) raf = requestAnimationFrame(frame);
+    if (!G) return still(); show(0);
   }
   cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); cancelAnimationFrame(raf); raf = 0; G = null; still(); });
   cv.addEventListener("webglcontextrestored", start); calm.addEventListener("change", start);
-  let wait = 0; const again = () => { clearTimeout(wait); wait = setTimeout(() => { if (G && G.small !== (root.clientWidth <= 860)) { G = null; return start(); } size(); raise(); if (!G) still(); else wake(); }, 120); };
+  document.addEventListener("visibilitychange", () => { last = performance.now(); spent = seen = 0; });
+  let wait = 0; const again = () => { clearTimeout(wait); wait = setTimeout(() => { if (G && G.small !== (root.clientWidth <= 860)) { G = null; return start(); } size(); if (!G || resting) still(); else { if (age < 4) plain(figs[0]); wake(); } }, 120); };
   addEventListener("resize", again); addEventListener("load", again); if ("ResizeObserver" in window) new ResizeObserver(again).observe($("main"));
   start();
 })();
