@@ -8,6 +8,7 @@ import { category } from "@/lib/categories";
 import CatIcon from "./CatIcon";
 import Icon from "./Icon";
 import MiniOrb from "./MiniOrb";
+import SkyHome from "./SkyHome";
 import TodayHome, { total as sum, useNow } from "./TodayHome";
 import { money, tabAllowed, tabShown, type MoneyTab } from "./BillsPanel";
 import { locale, monthName } from "@/lib/locale";
@@ -24,8 +25,8 @@ const fill = (s: string, n: number | string) => s.replace("{n}", String(n));
 type Need = { key: string; cat: string; title: string; when: string; late: boolean; amount: string; plus?: boolean; open: () => void };
 type Ev = { ev: CalEvent; day: string };
 
-/** The home page. Four looks (Settings > Look and sound): the assistant and today (default), the assistant first,
- *  Vaelon briefs you, or the money overview. It only READS: every change happens in the sections or by asking Vaelon,
+/** The home page. Five looks (Settings > Look and sound): the assistant and today (default), the sky, the assistant
+ *  first, Vaelon briefs you, or the money overview. It only READS: every change happens in the sections or by asking Vaelon,
  *  so nothing here can move money or send anything. */
 export default function HomePage(props: {
   token: string; t: Strings; perms: string[] | null; show: Shown; owner: boolean; ready: boolean; hello: string; refresh: number;
@@ -33,7 +34,10 @@ export default function HomePage(props: {
   onAsk: (text: string) => void; onChat: () => void; onMoney: (tab: MoneyTab) => void; onCalendar: () => void;
   onOpenChat: (id: string) => void;
 }) {
-  const { token, t, perms, show, owner, look } = props;
+  const { token, t, perms, show, owner } = props;
+  const [noSky, setNoSky] = useState(false); // this computer cannot draw the sky (now): the default look stands in for it
+  const look: HomeStyle = props.look === "sky" && noSky ? "today" : props.look;
+  const byDay = look === "today" || look === "sky"; // the two looks made of the day and the next 30 days
   const h = t.homeP;
   const mayBudget = tabAllowed("budget", perms) && tabShown("budget", show);
   const mayBills = tabAllowed("due", perms) && tabShown("due", show);
@@ -42,10 +46,10 @@ export default function HomePage(props: {
   const [bills, setBills] = useState<BillsOverview | null>(null);
   const [drafts, setDrafts] = useState<PayReminder[]>([]);
   const [events, setEvents] = useState<Ev[] | null>(null); // null = not known (loading or failed)
-  // only for the look "today"; undefined = still loading, null = could not be read
+  // only for the looks "today" and "sky"; undefined = still loading, null = could not be read
   const [plan, setPlan] = useState<{ days: CalDay[]; total: number } | null | undefined>();
   const [chats, setChats] = useState<ChatRow[] | null | undefined>();
-  const now = useNow(look === "today");
+  const now = useNow(byDay);
   const day = localDay(now); // a new day while the page stays open: read the calendar and the money again
 
   useEffect(() => {
@@ -60,7 +64,7 @@ export default function HomePage(props: {
     if (mayBudget) api.budget().then((m) => live && setMonth(m)).catch(() => undefined);
     if (mayBills || mayInvoices) api.bills().then((b) => live && setBills(b)).catch(() => undefined);
     if (mayInvoices) api.payReminders().then((r) => live && setDrafts(r.drafts)).catch(() => undefined);
-    if (owner && look !== "today") {
+    if (owner && !byDay) {
       api.calendar("", 7).then((c) => {
         const now = Date.now(), today = localDay(), next: Ev[] = [];
         for (const d of c.days)
@@ -74,20 +78,20 @@ export default function HomePage(props: {
     return () => {
       live = false;
     };
-  }, [token, mayBudget, mayBills, mayInvoices, owner, look, day, props.ready, props.refresh]);
+  }, [token, mayBudget, mayBills, mayInvoices, owner, byDay, day, props.ready, props.refresh]);
   useEffect(() => {
-    if (!owner || !props.ready || look !== "today") return;
+    if (!owner || !props.ready || !byDay) return;
     let live = true;
     const api = new VaelonApi(token);
     api.calendar(day, AHEAD_DAYS + 1).then((c) => live && setPlan(c)).catch(() => live && setPlan(null));
-    api.chats().then((c) => live && setChats(c.filter((x) => x.count > 0).slice(0, 3))).catch(() => live && setChats(null));
+    if (look === "today") api.chats().then((c) => live && setChats(c.filter((x) => x.count > 0).slice(0, 3))).catch(() => live && setChats(null));
     return () => {
       live = false;
     };
   }, [token, owner, look, day, props.ready, props.refresh]);
   const [draft, setDraft] = useState(""); // what is typed in the message box (a suggestion fills it, never sends it)
 
-  // ---------- what the four looks share ----------
+  // ---------- what the looks share ----------
   const today = bills?.today ?? localDay();
   const lateBills = mayBills && bills ? bills.unpaid.filter((b) => b.overdue) : [];
   const soonBills = mayBills && bills
@@ -240,6 +244,15 @@ export default function HomePage(props: {
           working={working} ask={askBox} chips={chips}
           onMoney={props.onMoney} onCalendar={props.onCalendar} onOpenChat={props.onOpenChat} />
       </section>
+    );
+
+  // ---------- 5. the sky: the day as an arc, the next 30 days as a river, every star something real ----------
+  if (look === "sky")
+    return (
+      <SkyHome t={t} now={now} ready={props.ready} owner={owner} days={plan && plan.days} everPlanned={!!plan && plan.total > 0}
+        bills={bills} month={month} drafts={drafts} business={show.business} mayBills={mayBills} mayInvoices={mayInvoices} mayBudget={mayBudget}
+        working={working} ask={askBox} chips={chips}
+        onMoney={props.onMoney} onCalendar={props.onCalendar} onNoSky={() => setNoSky(true)} />
     );
 
   // ---------- 4. the money overview ----------

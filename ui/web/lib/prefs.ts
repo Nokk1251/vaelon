@@ -13,8 +13,8 @@ export type Prefs = {
   calView: CalView; // the calendar page shows a month, a week or a list
   lang: Lang | "auto"; // the interface language ("auto" = the system's, when there is a table for it)
 };
-export type HomeStyle = "today" | "assistant" | "brief" | "money";
-export const HOME_STYLES: HomeStyle[] = ["today", "assistant", "brief", "money"];
+export type HomeStyle = "today" | "sky" | "assistant" | "brief" | "money";
+export const HOME_STYLES: HomeStyle[] = ["today", "sky", "assistant", "brief", "money"];
 export type CalView = "month" | "week" | "list";
 export const CAL_VIEWS: CalView[] = ["month", "week", "list"];
 

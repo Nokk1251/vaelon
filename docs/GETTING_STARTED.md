@@ -40,7 +40,7 @@ Without a model Vaelon still answers simple things at once (time, weather, price
 *"what bills do I have"*), but conversations, files, documents and research need one.
 
 Then: ☰ shows everything Vaelon can do, with examples, and **?** (or `/help`) opens the Help page - every part
-explained, plus Feedback. Vaelon answers in the language you write in; the interface can be English, Bulgarian or German (Settings > Look and sound). Optional: Settings > You > **Profiles** (Business,
+explained, plus Feedback. Vaelon answers in the language you write in; the interface can be English, Bulgarian or German (Settings > Look and sound). The look of Home is chosen there too; *Sky* shows your day and the next 30 days as stars. Optional: Settings > You > **Profiles** (Business,
 Learning, Coding, Creator, Everyday life).
 
 **Personal or business:** a new Vaelon shows Home, Chat and Calendar. Bills, receipts and the budget join the menu once you have
