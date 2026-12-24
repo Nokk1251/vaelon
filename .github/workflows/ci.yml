@@ -51,6 +51,8 @@ jobs:
         working-directory: ui/web
       - run: npx tsc --noEmit
         working-directory: ui/web
+      - run: npm test
+        working-directory: ui/web
       - name: Build the static export (what the app serves; needs no secrets or network)
         run: npm run build
         working-directory: ui/web

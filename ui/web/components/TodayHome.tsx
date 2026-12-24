@@ -1,19 +1,16 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import type { BillsOverview, BudgetMonth, CalDay, CalEvent, ChatRow, PayReminder } from "@/lib/vaelonApi";
+import type { BillsOverview, BudgetMonth, CalDay, ChatRow, PayReminder } from "@/lib/vaelonApi";
 import type { Strings } from "@/lib/i18n";
-import { AHEAD_DAYS, aheadItems, clock, dayItems, dayLine, greeting, shownAhead, shownToday, type DayItem } from "@/lib/day";
-import { isoDay, wallMinutes } from "@/lib/calDates";
+import { AHEAD_DAYS, aheadItems, clock, dayItems, dayLine, daySentence, daysTo, dueSoon, greeting, inDays as when, shownAhead, shownToday, type DayItem } from "@/lib/day";
+import { isoDay } from "@/lib/calDates";
 import { locale } from "@/lib/locale";
 import { money, type MoneyTab } from "./BillsPanel";
 import HomeFlock from "./HomeFlock";
 
 const SHOW_BILLS = 4;
 const fill = (s: string, n: number | string) => s.replace("{n}", String(n));
-/** A name inside the sentence: a very long one is cut, the cards show more of it. */
-const short = (s: string) => (s.length > 48 ? `${s.slice(0, 46).trimEnd()}…` : s);
-const daysTo = (iso: string, today: string) => Math.round(wallMinutes(`${iso.slice(0, 10)}T00:00`, today) / 1440);
 const date = (iso: string, how: Intl.DateTimeFormatOptions) => new Date(`${iso}T12:00`).toLocaleDateString(locale(), how);
 /** Amounts in several currencies: "45.20 EUR + 10.00 USD". */
 export const total = (items: { amount: number; currency: string }[]) => {
@@ -51,11 +48,10 @@ export default function TodayHome(props: {
   const today = isoDay(now), minute = now.getHours() * 60 + now.getMinutes();
   const items = days ? dayItems(days.find((d) => d.date === today)?.events ?? [], today, minute) : [];
   const ahead = days ? aheadItems(days, today) : [];
-  const inDays = (n: number) => (n === 0 ? h.today : n === 1 ? h.tomorrow : fill(h.inDays, n));
+  const inDays = (n: number) => when(h, n);
 
   // ---------- money: only what the caller says may be shown ----------
-  const unpaid = mayBills && bills
-    ? bills.unpaid.filter((b) => b.overdue || (b.due && daysTo(b.due, today) <= AHEAD_DAYS)).sort((a, b) => a.due.localeCompare(b.due)) : [];
+  const unpaid = mayBills && bills ? dueSoon(bills.unpaid, today) : [];
   const lateBills = unpaid.filter((b) => b.overdue);
   const lateInvoices = mayInvoices && bills ? bills.invoices.filter((v) => v.status === "unpaid" && v.overdue) : [];
   const reminder = lateInvoices.some((v) => props.drafts.some((r) => r.invoice === v.id));
@@ -71,25 +67,7 @@ export default function TodayHome(props: {
   const alone = nothing || (props.ready && !owner && moneyKnown && !hasMoney); // no cards: one calm column, no empty boxes
 
   // ---------- one sentence: what is left today and what is next ----------
-  const say = (): string => {
-    if (!props.ready || (owner && days === undefined)) return ""; // loading: the place is kept, nothing is claimed
-    if (nothing) return h.firstDay;
-    const said: string[] = [];
-    if (owner && days) {
-      const left = items.filter((i) => i.state === "next" || i.state === "later");
-      const on = items.find((i) => i.state === "on"), whole = items.find((i) => i.state === "all");
-      const put = (s: string, i: { ev: CalEvent }) => s.replace("{what}", () => short(i.ev.title));
-      if (on) said.push(put(h.sayOn.replace("{time}", clock(on.to)), on));
-      if (left.length) said.push(put((left.length === 1 ? h.sayLeft1 : fill(h.sayLeftN, left.length)).replace("{time}", clock(left[0].from)), left[0]));
-      else if (!on) {
-        said.push(now.getHours() >= 18 ? h.sayDone : whole ? put(h.sayWhole, whole) : items.length ? h.sayNoMore : h.sayFree);
-        const next = ahead[0];
-        if (next) said.push(put(h.sayNext.replace("{when}", inDays(next.days) + (next.ev.all_day ? "" : ` ${h.at} ${next.ev.start.slice(11, 16)}`)), next));
-      }
-    }
-    if (lateBills.length) said.push(lateBills.length === 1 ? h.sayBill.replace("{what}", () => short(lateBills[0].vendor)) : `${fill(h.briefLateN, lateBills.length)}.`);
-    return said.join(" ") || h.sayAsk;
-  };
+  const say = daySentence(h, { now, ready: props.ready, owner, days, items, ahead, lateBills, firstDay: nothing });
 
   const shown = shownToday(items), hidden = items.length - shown.length;
   const line = dayLine(items, minute);
@@ -110,7 +88,7 @@ export default function TodayHome(props: {
             <div>
               <div className="hello-date">{now.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })}</div>
               <h1>{greeting(t, now)}</h1>
-              <p className="day-say">{say()}</p>
+              <p className="day-say">{say}</p>
             </div>
           </div>
           {props.ask}

@@ -169,6 +169,7 @@ const EN = {
     firstDay: "Tell me something to remember or to put on your calendar, and your day will take shape here.",
     aiLine: "Vaelon is an AI assistant.", ahead: "Coming up", aheadSpan: "next {n} days", more: "{n} more", until: "until {time}",
     isOver: "over", isOn: "now", isNext: "next",
+    comingIn: "Coming in, 30 days:", goingOut: "Going out, 30 days:", // the look "Sky" with the business part
   },
   addSheet: { title: "What do you want to add?", bill: "Bill", expense: "Expense", receipt: "Receipt", invoice: "Invoice",
     quote: "Quote", event: "Event", orSay: "Or just tell Vaelon, for example: “add a 52 € electricity bill due on the 4th”.",
@@ -461,7 +462,7 @@ const EN = {
   fbPrivacy: "The file holds your text, the Vaelon and system version and whether the model is local or cloud - no name, keys, files or chats.",
   lookGlitchVisual: "Glitch effects on the animation", lookGlitchVoice: "Glitch effects in the voice (while Vaelon speaks)",
   lookDot: "Orange dot in front of Vaelon's answers",
-  lookHome: "Home page", homeStyles: { today: "Assistant and today", assistant: "Assistant first", brief: "Vaelon briefs you",
+  lookHome: "Home page", homeStyles: { today: "Assistant and today", sky: "Sky", assistant: "Assistant first", brief: "Vaelon briefs you",
     money: "Money overview" },
   lookSuggestions: "Example questions under the message box",
   lookMenuHover: "Hide the menu until the mouse comes near the left edge",

@@ -25,6 +25,7 @@ cd ui/web && npm install                # Node 22+
 ```bash
 for f in tests/test_*.py; do PYTHONPATH=src python -I "$f"; done   # every file must end with OK
 cd ui/web && npx tsc --noEmit                                       # the UI must type-check
+cd ui/web && npm test                                              # the UI's own rules (Node 22.18 or newer)
 cd ui/web && npm run build                                          # ...and the static export must build (CI runs both; stop `npm run dev` first)
 python scripts/check_secrets.py                                     # no keys in the tree
 ```

@@ -2,6 +2,14 @@
 
 ## Unreleased
 ### Added
+- **A new Home look: Sky** (#135), in Settings > Look and sound. The day is an arc: every appointment is a star at its
+  hour, the sun stands at this minute, and the sky takes the colour of the hour. Under it a river carries the next 30
+  days: birthdays, trips, deadlines and, when money is shown, household bills. With the business part on there are two
+  rivers, money coming in and money going out, wider where the sums are bigger. Every star is a real button with a name,
+  for the mouse, the keyboard and a screen reader, and opens a small card. It uses only what Home already reads; nothing
+  new leaves the computer. "Reduce motion" gives a still picture, nothing is drawn while the window is hidden, a slow
+  computer draws a softer picture, and without WebGL the look "Assistant and today" is shown. The default look and the
+  look you chose do not change.
 - **Personal by default, business when you want it** (#134): a new installation shows Home, Chat and Calendar. Household
   money (bills, paid, receipts, budget) appears once there is any, or with a switch. **Settings > You > I also use Vaelon
   for a business** brings back invoices, quotes, recurring invoices, payment reminders, cash flow, deals and company

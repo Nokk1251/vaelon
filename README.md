@@ -500,7 +500,7 @@ LLM calls retry with backoff and fall back through `fallbacks` (e.g. `[{"provide
 ## Scheduler and API
 `vaelon schedule add --daily 08:00 "morning briefing"`, `vaelon schedule list`, `vaelon inbox`; `vaelon daemon` runs jobs plus the local API (127.0.0.1, bearer token sealed in the vault, print it with `vaelon token`). Unattended jobs auto-deny every DANGEROUS action. API: `POST /chat` (several jobs may run at once), `GET /job/<id>`, `GET /jobs`, `POST /approve`, `POST /cancel`, `POST /upload`, `POST /open`, `GET /file`, `GET /notices` (see `src/vaelon/server.py`).
 
-Tests: run every `tests/test_*.py` with `python -I`.
+Tests: run every `tests/test_*.py` with `python -I`, and `npm test` in `ui/web`.
 Not yet verified: real-model behaviour on weak hardware, Twilio, Telegram, microphone wake word (transcript matching only), vision model, hands-free conversation with a real microphone and loudspeakers (it was tested with synthetic speech fed into the microphone input).
 
 ## Web UI + chat
