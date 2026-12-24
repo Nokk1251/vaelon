@@ -2,7 +2,7 @@
 // Privacy: ONLY voices flagged localService are used, so text is never sent to a cloud TTS.
 
 import { API_BASE } from "./vaelonApi";
-import { PcmPlayer, isSpeaking, routeAudio } from "./voiceFx";
+import { PcmPlayer, isSpeaking, routeAudio, wakeVoice } from "./voiceFx";
 
 /** Audio of one sentence that is still arriving from the core (the streamed cloud voice). Read at once, played
  *  when its turn comes - so the core never waits for the app, and nothing is lost while an earlier sentence plays. */
@@ -181,6 +181,7 @@ export class Speaker {
       await new Promise<void>((resolve) => {
         a.onended = a.onerror = () => resolve();
         if (this.held) return; // you are talking: hold(false) starts it, cancel() drops it
+        wakeVoice(); // an earlier PcmPlayer may have left the shared audio engine suspended
         a.play().then(() => this.onSound?.()).catch(() => resolve());
       });
       URL.revokeObjectURL(url);
@@ -237,8 +238,11 @@ export class Speaker {
       // Only a clip paused in the middle (or one that arrived while held and never started) is resumed. A clip that
       // already ended stays ended - play() on it would start the sentence again. A PcmPlayer has no real `ended`
       // clip to restart: its play() only wakes the audio engine that hold(true) put to sleep, so it always runs.
+      // The engine is shared by every routed clip, so it is woken whatever `a` is: a PcmPlayer that had already
+      // ended may have suspended it, and the next sentence can be a plain clip that arrived while held.
+      wakeVoice();
       const a = this.audio;
-      if (a && !(a instanceof HTMLAudioElement && a.ended)) void a.play().catch(() => undefined);
+      if (a && (a instanceof PcmPlayer || !a.ended)) void a.play().catch(() => undefined);
       synth?.resume();
     }
   }
@@ -270,6 +274,7 @@ export class Speaker {
     routeAudio(a);
     this.audio = a;
     a.onended = () => URL.revokeObjectURL(url);
+    wakeVoice();
     void a.play().catch(() => undefined);
   }
 

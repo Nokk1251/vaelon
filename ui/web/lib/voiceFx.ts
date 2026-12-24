@@ -61,6 +61,12 @@ export function setVoiceFx(on: boolean) {
   }
 }
 
+/** Make sure the shared audio engine is running. A paused PcmPlayer suspends it (even one whose sentence had already
+ *  ended), and a clip routed through a suspended engine stays silent. Call it only when sound is wanted. */
+export function wakeVoice(): void {
+  if (ctx && ctx.state === "suspended") void ctx.resume().catch(() => undefined);
+}
+
 // The clip that is wired into the chain right now. Every clip is a fresh `new Audio()` (createMediaElementSource may
 // be called only once per element, and a clip is never played twice), so the wire is simply cut when the clip is over.
 let routed: { a: HTMLAudioElement; node: MediaElementAudioSourceNode; off: () => void } | null = null;
