@@ -35,6 +35,11 @@
 - **Honest security wording on the website** (#60): it now says the code reviews and attack rounds were done by AI
   agents, that most of what they found was fixed and is kept closed by automated tests, and that this is not an independent audit.
 ### Fixed
+- **The next sentence is no longer silent after you talk over the voice** (#132): when a streamed sentence had
+  finished, you started talking and the next sentence arrived as a whole clip while you were still talking, Vaelon
+  stopped the shared audio engine and never started it again, so that sentence stayed silent after you stopped. The
+  engine is now woken when you stop talking and whenever a clip starts to play, with either kind of voice. It is still
+  not started while you are talking, and a clip that already ended is still not replayed.
 - **A model that gets stuck repeating itself is stopped** (#142): the default local model can write the same words or
   the same list item until its limit, and since #133 such an answer was even carried on. Vaelon now notices it while the
   text is being written, stops the model at once and never carries that answer on. The repeated part does not reach the
