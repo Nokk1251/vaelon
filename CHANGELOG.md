@@ -60,6 +60,12 @@
   stopped the shared audio engine and never started it again, so that sentence stayed silent after you stopped. The
   engine is now woken when you stop talking and whenever a clip starts to play, with either kind of voice. It is still
   not started while you are talking, and a clip that already ended is still not replayed.
+- **Saved chats keep the whole message** (#157): every message was cut at 4,000 characters when it was saved, so a long
+  answer or pasted text had lost its end when the chat was opened again, and nothing said so. Messages are now saved
+  whole, up to 100,000 characters; a longer one keeps its beginning and ends with a line that says so. The lines that
+  name attached files are kept too, so deleting a conversation finds its files and leaves the ones another
+  conversation uses. The model gets no more of the old conversation than before. Text that was already cut cannot be
+  brought back.
 - **A model that gets stuck repeating itself is stopped** (#142): the default local model can write the same words or
   the same list item until its limit, and since #133 such an answer was even carried on. Vaelon now notices it while the
   text is being written, stops the model at once and never carries that answer on. The repeated part does not reach the

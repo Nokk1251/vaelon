@@ -424,6 +424,22 @@ class Api(Base):
         self.assertEqual((code, body["unmarked"]), (200, []))
         self.assertIn("report.pdf", {r["name"] for r in body["files"]})
 
+    def test_a_file_named_after_a_long_text_still_belongs_to_its_conversation(self):
+        C.wipe()
+        named = lambda text: [{"role": "user", "content": f"{text}\n[Attached file: {self.mine}]"},  # noqa: E731
+                              {"role": "assistant", "content": "ok"}]
+        C.append(named("short"))
+        first = C.current()
+        for text in ("x" * 6000, "x" * (C.MAX_CHARS + 1)):  # whole, and over the limit of one message
+            second = C.new()
+            C.append(named(text))
+            self.assertEqual(A.of_conversation(self.cfg, first), [])  # the other conversation still uses it
+            C.delete(second)
+        self.assertEqual([p.name for p in A.of_conversation(self.cfg, first)], ["report.pdf"])
+        C.clear()
+        C.append(named("x" * (C.MAX_CHARS + 1)))
+        self.assertEqual([p.name for p in A.of_conversation(self.cfg, C.current())], ["report.pdf"])
+
     def test_a_file_a_bill_uses_is_never_deleted(self):
         B.add_bill("Test Power Co", 4520, "EUR", file=str(self.mine))  # "add this bill" with the PDF attached
         seen = A.listing(self.cfg)

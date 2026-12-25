@@ -1,7 +1,7 @@
 """Conversations: several chats, each surviving restarts, so Vaelon remembers what you were talking about.
 
 Everything is ENCRYPTED (vault, AES-256-GCM) in ~/.vaelon/chats:
-- `<id>.enc`   one chat, one encrypted line per message, trimmed to the newest KEEP messages;
+- `<id>.enc`   one chat, one encrypted line per message (whole, up to MAX_CHARS), trimmed to the newest KEEP messages;
 - `index.enc`  which chats exist, their titles (the first thing you asked - so encrypted too) and which is open.
 One chat is "current": the agent reads and writes that one. `load`, `append`, `clear` and `count` work on it, so the
 rest of Vaelon does not need to know there are several. A history written before chats existed
@@ -15,14 +15,16 @@ import threading
 import time
 import uuid
 
-from . import config
+from . import config, texts
 from .security import vault
 
 FILE = "conversation.enc"  # the single history of versions before 0.7
 DIR = "chats"
 KEEP = 200       # messages kept per chat
 MAX_CHATS = 200  # the oldest untouched chats beyond this are removed
+MAX_CHARS = 100_000  # of one message; the app's own requests (at most 100,000 bytes, see server.do_POST) always fit
 TITLE_LEN = 60
+FILE_RX = re.compile(r"\[Attached file: [^\]\n]{1,1000}\]")
 ID_RX = re.compile(r"[a-f0-9]{12}")
 _lock = threading.RLock()
 
@@ -43,6 +45,17 @@ def _title(text: str) -> str:
 
 def _read_lines(p) -> list[str]:
     return p.read_text("utf-8").splitlines() if p.exists() else []
+
+
+def _whole(text: str) -> str:
+    """The message as it is saved: whole, or for one over MAX_CHARS its beginning and a line that says so. The app
+    writes the attached files at the end of a message: those lines stay, attachments.py looks for them here."""
+    if len(text) <= MAX_CHARS:
+        return text
+    files = [m for m in FILE_RX.finditer(text) if m.end() > MAX_CHARS]
+    head = text[:min(MAX_CHARS, files[0].start()) if files else MAX_CHARS]  # never half of such a line
+    note = texts.tr("chat.cut", n=f"{MAX_CHARS:,}".replace(",", " "))
+    return "\n".join([head.rstrip() + "\n", note, *(m.group() for m in files[-4:])])  # the app attaches at most 4
 
 
 def _care(m: dict) -> dict:
@@ -130,7 +143,7 @@ def load(n: int = 12) -> list[dict]:
 
 
 def append(messages: list[dict]) -> None:
-    lines = [vault.encrypt_text(json.dumps({"role": m["role"], "content": m["content"][:4000], **_care(m)},
+    lines = [vault.encrypt_text(json.dumps({"role": m["role"], "content": _whole(m["content"]), **_care(m)},
                                            ensure_ascii=False))
              for m in messages]
     with _lock:
