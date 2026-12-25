@@ -30,6 +30,10 @@ EN_VOICES = {
     "ryan": ("en/en_US/ryan/medium", "en_US-ryan-medium"),  # American male
 }
 
+# German voice (Thorsten, dataset licence CC0, ~60 MB). It is NEVER downloaded by itself: `vaelon voice-setup --german`
+# fetches it, or the two files can be placed in the voices folder by hand.
+DE_VOICE = ("de/de_DE/thorsten/medium", "de_DE-thorsten-medium")
+
 PRESETS = {
     "vaelon": {"pitch": 0.9, "speed": 1.0, "metal": 0.6, "robot": 0.1, "radio": 0.0, "echo": 0.1, "space": 0.2},
     "butler": {"pitch": 1.0, "speed": 0.95, "metal": 0.1, "robot": 0.0, "radio": 0.0, "echo": 0.0, "space": 0.25},
@@ -66,7 +70,8 @@ def current_voice(cfg=None) -> dict:
 
 def _voices() -> dict:
     return {"bg": ("bg/bg_BG/dimitar/medium", "bg_BG-dimitar-medium"),
-            "en": EN_VOICES.get(config.Config.load().voice_en, EN_VOICES["alan"])}
+            "en": EN_VOICES.get(config.Config.load().voice_en, EN_VOICES["alan"]),
+            "de": DE_VOICE}
 
 
 def voice_dir() -> Path:
@@ -81,12 +86,77 @@ def detect_lang(text: str) -> str:
     return "bg" if re.search(r"[Ѐ-ӿ]", text) else "en"
 
 
+# A few very common words: enough to tell a clearly English answer from a German one (the same lists are in
+# ui/web/lib/speech.ts). Words that exist in both languages (in, was, will, die, hat) are left out on purpose.
+GERMAN_WORDS = frozenset("""der das und ist nicht ich ein eine zu den mit auf für es sie wir von im dem auch sich wie kann
+aber wird sind bei oder nach noch nur wenn hier ihr sein""".split())
+ENGLISH_WORDS = frozenset("""the and is are of to that it for with you this be have not on can your as at or from by what
+how""".split())
+
+
+def clearly_english(text: str) -> bool:
+    """True when the text is plainly English: no umlaut / ß and at least two English function words that outnumber
+    the German ones. Short or unclear text is NOT clearly English (it follows the interface language)."""
+    if re.search(r"[äöüßÄÖÜ]", text):
+        return False
+    words = re.findall(r"[a-z]+", text.lower())
+    en, de = sum(w in ENGLISH_WORDS for w in words), sum(w in GERMAN_WORDS for w in words)
+    return en >= 2 and en > de
+
+
+_sapi_langs: dict = {}  # language -> does the system have a voice for it (asked once per run)
+
+
+def _system_voice(lang: str) -> bool:
+    """Does Windows (SAPI) or the Mac (`say`) have an installed voice for this language?"""
+    if lang not in _sapi_langs:
+        found = False
+        try:
+            if sys.platform == "darwin":
+                from . import platform_mac
+
+                found = platform_mac._voice_for(lang) is not None
+            elif sys.platform == "win32":
+                ps = ("Add-Type -AssemblyName System.Speech; "
+                      "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+                      f"if ($s.GetInstalledVoices() | Where-Object {{ $_.Enabled -and $_.VoiceInfo.Culture.Name -like '{lang}*' }}) "
+                      "{ exit 0 } else { exit 3 }")
+                found = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps],
+                                       capture_output=True, timeout=30).returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            found = False
+        _sapi_langs[lang] = found
+    return _sapi_langs[lang]
+
+
+def german_ready() -> bool:
+    """A LOCAL German voice exists AND the chosen engine would use it: the Piper model in the voices folder, or an
+    installed system voice (the cloud voice never counts: if it falls back, the local voice must be German too)."""
+    engine = _engine("de")
+    if engine == "piper":
+        return True
+    if engine == "sapi":
+        return _system_voice("de")
+    return engine == "elevenlabs" and (_piper_ready("de") or _system_voice("de"))
+
+
+def pick_lang(text: str, ui: str | None = None) -> str:
+    """The voice language for a sentence. `ui` is the interface language the app tells us. German is chosen only when
+    the interface is German, the text is not clearly English or Bulgarian, AND a local German voice exists; in every
+    other case the answer is the old two-way choice (bg / en), so nothing changes for them."""
+    lang = detect_lang(text)
+    if lang == "en" and ui == "de" and not clearly_english(text) and german_ready():
+        return "de"
+    return lang
+
+
 def available() -> bool:
     """True if the server can synthesise speech (Piper models, or Windows' built-in voices)."""
     return any(_engine(l) for l in ("bg", "en"))
 
 
 def download_voices(langs=("bg", "en")) -> None:
+    """Fetch Piper models. Called only by `vaelon voice-setup`; German ("de") only when asked for by name."""
     voice_dir().mkdir(parents=True, exist_ok=True)
     for lang in langs:
         rel, stem = _voices()[lang]
@@ -363,20 +433,21 @@ def _elevenlabs(text: str) -> bytes:
 _wav_cache: "OrderedDict[tuple, bytes]" = OrderedDict()
 
 
-def synthesize(text: str, effect: float | None = None, voice: dict | None = None) -> bytes:
-    """Return WAV bytes for `text` (language auto-detected), shaped by the Voice Designer profile `voice`
-    (default: the saved one). Recently spoken sentences come from a small cache."""
+def synthesize(text: str, effect: float | None = None, voice: dict | None = None, ui: str | None = None) -> bytes:
+    """Return WAV bytes for `text` (language auto-detected; `ui` = the interface language, see `pick_lang`), shaped by
+    the Voice Designer profile `voice` (default: the saved one). Recently spoken sentences come from a small cache."""
     text = text.strip()[:1500]
     if not text:
         raise ValueError("empty text")
     v = normalize(voice) if voice else current_voice()
     if effect is not None and not voice:
         v["metal"] = max(0.0, min(1.0, float(effect)))
-    key = cache_key(text, v)
+    lang = pick_lang(text, ui)
+    key = cache_key(text, v, lang)
     hit = cached(key)
     if hit is not None:
         return hit
-    return remember(key, _synthesize(text, v))
+    return remember(key, _synthesize(text, v, lang=lang))
 
 
 def cached(key: tuple) -> bytes | None:
@@ -387,8 +458,10 @@ def cached(key: tuple) -> bytes | None:
         return wav
 
 
-def cache_key(text: str, v: dict) -> tuple:
-    return (text, tuple(sorted((k, val) for k, val in v.items() if k != "preset")))
+def cache_key(text: str, v: dict, lang: str = "") -> tuple:
+    """`lang` matters only for German: the same words are cached once per voice (en/bg keys are as they always were)."""
+    key = (text, tuple(sorted((k, val) for k, val in v.items() if k != "preset")))
+    return key + ("de",) if lang == "de" else key
 
 
 def remember(key: tuple, wav: bytes) -> bytes:
@@ -401,8 +474,8 @@ def remember(key: tuple, wav: bytes) -> bytes:
     return wav
 
 
-def _synthesize(text: str, v: dict, local_only: bool = False) -> bytes:
-    lang = detect_lang(text)
+def _synthesize(text: str, v: dict, local_only: bool = False, lang: str | None = None) -> bytes:
+    lang = lang or detect_lang(text)
     engine = _engine(lang)
     if engine is None:
         raise FileNotFoundError(f"no voice for '{lang}' on this computer - add a system voice (Help > Voice)")

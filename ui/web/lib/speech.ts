@@ -66,10 +66,38 @@ type Clip = { blob: Blob } | { feed: PcmFeed };
 
 const SENTENCE_END = /[.!?…]+["')\]]?\s/g;
 
-function pickLocalVoice(text: string): SpeechSynthesisVoice | null {
-  const lang = /[Ѐ-ӿ]/.test(text) ? "bg" : "en";
+// A few very common words: enough to tell a clearly English answer from a German one. The same lists are in
+// src/vaelon/tts.py (GERMAN_WORDS / ENGLISH_WORDS); words that exist in both languages are left out on purpose.
+const GERMAN_WORDS = new Set(
+  "der das und ist nicht ich ein eine zu den mit auf für es sie wir von im dem auch sich wie kann aber wird sind bei oder nach noch nur wenn hier ihr sein".split(" "),
+);
+const ENGLISH_WORDS = new Set("the and is are of to that it for with you this be have not on can your as at or from by what how".split(" "));
+
+/** True when the text is plainly English: no umlaut / ß, and at least two English function words that outnumber the
+ *  German ones. Short or unclear text is NOT clearly English (it follows the interface language). */
+export function clearlyEnglish(text: string): boolean {
+  if (/[äöüßÄÖÜ]/.test(text)) return false;
+  const words = text.toLowerCase().match(/[a-z]+/g) ?? [];
+  const en = words.filter((w) => ENGLISH_WORDS.has(w)).length;
+  const de = words.filter((w) => GERMAN_WORDS.has(w)).length;
+  return en >= 2 && en > de;
+}
+
+/** Voice languages to try, best first. `ui` is the interface language: German is wanted only when the interface is
+ *  German and the text is not Cyrillic or clearly English; the English voice stays as today's fallback. */
+export function voiceLangs(text: string, ui?: string): string[] {
+  if (/[Ѐ-ӿ]/.test(text)) return ["bg"];
+  return ui === "de" && !clearlyEnglish(text) ? ["de", "en"] : ["en"];
+}
+
+/** Only voices flagged localService (privacy): the first language in the list that has one wins. */
+export function pickLocalVoice(text: string, ui?: string): SpeechSynthesisVoice | null {
   const local = window.speechSynthesis.getVoices().filter((v) => v.localService);
-  return local.find((v) => v.lang.toLowerCase().startsWith(lang)) ?? null;
+  for (const lang of voiceLangs(text, ui)) {
+    const found = local.find((v) => v.lang.toLowerCase().startsWith(lang));
+    if (found) return found;
+  }
+  return null;
 }
 
 /** What a listener should hear: no code blocks, tables, Markdown marks or LaTeX. */
@@ -98,6 +126,8 @@ export class Speaker {
   private cutNoted = false;
   /** Set to the API token to use Vaelon's own local neural voice (Piper); null = browser voices. */
   serverToken: string | null = null;
+  /** The interface language ("en" | "bg" | "de"): a German interface reads German text with a German voice. */
+  lang: string | undefined;
   private gen = 0;
   private queue: Promise<void> = Promise.resolve();
   private audio: HTMLAudioElement | PcmPlayer | null = null;
@@ -152,7 +182,7 @@ export class Speaker {
     const clip: Promise<Clip> = fetch(`${API_BASE}/tts`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ text, stream: true }),
+      body: JSON.stringify({ text, stream: true, lang: this.lang }),
       signal: abort.signal,
     }).then(async (r) => {
       if (!r.ok) throw new Error(String(r.status));
@@ -290,7 +320,7 @@ export class Speaker {
     const text = chunk.trim();
     if (!text || !("speechSynthesis" in window)) return;
     await this.voicesReady();
-    const voice = pickLocalVoice(text);
+    const voice = pickLocalVoice(text, this.lang);
     if (!voice) {
       if (!this.warned) {
         this.warned = true;

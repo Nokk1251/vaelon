@@ -43,17 +43,24 @@
 - **Honest security wording on the website** (#60): it now says the code reviews and attack rounds were done by AI
   agents, that most of what they found was fixed and is kept closed by automated tests, and that this is not an independent audit.
 ### Fixed
+- **German interface: German answers are read by a German voice** (#98). The voice used to be chosen by the letters
+  only (Cyrillic -> Bulgarian, everything else -> English), so a German answer was read with an English accent. Now,
+  when the interface is German, text that is not clearly English is read by a local German voice: a German Windows
+  voice, or the new optional Piper voice (Thorsten, about 60 MB, CC0) that `vaelon voice-setup --german` downloads -
+  nothing is downloaded by itself. English and Bulgarian answers keep their own voices, short or unclear text follows
+  the interface, and without a German voice the English voice reads as before. Browser voices still have to be local;
+  no text is sent anywhere.
+- **The next sentence is no longer silent after you talk over the voice** (#132): when a streamed sentence had
+  finished, you started talking and the next sentence arrived as a whole clip while you were still talking, Vaelon
+  stopped the shared audio engine and never started it again, so that sentence stayed silent after you stopped. The
+  engine is now woken when you stop talking and whenever a clip starts to play, with either kind of voice. It is still
+  not started while you are talking, and a clip that already ended is still not replayed.
 - **Saved chats keep the whole message** (#157): every message was cut at 4,000 characters when it was saved, so a long
   answer or pasted text had lost its end when the chat was opened again, and nothing said so. Messages are now saved
   whole, up to 100,000 characters; a longer one keeps its beginning and ends with a line that says so. The lines that
   name attached files are kept too, so deleting a conversation finds its files and leaves the ones another
   conversation uses. The model gets no more of the old conversation than before. Text that was already cut cannot be
   brought back.
-- **The next sentence is no longer silent after you talk over the voice** (#132): when a streamed sentence had
-  finished, you started talking and the next sentence arrived as a whole clip while you were still talking, Vaelon
-  stopped the shared audio engine and never started it again, so that sentence stayed silent after you stopped. The
-  engine is now woken when you stop talking and whenever a clip starts to play, with either kind of voice. It is still
-  not started while you are talking, and a clip that already ended is still not replayed.
 - **A model that gets stuck repeating itself is stopped** (#142): the default local model can write the same words or
   the same list item until its limit, and since #133 such an answer was even carried on. Vaelon now notices it while the
   text is being written, stops the model at once and never carries that answer on. The repeated part does not reach the
