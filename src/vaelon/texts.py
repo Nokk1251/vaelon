@@ -217,6 +217,9 @@ T: dict[str, dict[str, str]] = {
                        "de": "Vaelons Code wurde außerhalb genehmigter Updates geändert: {problems}. Wenn du ihn nicht "
                              "geändert hast, installiere Vaelon neu (bei einer Installation aus dem Quellcode prüfe mit: "
                              "vaelon integrity verify)"},
+    "chat.cut": {"en": "[This message was too long to save whole: only its beginning is kept, at most {n} characters.]",
+                 "bg": "[Съобщението беше твърде дълго, за да се запази цяло: пази се само началото му, най-много {n} знака.]",
+                 "de": "[Diese Nachricht war zu lang, um sie ganz zu speichern: nur ihr Anfang bleibt, höchstens {n} Zeichen.]"},
     "lib.more": {"en": "({n} more documents)", "bg": "(още документи: {n})", "de": "(weitere Dokumente: {n})"},
     "warn.config": {"en": "These security settings were changed in config.json by something other than Vaelon, so the last "
                           "trusted values are used: {fields}. Nothing else to do - if YOU changed them on purpose, confirm "

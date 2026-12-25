@@ -13,7 +13,7 @@ from pathlib import Path
 os.environ["VAELON_HOME"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from vaelon import config, conversation as C, server  # noqa: E402
+from vaelon import config, conversation as C, server, texts  # noqa: E402
 from vaelon.agent import Agent  # noqa: E402
 from vaelon.config import Config  # noqa: E402
 from vaelon.llm import MockLLM  # noqa: E402
@@ -120,6 +120,60 @@ class Store(unittest.TestCase):
         self.assertEqual(len(C.messages(old)), 2)  # still there, one click away in the list
         self.assertEqual([c["title"] for c in C.chats() if not c["current"]], ["yesterday's question"])
 
+    def test_a_long_message_is_saved_whole(self):
+        ask = "Перифраза на текста. " * 400 + "\n[Attached file: C:/x/bill.pdf]"
+        reply = "One more step. " * 1500 + "THE END"
+        answer = {"role": "assistant", "content": reply, "tainted": True, "urls": ["https://example.com/a"]}
+        C.append([{"role": "user", "content": ask}, answer])
+        self.assertEqual(C.messages(C.current()), [{"role": "user", "content": ask}, answer])  # the marks too
+        self.assertEqual(C.load(2)[1]["content"], reply)
+        self.assertNotIn("THE END", C.path().read_text("utf-8"))  # still encrypted, one line per message
+        self.assertEqual(len(C.path().read_text("utf-8").splitlines()), 2)
+
+    def test_a_message_over_the_limit_says_that_it_was_cut(self):
+        C.append(turn("a" * C.MAX_CHARS, "b" * (C.MAX_CHARS + 1)))
+        fits, cut = [m["content"] for m in C.load(2)]
+        self.assertEqual(fits, "a" * C.MAX_CHARS)  # exactly the limit: whole, no note
+        self.assertTrue(cut.startswith("b" * C.MAX_CHARS + "\n\n[This message was too long to save whole"))
+        self.assertIn("at most 100 000 characters", cut)
+        self.assertLess(len(cut), C.MAX_CHARS + 300)
+        self.addCleanup(texts.set_lang, "en")
+        for lang, words in (("bg", "твърде дълго"), ("de", "zu lang")):
+            texts.set_lang(lang)
+            C.append(turn("q", "c" * 10 * C.MAX_CHARS))
+            self.assertIn(words, C.load(1)[0]["content"])
+
+    def test_a_cut_message_still_names_its_attached_files(self):
+        lines = [f"[Attached file: C:/x/{i}.pdf]" for i in range(6)]
+        for before in (C.MAX_CHARS * 2, C.MAX_CHARS - 10):  # behind the limit, and the limit falls inside the first line
+            C.append(turn("x" * before + "\n" + "\n".join(lines), "ok"))
+            saved = C.load(2)[0]["content"]
+            self.assertEqual(saved.splitlines()[-4:], lines[-4:])
+            self.assertEqual(saved.count("[Attached file:"), 4)  # no half of a line is left in the text
+            self.assertEqual(saved.count("x" * 100 + "\n\n[This message"), 1)
+
+    def test_the_model_gets_no_more_of_a_long_chat_than_before(self):
+        def prompt(q, a, provider):
+            C.wipe()
+            C.append(turn(q, a))
+            agent = Agent(Config(provider=provider), llm=MockLLM([]), approver=None, memory=Memory(":memory:"),
+                          load_extensions=False)
+            agent.history = C.load(12)
+            return agent._window()
+
+        q, a = "Tell me what is in the text. " * 1000, "This is the answer to the question. " * 1000
+        for provider, cap in (("ollama", 700), ("groq", 500)):
+            got = prompt(q, a, provider)
+            self.assertEqual(got, prompt(q[:4000], a[:4000], provider))
+            self.assertEqual([len(m["content"]) for m in got], [cap + 2, cap + 2])
+
+    def test_a_chat_saved_by_an_earlier_version_opens_as_it_is(self):
+        C.append(turn("q", "a"))
+        old = "z" * 4000  # cut by the earlier version: its end is gone, nothing is added to it
+        with C.path().open("a", encoding="utf-8") as f:
+            f.write(vault.encrypt_text(json.dumps({"role": "assistant", "content": old})) + "\n")
+        self.assertEqual([m["content"] for m in C.messages(C.current())], ["q", "a", old])
+
     def test_wipe_removes_everything(self):
         C.append(turn("secret plan", "noted"))
         C.new()
@@ -205,6 +259,16 @@ class Api(unittest.TestCase):
         code, body = self.call("POST", "/chats", {"action": "delete", "id": rome})
         self.assertEqual([c["title"] for c in body["chats"]], ["What is a quasar?"])
         self.assertEqual(self.agents[0].history[0]["content"], "What is a quasar?")  # the remaining chat is open
+
+    def test_a_long_answer_is_whole_when_the_chat_is_opened_again(self):
+        ask, reply = "Read this. " * 700, " ".join(f"Fact {i} is about {i * i}." for i in range(500)) + " THE END"
+        _, st = self.ask(ask, json.dumps({"final": reply}))
+        first = C.current()
+        self.call("POST", "/chats", {"action": "new"})
+        body = self.call("POST", "/chats", {"action": "open", "id": first})[1]
+        self.assertEqual([m["content"] for m in body["messages"]], [ask, st["answer"]])  # what was on the screen
+        self.assertTrue(st["answer"].endswith("THE END"))
+        self.assertEqual(self.call("GET", f"/chats/{first}")[1]["messages"], body["messages"])
 
     def test_no_switching_while_a_task_is_running(self):
         self.ask("hello", '{"final": "hi"}')

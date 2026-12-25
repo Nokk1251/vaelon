@@ -6,7 +6,7 @@ machine, and when.
 ## What stays on your computer (always)
 | Data | Where | Protection |
 |---|---|---|
-| Conversations and their titles | `~/.vaelon/chats/` | AES-256-GCM, one encrypted line per message |
+| Conversations and their titles (each message whole, up to 100,000 characters) | `~/.vaelon/chats/` | AES-256-GCM, one encrypted line per message |
 | Calendar, contacts, reminders | `~/.vaelon/calendar.enc`, `contacts.enc`, `reminders.enc` | AES-256-GCM |
 | Bills, invoices, business details | `~/.vaelon/bills.enc` | AES-256-GCM |
 | Budget: income, expenses, limits | `~/.vaelon/budget.enc` | AES-256-GCM |

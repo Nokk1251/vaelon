@@ -444,6 +444,7 @@ account this guards against mistakes and casual misuse; separate Windows account
 **Conversations** in the side menu (or `/chats`) lists your conversations: open an earlier one, rename or delete it; `/new` starts a fresh
 one and `/clear` erases the messages of the open one. Vaelon only sees the open conversation (what it learned about
 you in Memory is shared by all). Every conversation and the list of titles are stored encrypted in `~/.vaelon/chats`.
+Messages are saved whole; one over 100,000 characters keeps its beginning and a line that says so.
 Switching is refused while a task is still running, so an answer never lands in the wrong conversation.
 
 ## Web search

@@ -43,6 +43,12 @@
 - **Honest security wording on the website** (#60): it now says the code reviews and attack rounds were done by AI
   agents, that most of what they found was fixed and is kept closed by automated tests, and that this is not an independent audit.
 ### Fixed
+- **Saved chats keep the whole message** (#157): every message was cut at 4,000 characters when it was saved, so a long
+  answer or pasted text had lost its end when the chat was opened again, and nothing said so. Messages are now saved
+  whole, up to 100,000 characters; a longer one keeps its beginning and ends with a line that says so. The lines that
+  name attached files are kept too, so deleting a conversation finds its files and leaves the ones another
+  conversation uses. The model gets no more of the old conversation than before. Text that was already cut cannot be
+  brought back.
 - **The next sentence is no longer silent after you talk over the voice** (#132): when a streamed sentence had
   finished, you started talking and the next sentence arrived as a whole clip while you were still talking, Vaelon
   stopped the shared audio engine and never started it again, so that sentence stayed silent after you stopped. The
