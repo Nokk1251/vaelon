@@ -43,6 +43,11 @@
 - **Honest security wording on the website** (#60): it now says the code reviews and attack rounds were done by AI
   agents, that most of what they found was fixed and is kept closed by automated tests, and that this is not an independent audit.
 ### Fixed
+- **Tables in Word and PowerPoint files are read** (#153): they were skipped without a word, so an answer about a price
+  or a sum in such a file could be wrong. Now every table stands in its place, one line per row; a merged cell is
+  written once and the columns stay aligned, and a table inside a cell is read too. Text in grouped shapes on a slide is
+  also read. Word and PowerPoint files in your folders are read once more at the next update. When a document is longer
+  than the 12,000 characters the model gets, Vaelon now tells it so.
 - **German interface: German answers are read by a German voice** (#98). The voice used to be chosen by the letters
   only (Cyrillic -> Bulgarian, everything else -> English), so a German answer was read with an English accent. Now,
   when the interface is German, text that is not clearly English is read by a local German voice: a German Windows

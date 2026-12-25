@@ -42,6 +42,7 @@ MAX_FOLDERS = 20
 MAX_FILES = 3000  # per folder
 MAX_FILE_BYTES = 40 * 1024 * 1024
 MAX_FILE_CHARS = 400_000
+READER = {".docx": 2, ".pptx": 2}  # raise a number when that type is read better: such files are then read once more
 MAX_TOTAL_CHARS = 12_000_000  # all folders together (the encrypted index stays a few tens of MB at most)
 PASSAGE = 900
 OVERLAP = 150
@@ -374,6 +375,8 @@ def _scan(entry: dict, data: dict, roots: list[str]) -> dict:
         except OSError:
             continue
         stamp = [st.st_mtime_ns, st.st_size]
+        if p.suffix.lower() in READER:
+            stamp.append(READER[p.suffix.lower()])
         if known.get(rel, {}).get("s") == stamp and rel in mine:
             parts = mine[rel]
         else:
