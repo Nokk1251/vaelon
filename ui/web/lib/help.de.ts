@@ -51,7 +51,7 @@ Nichts wird abgeschaltet: jedes andere Werkzeug funktioniert weiter. Ein Profil 
 - **Auge**: lässt Vaelon auf deinen Bildschirm schauen, wenn eine Frage ihn betrifft. Es funktioniert nur, solange es eingeschaltet ist.
 - **Stimmdesigner** („Stimme“ im Seitenmenü oder \`/voice\`): Tonhöhe, Tempo und Effekte von Vaelons Stimme. Die lokalen Stimmen sind kostenlos und privat. ElevenLabs-Stimmen laufen in der Cloud und haben ein Monatslimit (Einstellungen → Stimme).
 
-Die installierte App spricht mit der eigenen Stimme deines Computers. Fehlt für eine Sprache eine Stimme, füge eine hinzu: Windows-Einstellungen > Zeit und Sprache > Spracherkennung; Mac: Systemeinstellungen > Bedienungshilfen > Gesprochene Inhalte > Systemstimme > Stimmen verwalten. (Bei einer Installation aus dem Quellcode fügt \`vaelon voice-setup\` die privaten neuronalen Stimmen hinzu.)`,
+Die installierte App spricht mit der eigenen Stimme deines Computers. Fehlt für eine Sprache eine Stimme, füge eine hinzu: Windows-Einstellungen > Zeit und Sprache > Spracherkennung; Mac: Systemeinstellungen > Bedienungshilfen > Gesprochene Inhalte > Systemstimme > Stimmen verwalten. (Bei einer Installation aus dem Quellcode fügt \`vaelon voice-setup\` die privaten neuronalen Stimmen hinzu.) Ist die Oberfläche auf Deutsch, liest eine lokale deutsche Stimme deutschen Text vor, wenn es eine gibt: füge in Windows eine deutsche Stimme hinzu oder führe \`vaelon voice-setup --german\` aus (optionaler Download von etwa 60 MB; ohne den Befehl wird nichts heruntergeladen). Ohne deutsche Stimme liest die englische wie bisher.`,
   },
   models: {
     title: "Wo gedacht wird: Modelle und Schlüssel",

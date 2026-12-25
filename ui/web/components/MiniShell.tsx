@@ -27,15 +27,18 @@ export default function MiniShell() {
   const [t, setT] = useState(STRINGS.en);
   const tRef = useRef(t); // the listen loop starts once: it must read the CURRENT language, not the first one
   tRef.current = t;
+  const langRef = useRef<string | undefined>(undefined); // the voice needs it too (a German interface -> a German voice)
+  const speaker = useRef<Speaker | null>(null);
   useEffect(() => watchPrefs((p) => {
     const l = resolveLang(p.lang);
     setT(STRINGS[l]);
     document.documentElement.lang = l;
+    langRef.current = l;
+    if (speaker.current) speaker.current.lang = l;
   }), []);
   const orbRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLElement>(null);
   const swarmRef = useRef<SwarmApi | null>(null);
-  const speaker = useRef<Speaker | null>(null);
   const loopRef = useRef<LoopHandle | null>(null);
   const tokenRef = useRef("");
   const jobRef = useRef(""); // the answer being written / spoken right now
@@ -324,6 +327,7 @@ export default function MiniShell() {
     tokenRef.current = handed || stored;
     bus.current = "BroadcastChannel" in window ? new BroadcastChannel("vaelon") : null;
     const s = new Speaker();
+    s.lang = langRef.current;
     speaker.current = s;
     fetch(`${API_BASE}/health`)
       .then((r) => r.json())

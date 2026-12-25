@@ -508,7 +508,7 @@ Not yet verified: real-model behaviour on weak hardware, Twilio, Telegram, micro
 vaelon daemon                 # API on 127.0.0.1:8765
 cd ui/web && npm install && npm run dev   # open http://localhost:3000
 ```
-The desktop app links itself automatically; for `npm run dev` paste the key from `vaelon token`. Dangerous actions show an Allow/Deny card. The swarm grows agitated while Vaelon works and glitches red at random moments, with the voice glitching lightly in sync while it speaks. Speech uses local Piper voices from the core (`vaelon voice-setup`), or local browser voices only.
+The desktop app links itself automatically; for `npm run dev` paste the key from `vaelon token`. Dangerous actions show an Allow/Deny card. The swarm grows agitated while Vaelon works and glitches red at random moments, with the voice glitching lightly in sync while it speaks. Speech uses local Piper voices from the core (`vaelon voice-setup`), or local browser voices only. With the interface in German, German answers use a local German voice if there is one (a Windows voice, or the optional `vaelon voice-setup --german`, which is never downloaded by itself); English and Bulgarian answers keep their voices.
 
 ## License
 Vaelon is free software under the **GNU General Public License, version 3 or later** (see [LICENSE](LICENSE)), with

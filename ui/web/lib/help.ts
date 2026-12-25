@@ -64,7 +64,7 @@ Nothing is switched off: every other tool still works. A profile never gives ext
 - **Eye**: lets Vaelon look at your screen when a question is about it. It works only while it is switched on.
 - **Voice designer** (Voice in the side menu, or \`/voice\`): pitch, speed and effects of Vaelon's voice. The local voices are free and private. ElevenLabs voices are cloud and have a monthly cap (Settings → Voice).
 
-The installed app speaks with your computer's own voice. If a language has no voice, add one: Windows Settings > Time & language > Speech; Mac: System Settings > Accessibility > Spoken Content > System voice > Manage voices. (With a source install, \`vaelon voice-setup\` adds the private neural voices.)`,
+The installed app speaks with your computer's own voice. If a language has no voice, add one: Windows Settings > Time & language > Speech; Mac: System Settings > Accessibility > Spoken Content > System voice > Manage voices. (With a source install, \`vaelon voice-setup\` adds the private neural voices.) With the interface in German, German text is read by a local German voice when there is one: add a German voice in Windows, or run \`vaelon voice-setup --german\` (an optional download of about 60 MB; nothing is downloaded unless you run it). Without one, the English voice reads it as before.`,
   },
   models: {
     title: "Where the thinking happens: models and keys",
