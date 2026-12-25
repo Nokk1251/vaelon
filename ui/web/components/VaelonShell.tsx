@@ -397,6 +397,10 @@ export default function VaelonShell() {
   }, []);
 
   useEffect(() => {
+    if (speaker.current) speaker.current.lang = lang; // a German interface reads German text with a German voice
+  }, [lang]);
+
+  useEffect(() => {
     if (!token || !speaker.current) return;
     const sp = speaker.current;
     fetch(`${API_BASE}/health`)
