@@ -123,7 +123,8 @@ were really read, so links cannot be invented. The report is also saved as a Wor
 
 ## Attach files and pictures (vision)
 Press the paperclip, paste, or drop a file on the command bar: pictures (png, jpg, webp ...) and documents (pdf,
-docx, xlsx, pptx, txt, csv ...). Vaelon looks at the picture or reads the document first and then answers.
+docx, xlsx, pptx, txt, csv ...). Vaelon looks at the picture or reads the document first and then answers. Tables in
+Word, Excel and PowerPoint files are read row by row. In the chat it reads the first 12,000 characters of a document.
 - With a **local** model the local vision model looks at pictures (`ollama pull gemma3:4b`) - nothing leaves the PC.
 - With a **cloud** model the picture or document text goes to that same provider. On Groq the vision model
   `qwen/qwen3.8-27b` is used automatically (`vaelon config vision_cloud_model <name>` to change it).

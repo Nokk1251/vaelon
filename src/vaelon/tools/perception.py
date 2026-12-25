@@ -47,6 +47,99 @@ def check_zip(data: bytes) -> None:
             raise RuntimeError("this Office file is packed suspiciously tightly (a zip bomb?) - not read")
 
 
+MAX_COLUMNS = 63  # Word's own limit; a made-up width of millions must not become millions of empty cells
+W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+# parts that only wrap others: form fields (content controls), tracked insertions, links
+WRAPS = {W + n for n in ("sdt", "sdtContent", "customXml", "smartTag", "ins", "moveTo", "hyperlink", "fldSimple")}
+
+
+def _join(parts, sep: str, room: int) -> str:
+    """PARTS as one text. Stops soon after ROOM characters, so a hostile file with millions of cells is not built whole."""
+    out, size = [], -len(sep)
+    for text in parts:
+        out.append(text)
+        size += len(sep) + len(text)
+        if size > room:
+            break
+    return sep.join(out)
+
+
+def _rows(rows, sep: str, room: int):
+    """One line per table row; a row without any text is left out. Each row is an iterable of cell texts."""
+    for cells in rows:
+        line = _join(cells, sep, room)
+        if line.replace(sep, "").strip():
+            yield line
+
+
+def _inside(el, *names):
+    """The children of EL with these tags, in order, also those that sit inside a wrapper."""
+    for child in el:
+        if child.tag in names:
+            yield child
+        elif child.tag in WRAPS:
+            yield from _inside(child, *names)
+
+
+def _word_num(el, path: str) -> int:
+    """How many columns the setting at PATH says (gridSpan, gridBefore); 0 when it is missing or makes no sense."""
+    found = el.find(path)
+    try:
+        return max(0, min(int(found.get(W + "val")[:9]), MAX_COLUMNS))
+    except (AttributeError, TypeError, ValueError):
+        return 0
+
+
+def _word_cells(tr, sep: str, room: int):
+    """The text of each cell of a Word table row. A merged cell is written once and the rest of its place stays empty,
+    so every value keeps its column. Read from the XML: python-docx's own row.cells repeats merged cells."""
+    before = _word_num(tr, f"{W}trPr/{W}gridBefore")
+    if before:
+        yield sep * (before - 1)
+    for tc in _inside(tr, W + "tc"):
+        merges = [tc.find(f"{W}tcPr/{W}{name}") for name in ("vMerge", "hMerge")]
+        covered = any(m is not None and m.get(W + "val", "continue") == "continue" for m in merges)
+        yield ("" if covered else _word_cell(tc, room)) + sep * (_word_num(tc, f"{W}tcPr/{W}gridSpan") - 1)
+
+
+def _word_cell(tc, room: int) -> str:
+    """A cell on one line; a table inside it becomes "a, b; c, d"."""
+    parts = (" ".join("".join(r.text for r in _inside(el, W + "r")).split()) if el.tag == W + "p"
+             else _join(_word_rows(el, room, ", "), "; ", room) for el in _inside(tc, W + "p", W + "tbl"))
+    return _join(filter(None, parts), " ", room)
+
+
+def _word_rows(tbl, room: int, sep: str = " | "):
+    return _rows((_word_cells(tr, sep, room) for tr in _inside(tbl, W + "tr")), sep, room)
+
+
+def _word_lines(body, room: int):
+    """The paragraphs and the table rows of a Word document, in the order in which they stand in it."""
+    for el in body:
+        if el.tag == W + "p":
+            yield el.text
+        elif el.tag == W + "tbl":
+            yield from _word_rows(el, room)
+        elif el.tag in WRAPS:
+            for tbl in _inside(el, W + "tbl"):
+                yield from _word_rows(tbl, room)
+
+
+def _slide_texts(shapes, room: int):
+    """The texts of a slide in the order of its shapes: text, table rows, and the same inside groups."""
+    from pptx.shapes.group import GroupShape
+
+    for sh in shapes:
+        if isinstance(sh, GroupShape):
+            yield from _slide_texts(sh.shapes, room)
+        elif sh.has_text_frame:
+            if sh.text_frame.text.strip():
+                yield sh.text_frame.text
+        elif getattr(sh, "has_table", False):
+            yield from _rows((("" if tc.is_spanned else " ".join(tc.text.split()) for tc in tr.tc_lst)
+                              for tr in sh.table._tbl.tr_lst), " | ", room)
+
+
 def read_bytes(data: bytes, ext: str, limit: int) -> str:
     """The text of a document given as bytes (no file system access: the caller opened and checked the file)."""
     ext = ext.lower()
@@ -64,7 +157,7 @@ def read_bytes(data: bytes, ext: str, limit: int) -> str:
             import docx
         except ImportError:
             raise RuntimeError('Word support: pip install "vaelon[docs]"')
-        return "\n".join(par.text for par in docx.Document(io.BytesIO(data)).paragraphs)[:limit]
+        return _join(_word_lines(docx.Document(io.BytesIO(data)).element.body, limit), "\n", limit)[:limit]
     if ext == ".xlsx":
         try:
             import openpyxl
@@ -83,11 +176,9 @@ def read_bytes(data: bytes, ext: str, limit: int) -> str:
             from pptx import Presentation
         except ImportError:
             raise RuntimeError('PowerPoint support: pip install "vaelon[docs]"')
-        out = []
-        for n, slide in enumerate(Presentation(io.BytesIO(data)).slides, 1):
-            texts = [sh.text_frame.text for sh in slide.shapes if sh.has_text_frame and sh.text_frame.text.strip()]
-            out.append(f"# Slide {n}\n" + "\n".join(texts))
-        return "\n\n".join(out)[:limit]
+        slides = (f"# Slide {n}\n" + _join(_slide_texts(slide.shapes, limit), "\n", limit)
+                  for n, slide in enumerate(Presentation(io.BytesIO(data)).slides, 1))
+        return _join(slides, "\n\n", limit)[:limit]
     if ext in TEXT_EXT or len(data) < 2_000_000:
         return data[:4 * max(1, min(limit, 400_000))].decode("utf-8", errors="replace")[:max(1, min(limit, 400_000))]
     raise RuntimeError(f"unsupported file type {ext}")
@@ -105,11 +196,18 @@ def _read_any(p: Path, limit: int) -> str:
     return read_bytes(p.read_bytes(), ext, limit)
 
 
+MAX_READ = 12_000  # characters of one document for the model
+
+
 @tool("read_document", "Read a document of any common type (pdf, docx, txt, code, csv...) - untrusted content",
-      {"path": "file path", "?max_chars": "limit (default 15000)"}, untrusted=True, group="perception")
-def read_document(ctx, path, max_chars=15000):
+      {"path": "file path", "?max_chars": f"limit (default {MAX_READ})"}, untrusted=True, group="perception")
+def read_document(ctx, path, max_chars=MAX_READ):
     p = resolve_path(path, ctx.cfg.allowed_roots)
-    return fence(_read_any(p, int(max_chars)), f"document:{p.name}")[0]
+    limit = max(1, min(int(max_chars), MAX_READ))
+    text = _read_any(p, limit + 1)  # one more than allowed: this is how a cut is noticed
+    note = (f"NOTE: this document is longer; only its first {limit} characters were read. Tell the user that the rest "
+            "is missing here.\n") if len(text) > limit else ""
+    return note + fence(text, f"document:{p.name}", limit=limit)[0]
 
 
 # Cloud models that can see, per provider host (checked 2026-11-09 with a test picture). Other OpenAI-compatible
