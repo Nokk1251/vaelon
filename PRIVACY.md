@@ -55,7 +55,7 @@ does not remove them; delete them like any other file (the attached copies also 
 | An MCP server you added (`vaelon mcp add`) | What Vaelon passes to its tools - shown to you before every call unless you allowed that tool | That program or service |
 | Telegram, email, SMS, calls | The messages you ask Vaelon to send; with Telegram also what you write to your bot from the phone and its replies; reading your mail fetches your recent unread mail from your mail server | Telegram / your mail server / Twilio |
 | A payment reminder you send to a client | The reminder text: the client's name, the invoice details, and your business's payment details and contact (name, bank account, email, phone), from your own mail account - sent only after you saw exactly that text. You are responsible for your clients' data you send | Your mail server, then the client |
-| A Piper voice download (`vaelon voice setup`) | A request for the voice files | Hugging Face |
+| A Piper voice download (`vaelon voice setup`, and `vaelon voice-setup --german` for the optional German voice) | A request for the voice files | Hugging Face |
 | The model download in the app | Your own Ollama asks for the model you picked | Ollama's model library |
 | `vaelon doctor` | The names and versions of up to 8 installed libraries (requests, cryptography, ...), to look up known vulnerabilities | OSV.dev |
 | The update check (Settings > Updates: off by default; or **Check now**, `vaelon update`) | Nothing about you: one request for the newest version number - at most once a day (also across restarts); **Check now** / `vaelon update` at most once a minute. GitHub sees your IP address, as any website does. Nothing is downloaded or installed by itself | GitHub |

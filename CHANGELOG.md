@@ -48,6 +48,13 @@
   written once and the columns stay aligned, and a table inside a cell is read too. Text in grouped shapes on a slide is
   also read. Word and PowerPoint files in your folders are read once more at the next update. When a document is longer
   than the 12,000 characters the model gets, Vaelon now tells it so.
+- **German interface: German answers are read by a German voice** (#98). The voice used to be chosen by the letters
+  only (Cyrillic -> Bulgarian, everything else -> English), so a German answer was read with an English accent. Now,
+  when the interface is German, text that is not clearly English is read by a local German voice: a German Windows
+  voice, or the new optional Piper voice (Thorsten, about 60 MB, CC0) that `vaelon voice-setup --german` downloads -
+  nothing is downloaded by itself. English and Bulgarian answers keep their own voices, short or unclear text follows
+  the interface, and without a German voice the English voice reads as before. Browser voices still have to be local;
+  no text is sent anywhere.
 - **The next sentence is no longer silent after you talk over the voice** (#132): when a streamed sentence had
   finished, you started talking and the next sentence arrived as a whole clip while you were still talking, Vaelon
   stopped the shared audio engine and never started it again, so that sentence stayed silent after you stopped. The

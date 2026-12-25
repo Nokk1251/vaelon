@@ -50,6 +50,10 @@ any (or with Settings > You > **Show household money**). For invoices, quotes, d
 **Voice:** the installed app speaks with your computer's own voice. For a missing language add one in Windows Settings >
 Time & language > Speech, or on a Mac in System Settings > Accessibility > Spoken Content > System voice > Manage voices.
 The private neural voices (Piper) are added with `vaelon voice-setup` when Vaelon is installed from source.
+With the interface in German, German text is read by a local German voice when there is one: a German Windows voice, or
+the optional Piper voice `vaelon voice-setup --german` (Thorsten, about 60 MB, dataset licence CC0; nothing is
+downloaded unless you run it). Without one, the English voice reads German text as before. English and Bulgarian
+answers keep their own voices.
 
 ## 3. From source (developers, any system)
 1. Install **Python 3.10+**, **Ollama** and, to build the interface, **Node 20+**.

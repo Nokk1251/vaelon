@@ -56,7 +56,11 @@ def cmd_voice(a, cfg):
 def cmd_voice_setup(a, cfg):
     from . import tts
 
-    tts.download_voices()
+    if a.german:  # opt-in only: nothing else ever downloads the German voice
+        print("German voice: Thorsten (medium), about 60 MB, dataset licence CC0, from huggingface.co/rhasspy/piper-voices")
+        tts.download_voices(("de",))
+    else:
+        tts.download_voices()
     print("voices installed in", tts.voice_dir())
     if not tts.available():
         print('also run: pip install "vaelon[voice]"')
@@ -726,7 +730,9 @@ def main(argv=None):
     r.add_argument("--agent", choices=["coder", "researcher", "operator", "comms"])
     r.set_defaults(fn=cmd_run)
     sub.add_parser("voice").set_defaults(fn=cmd_voice)
-    sub.add_parser("voice-setup").set_defaults(fn=cmd_voice_setup)
+    vs = sub.add_parser("voice-setup")
+    vs.add_argument("--german", action="store_true", help="download the optional German voice (Thorsten, ~60 MB, CC0)")
+    vs.set_defaults(fn=cmd_voice_setup)
     sub.add_parser("telegram").set_defaults(fn=cmd_telegram)
     sc = sub.add_parser("schedule")
     sc.add_argument("action", choices=["add", "list", "remove"])

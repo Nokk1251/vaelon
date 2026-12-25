@@ -18,7 +18,7 @@ pending approval that only an authenticated client can accept.
   GET  /notices?since=<id>                     -> reminders that fired, results of scheduled tasks
   GET  /catalog                                -> every tool, skill, command, example + what Vaelon knows
   GET  /voice  |  POST /voice {"voice": {...}}  -> Voice Designer profile
-  POST /tts    {"text": "...", "voice"?: {...}} -> audio/wav
+  POST /tts    {"text": "...", "voice"?: {...}, "lang"?: "en|bg|de"} -> audio/wav
   POST /history/clear                          -> start a new conversation
   GET  /calendar?from&days | POST /calendar    -> the calendar panel (calendar_api.py)
   GET  /bills | POST /bills {"action": ...}    -> the bills & invoices panel (bills_api.py); Vaelon never pays
@@ -1055,16 +1055,17 @@ def make_handler(service: Service, token: str, port: int):
                 if len(data["text"]) > 1500:  # the app speaks sentence by sentence (and at most ~600 characters)
                     return self._send(413, {"error": "too much text to speak at once"})
                 preview = data.get("voice") if isinstance(data.get("voice"), dict) else None
+                ui = data["lang"] if data.get("lang") in ("en", "bg", "de") else None  # the interface language
                 try:
                     if data.get("stream") is True:  # the app can play audio while it arrives: the cloud voice streams
                         from . import voicestream
 
-                        voiced = voicestream.speak(data["text"], voice=preview)
+                        voiced = voicestream.speak(data["text"], voice=preview, ui=ui)
                         if voiced.chunks is not None:
                             return self._stream_pcm(voiced)
                         wav = voiced.wav
                     else:
-                        wav = tts.synthesize(data["text"], voice=preview)
+                        wav = tts.synthesize(data["text"], voice=preview, ui=ui)
                 except Exception as e:
                     return self._send(503, {"error": str(e)})
                 self.send_response(200)

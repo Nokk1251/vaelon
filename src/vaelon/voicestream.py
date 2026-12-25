@@ -241,26 +241,26 @@ def _cloud_request(text: str):
     return r
 
 
-def speak(text: str, voice: dict | None = None) -> Voiced:
+def speak(text: str, voice: dict | None = None, ui: str | None = None) -> Voiced:
     """The voice for one sentence, streamed when it comes from the cloud. Never raises for the cloud: if it is not
     available the local voice answers (and that one raises only if there is no voice at all)."""
     text = text.strip()[:1500]
     if not text:
         raise ValueError("empty text")
     v = tts.normalize(voice) if voice else tts.current_voice()
-    key = tts.cache_key(text, v)
+    lang = tts.pick_lang(text, ui)  # "de" only for a German interface, German-looking text and a local German voice
+    key = tts.cache_key(text, v, lang)
     hit = tts.cached(key)
     if hit is not None:  # said before: no request, no credits
         return Voiced(wav=hit, engine="cache")
-    lang = tts.detect_lang(text)
     if tts._engine(lang) != "elevenlabs" or not tts.reserve(text):  # counted BEFORE the request (parallel sentences)
-        return Voiced(wav=tts._synthesize(text, v, local_only=True) if tts._engine(lang) == "elevenlabs"
-                      else tts.synthesize(text, voice=voice), engine="local")
+        return Voiced(wav=tts._synthesize(text, v, local_only=True, lang=lang) if tts._engine(lang) == "elevenlabs"
+                      else tts.synthesize(text, voice=voice, ui=ui), engine="local")
     try:
         r = _cloud_request(text)
     except Exception as e:  # refused / unreachable before any audio: not billed - the local voice takes over
         tts._add_usage(-len(text))
-        wav = tts.remember(key, tts._synthesize(text, v, local_only=True))
+        wav = tts.remember(key, tts._synthesize(text, v, local_only=True, lang=lang))
         return Voiced(wav=wav, engine="local", notes=[f"cloud voice unavailable ({type(e).__name__})"])
 
     def chunks():
