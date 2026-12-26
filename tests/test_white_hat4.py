@@ -146,8 +146,12 @@ class FakeMailServer:
     """A plain-text server on 127.0.0.1 that records every byte a client sends. `starttls` = advertise STARTTLS
     (and then answer with plain text, like a box in the middle without the real server's certificate)."""
 
-    def __init__(self, greeting: bytes, starttls: bool = False):
-        self.got, self.greeting, self.starttls = b"", greeting, starttls
+    def __init__(self, greeting: bytes, starttls: bool = False, client_first: bool = False):
+        # client_first: port 465 and IMAP over TLS speak first (a TLS hello), so the server waits for those bytes and
+        # only then sends its greeting. Greeting first made the client's failed handshake race the server's first
+        # read: the client closed, Windows reset the line and threw away the hello the server had not read yet, so
+        # `got` stayed empty (CI of 65697b3 and 0d5d8d5, issue #161).
+        self.got, self.greeting, self.starttls, self.client_first = b"", greeting, starttls, client_first
         self.sock = socket.socket()
         self.sock.bind(("127.0.0.1", 0))
         self.sock.listen(1)
@@ -164,6 +168,8 @@ class FakeMailServer:
         with conn:
             conn.settimeout(30)  # a slow CI runner still gets its turn; a finished client closes the line at once
             try:
+                if self.client_first:
+                    self.got += conn.recv(4096)  # the client's first bytes are in hand before the line can break
                 conn.sendall(self.greeting)
                 while True:
                     data = conn.recv(4096)
@@ -225,13 +231,13 @@ class MailWithoutTls(unittest.TestCase):  # H1 again, against a real socket: the
         self.assertIn(b"\r\nSTARTTLS", srv.got.upper())  # it asked for TLS, then the handshake failed
 
     def test_port_465_and_imap_never_fall_back_to_plain_text(self):
-        srv = FakeMailServer(b"220 fake.test ESMTP\r\n")
+        srv = FakeMailServer(b"220 fake.test ESMTP\r\n", client_first=True)
         real = self.comms.smtplib.SMTP_SSL
         with mock.patch.object(self.comms.smtplib, "SMTP_SSL", lambda host, port, **k: real(host, srv.port, **k)):
             with self.assertRaises(Exception):
                 self.comms.deliver(Config(smtp_host="127.0.0.1", smtp_port=465), "a@example.test", "s", "b")
         self.check(srv, b"\x16\x03")  # a TLS hello, never plain text
-        imap = FakeMailServer(b"* OK fake IMAP ready\r\n")
+        imap = FakeMailServer(b"* OK fake IMAP ready\r\n", client_first=True)
         real_imap = self.comms.imaplib.IMAP4_SSL
         ctx = registry.Ctx(Config(provider="mock", imap_host="127.0.0.1"))
         with mock.patch.object(self.comms.imaplib, "IMAP4_SSL", lambda host, **k: real_imap(host, imap.port, **k)):
