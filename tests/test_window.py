@@ -106,7 +106,7 @@ class Fits(unittest.TestCase):
             system = a._system(None, active)
             for n in active:
                 self.assertRegex(system, rf"\b{n}\b")
-            self.assertEqual(set(a._schema(active)["properties"]["tool"]["enum"]), active | {"none"})
+            self.assertEqual(set(a._schema(active)["anyOf"][0]["properties"]["action"]["enum"]), active)
 
     def test_the_start_of_the_prompt_is_the_same_for_every_request(self):
         a = agent()

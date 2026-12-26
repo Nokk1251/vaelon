@@ -192,6 +192,7 @@ Jedes Werkzeug eines Servers bekommt einen Fingerabdruck. Ändert der Server sp�
     body: `- **Langsame Antworten** mit dem lokalen Modell: das ist das Tempo des Computers (das Modell läuft auf dem Prozessor). Ein Cloud-Modell in den Einstellungen ist viel schneller.
 - **„Der Kern ist offline“**: schließ Vaelon und starte es neu (bei einer Installation aus dem Quellcode: \`vaelon app\`).
 - **Ollama antwortet nicht**: installiere es mit **Ollama holen (kostenlos)** in den Einstellungen und starte es (auf dem Mac erscheint ein Lama in der Menüleiste).
+- **„Das habe ich nicht getan“**: Das Modell hat etwas als erledigt gemeldet, aber es wurde keine Aktion ausgeführt, also wurde nichts gespeichert oder gesendet. Frage noch einmal mit dem genauen Namen, Datum oder der Adresse.
 - **Das lokale Modell fehlt**: drück **Modell herunterladen** in den Einstellungen (oder führe \`ollama pull <Modell>\` im Terminal aus).
 - **Der bewegte Schwarm fehlt** (stattdessen ein ruhiges Leuchten): die Grafik war gerade nicht nutzbar - oft wegen sehr wenig freiem Speicher oder eines Neustarts des Grafiktreibers. Vaelon versucht es alle paar Sekunden von selbst neu; andere Programme schließen oder Vaelon neu starten hilft, und wenn es wiederkehrt, den Grafiktreiber aktualisieren. Alles andere funktioniert auch ohne.
 - **Keine Stimme**: füge eine Systemstimme für diese Sprache hinzu (siehe *Stimme*).

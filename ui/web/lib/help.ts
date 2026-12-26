@@ -206,6 +206,7 @@ Every tool of a server is fingerprinted. If the server later changes a tool, Vae
     body: `- **Slow answers** with the local model: that is the computer's speed (the model runs on the CPU). A cloud model in Settings is much faster.
 - **"Core offline"**: close Vaelon and start it again (from a source install: \`vaelon app\`).
 - **Ollama is not answering**: install it with **Get Ollama (free)** in Settings and start it (on a Mac it shows a llama in the menu bar).
+- **"I have not done this"**: the model said it did something, but no action was run, so nothing was saved or sent. Ask again with the exact name, date or address.
 - **The local model is missing**: press **Download the model** in Settings (or run \`ollama pull <model>\` in a terminal).
 - **The moving swarm is missing** (a still glow instead): the graphics could not be used just then - often very
   little free memory or a graphics driver reset. Vaelon tries again every few seconds by itself; closing other programs

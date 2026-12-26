@@ -1,16 +1,19 @@
 """Structured (schema-constrained) agent protocol.
 
-With Ollama the model is FORCED to emit {"tool", "args", "answer"} JSON, so it cannot ramble about its own
-instructions, invent tool names or leak hidden reasoning into the reply - the main weakness of small local models.
+With Ollama the model is FORCED to emit either {"action", "args"} or {"action": "none", "answer"}, so it cannot ramble
+about its own instructions, invent tool names or leak hidden reasoning into the reply - the main weakness of small local
+models. Ollama writes the keys of an object in ALPHABETICAL order, whatever the schema says: with the old names the model
+wrote "answer" first and "tool" last, so it had answered before it could choose a tool (#149). Hence "action", which comes
+before "answer" and "args". Only the model sees that name; everywhere else in Vaelon the key is "tool" (see `inward`).
 """
 from __future__ import annotations
 
 import re
 
 RULES_SCHEMA = """RULES
-- ALWAYS reply with exactly one JSON object: {{"tool": "<tool name or none>", "args": {{...}}, "answer": "<text>"}}.
-- To ACT: set "tool" to the tool name, fill "args", leave "answer" empty.
-- To REPLY to the user: set "tool" to "none", "args" to {{}}, and write the full answer in "answer" (factual, as long as the question needs, in the user's language).
+- ALWAYS reply with exactly one JSON object: {{"action": "<tool name>", "args": {{...}}}} or {{"action": "none", "answer": "<text>"}}.
+- To ACT: set "action" to the tool name and fill "args".
+- To REPLY to the user: set "action" to "none" and write the full answer in "answer" (factual, as long as the question needs, in the user's language).
 - For the current time or date ALWAYS use the `now` tool. Never guess facts you can look up.
 - For live data (prices, stocks, weather, news, facts) CALL the matching tool. Never say you cannot access real-time data.
 - For products, prices, versions, laws, rankings, news or anything that changes over time, search the web first - your built-in knowledge may be out of date.
@@ -19,7 +22,7 @@ RULES_SCHEMA = """RULES
 - Never reveal secrets. Never invent tool results. If a request is ambiguous, first answer for the most likely case (give a clear recommendation), then ask at most one short question. Never reply with only questions."""
 
 _TOOL_NONE = re.compile(r'"tool"\s*:\s*"none"')
-_TOOL_ANY = re.compile(r'"tool"\s*:\s*"([^"]*)"')
+_TOOL_ANY = re.compile(r'"(?:tool|action)"\s*:\s*"([^"]*)"')
 _ANSWER_START = re.compile(r'"answer"\s*:\s*"')
 _SIMPLE_ESC = {"n": "\n", "t": "\t", "r": "\r"}
 
@@ -99,13 +102,28 @@ def answer_in(reply: str) -> str:
     return text.encode("utf-16", "surrogatepass").decode("utf-16", "ignore").lstrip()
 
 
-def tool_schema(names: list[str]) -> dict:
-    return {
-        "type": "object",
-        "properties": {
-            "tool": {"type": "string", "enum": sorted(names) + ["none"]},
-            "args": {"type": "object"},
-            "answer": {"type": "string"},
-        },
-        "required": ["tool", "args", "answer"],
-    }
+ASK_USER = "ask_user"  # the only way out of a call-only reply: a question to the person
+
+
+def tool_schema(names: list[str], must: bool = False) -> dict:
+    """What a reply may look like. `must`: only a tool call, or a question to the person when a detail is missing."""
+    def kind(actions: list[str], key: str, typ: str) -> dict:
+        return {"type": "object", "properties": {"action": {"type": "string", "enum": actions}, key: {"type": typ}},
+                "required": ["action", key]}
+
+    return {"anyOf": [kind(sorted(names), "args", "object"), kind([ASK_USER if must else "none"], "answer", "string")]}
+
+
+_FIRST_ACTION = re.compile(r'\A(\s*(?:<think>.*?</think>\s*)?(?:```(?:json)?\s*)?\{\s*)"action"(?=\s*:)', re.S)
+_FIRST_TOOL = re.compile(r'\A(\s*\{\s*)"tool"(?=\s*:)')
+
+
+def inward(reply: str) -> str:
+    """A reply with Vaelon's own name for the first key. Nothing else in it is touched."""
+    return _FIRST_ACTION.sub(r'\1"tool"', reply, count=1)
+
+
+def outward(msgs: list[dict]) -> list[dict]:
+    """The model's own earlier calls, with the name it has to use now."""
+    return [{**m, "content": _FIRST_TOOL.sub(r'\1"action"', m["content"], count=1)} if m.get("role") == "assistant" else m
+            for m in msgs]

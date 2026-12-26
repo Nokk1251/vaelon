@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import config, conversation, fastpath, intents, profile, research, router, skills, stuck, window
+from . import claims, config, conversation, fastpath, intents, profile, research, router, skills, stuck, window
 from .config import Config
 from . import advice as _advice
 from . import crisis as _crisis
@@ -14,7 +14,8 @@ from .llm import LLM
 from .memory import Memory
 from .security import audit
 from .security.confirm import Approver, deny_all
-from .structured import RULES_SCHEMA, AnswerStreamer, answer_in, is_wrapped, tool_schema, visible
+from .structured import (ASK_USER, RULES_SCHEMA, AnswerStreamer, answer_in, inward, is_wrapped, outward, tool_schema,
+                         visible)
 from .security.policy import Risk
 from .tools import registry
 from .tools.registry import Ctx
@@ -109,7 +110,7 @@ def _asks_for_tool(reply: str) -> bool:
     if re.search(r'"tools"\s*:\s*\[\s*\{|"args"\s*:\s*\Z', reply):
         return True
     return any(m.group(1) in registry.REGISTRY or m.end() == len(reply)
-               for m in re.finditer(r'"tool"\s*:\s*"(\w*)', reply))
+               for m in re.finditer(r'"(?:tool|action)"\s*:\s*"(\w*)', reply))
 
 
 def _calls(obj: dict) -> list[tuple[str, dict]]:
@@ -123,6 +124,10 @@ def _calls(obj: dict) -> list[tuple[str, dict]]:
             if pair not in out:
                 out.append(pair)
     return out or [(str(obj.get("tool")), {})]
+
+
+def _went_well(result: str) -> bool:
+    return not result.startswith(("ERROR", "BLOCKED", "DENIED", "REJECTED"))
 
 
 def _parallel_ok(name: str, tainted: bool = False) -> bool:
@@ -171,9 +176,15 @@ CUT_CALL = ("Your last reply was a tool call that was cut by the length limit, s
             "again as one JSON object, with much shorter text in it.")
 CALL_ONLY = ("You wrote a long answer and then asked for a tool inside its text. Nothing was run. If the request needs that "
              "tool, send ONLY the tool call now, as one JSON object, with an empty \"answer\".")
+CALL_NOW = ("Your last reply did nothing: no tool has run, so nothing was created, saved, sent or changed. My REQUEST asks "
+            "you to do something. Reply now with the tool call that does it, using the names, numbers and texts of my "
+            "REQUEST exactly. Only if a detail is missing that you cannot assume, use \"ask_user\" and ask me for it.")
+DO_IT = ("\nIf this request tells you to DO something (create, write, save, add, send, delete, move, remember, schedule), do "
+         "it now: reply with the tool call. Nothing is done until a tool has run, so never say that you did it or will do "
+         "it. If it is a question or asks only for a text, reply with the answer.")
 FAILURE_PREFIXES = ("I could not reach any language model", "The model returned an empty answer", "error:",
                     "I did not run the last step",
-                    "Step limit reached", "I stopped: I was repeating", *stuck.NOTHING)
+                    "Step limit reached", "I stopped: I was repeating", *stuck.NOTHING, *claims.NOT_DONE)
 
 
 def _wrong_language(question: str, answer: str) -> bool:
@@ -278,11 +289,11 @@ class Agent:
             twin.approver = approver
         return twin
 
-    def _schema(self, allowed: set | None) -> dict | None:
+    def _schema(self, allowed: set | None, must: bool = False) -> dict | None:
         if not getattr(self.llm, "supports_schema", False):
             return None
         names = [n for n in registry.REGISTRY if allowed is None or n in allowed]
-        return tool_schema(names)
+        return tool_schema(names, must)
 
     def _system(self, profile: str | None, active: set) -> str:
         """Static part of the prompt (persona, rules, tools). Kept identical across turns so the model
@@ -369,6 +380,9 @@ class Agent:
         Structured mode streams only the "answer" field; legacy mode streams plain text (a reply starting with '{' is
         a tool call and is never streamed)."""
         kw = {"fmt": fmt} if fmt else {}
+        own = inward if fmt else str  # the key "action" of the schema is "tool" for the rest of Vaelon
+        if fmt:
+            msgs = outward(msgs)
         if roomy and getattr(self.llm, "supports_roomy", False):
             kw["roomy"] = True
         if active and getattr(self.llm, "supports_tools", False):
@@ -403,13 +417,14 @@ class Agent:
                     show(guard.end())
                     if guard.stuck:
                         return stuck.Stuck(guard.kept), True
-                    return window.Cut(buf) if cut else buf, streamed
+                    return window.Cut(own(buf)) if cut else own(buf), streamed
             except Exception:
                 if buf:  # partial stream then failure: let the caller fall back
                     on_event("reset", "")
             finally:
                 stuck.close(stream)
-        return self.llm.chat(msgs, **kw), False
+        reply = self.llm.chat(msgs, **kw)
+        return type(reply)(own(reply)) if fmt and isinstance(reply, str) else reply, False
 
     def _window(self) -> list[dict]:
         """Recent conversation for the prompt. The start moves in steps of 6 messages instead of sliding every turn,
@@ -636,6 +651,8 @@ class Agent:
                  "\nNever invent the content of a picture, file, message, order or account you were not shown: if the "
                  "request is about one and none is attached, say that you do not see it and ask for it."
                  "\nIf the answer depends on current products, prices, versions or news, search the web first.")
+        if getattr(self.llm, "supports_schema", False):
+            lang += DO_IT
         if not profile and "create" in router.groups_for(request) and FILE_RX.search(request):
             # the user asked for a file (PDF, Excel, slides, audio...): the result must be the file, not its text
             lang += ("\nTHE USER WANTS A FILE. Write the full content yourself and finish by calling the matching "
@@ -660,17 +677,26 @@ class Agent:
             shortened = asked != request
         msgs.append({"role": "user", "content": (f"{context}\n\nREQUEST: {asked}" if context else asked) + lang})
         req_at = len(msgs) - 1  # _trim never drops this message
+        # what the tools of this turn really did; no answer may claim more than that (claims.py, #149)
+        ran = ctx.extra["ran"] = []
+        how = claims.mode(request)
+        watch = claims.Watch(on_event, how, ran) if on_event else None
+        on_event = watch  # tools keep the direct line (ctx.extra["emit"])
+        retry = getattr(self.llm, "supports_schema", False) and not _crisis.after(self.history)
+        if watch:
+            watch.quiet = retry and how == claims.ACT  # a second try may still replace this text
         if hit and hit.tool:  # pre-fetched source (e.g. Wikipedia): the model only has to answer from it
             if on_event:
                 on_event("tool", hit.tool)
             result = registry.execute(ctx, hit.tool, hit.args)
+            ran.append((hit.tool, _went_well(result)))
             msgs += [{"role": "assistant", "content": json.dumps({"tool": hit.tool, "args": hit.args, "answer": ""},
                                                                 ensure_ascii=False)},
                      {"role": "user", "content": f"TOOL_RESULT {hit.tool}:\n{result}\nAnswer the REQUEST from this "
                                                  f"result{' in Bulgarian' if is_bg else ''}, as long as the question needs (see LENGTH)."}]
         seen: dict[str, int] = {}
         trace: list[tuple[str, bool]] = []
-        repaired = roomy = False
+        repaired = roomy = pressed = must = False
         still_cut = ""  # why the answer is not whole: window.CUT or stuck.STUCK
         steps, talk = max_steps or self.cfg.max_steps, ""
 
@@ -710,9 +736,24 @@ class Agent:
                 msgs.append({"role": "user", "content": CALL_ONLY})
             return again
 
+        def press(text: str) -> bool:
+            """The person asked for an action and got a text. The model is asked once more, for the call alone. Whatever
+            it calls takes the normal way (registry.execute), with the same approvals. Never after a tool that changes
+            something was tried: a refusal stays a refusal, and nothing is done twice."""
+            nonlocal pressed, must
+            if pressed or not retry or still_cut == stuck.STUCK or step + 1 >= steps \
+                    or not claims.worth_a_second_try(text, request, how, ran):
+                return False
+            pressed = must = True
+            if on_event:
+                on_event("reset", "")
+            msgs.append({"role": "user", "content": CALL_NOW})
+            return True
+
         for step in range(steps):
+            forced, must = must, False  # only the one reply right after `press`
             try:
-                reply, streamed = self._complete(self._trim(msgs, req_at, roomy), on_event, self._schema(active),
+                reply, streamed = self._complete(self._trim(msgs, req_at, roomy), on_event, self._schema(active, forced),
                                                  active, roomy, request)
             except Exception as e:  # LLMError after retries/fallbacks
                 final = f"I could not reach any language model: {e}"
@@ -737,6 +778,9 @@ class Agent:
                             if ask_again(c.text):
                                 continue
                             final, still_cut = c.text, window.CUT
+                    if press(final):
+                        still_cut = ""
+                        continue
                     break
             if obj is None and (is_wrapped(reply) or _asks_for_tool(reply)):
                 # a tool call that is cut or broken (also after some text) never runs and is never shown: ask once more
@@ -757,7 +801,7 @@ class Agent:
                     msgs += [{"role": "assistant", "content": reply},
                              {"role": "user", "content": 'Invalid JSON. Reply with ONLY {"tool": ..., "args": {...}} or {"final": ...}.'}]
                 continue
-            idle = isinstance(obj, dict) and obj.get("tool") in (None, "", "none") and not isinstance(
+            idle = isinstance(obj, dict) and obj.get("tool") in (None, "", "none", ASK_USER) and not isinstance(
                 obj.get("tools"), list)
             # Vaelon's own wrapper - not some JSON the user asked for that happens to have an "answer" in it
             own = isinstance(obj, dict) and ("tool" in obj or "final" in obj or (
@@ -768,6 +812,9 @@ class Agent:
                     final, still_cut = stuck.check(final, request)
                     if on_event:
                         on_event("token", final)
+                if press(final):
+                    still_cut = ""
+                    continue
                 break
             if not isinstance(obj, dict) or idle:
                 final = visible(reply)  # plain text; also "show me a JSON example": the reply is the answer
@@ -783,6 +830,9 @@ class Agent:
                         if ask_again(c.text):
                             continue
                         final, still_cut = c.text, window.CUT
+                if press(final):
+                    still_cut = ""
+                    continue
                 break
             if streamed and on_event:
                 on_event("reset", "")  # it chatted, then called a tool: drop the partial text
@@ -800,7 +850,11 @@ class Agent:
             cap = 3500 if len(calls) == 1 else 3500 // len(calls) + 600
             parts = []
             for (name, _args), result in zip(calls, results):
-                trace.append((name, not result.startswith(("ERROR", "BLOCKED", "DENIED", "REJECTED"))))
+                trace.append((name, _went_well(result)))
+                ran.append(trace[-1])
+            if watch and any(claims.changes(n) for n, _ in ran):
+                watch.quiet = False  # no second try any more: the report can be read while it is written
+            for (name, _args), result in zip(calls, results):
                 if not self.cfg.is_local and len(result) > cap:
                     result = window.closed(result[:cap], "\n[... shortened]")
                 parts.append(f"TOOL_RESULT {name}:\n{result}")
@@ -815,7 +869,20 @@ class Agent:
             if on_event:
                 on_event("reset", "")
                 on_event("token", final)
-        final = self._fix_language(final, ctx.extra.get("lang"), on_event, request)
+        true = None if final.startswith(FAILURE_PREFIXES) else claims.honest(final, request, how, ran)
+        if true is not None:
+            audit.log("claim", text=final[:300], ran=[n for n, ok in ran if ok])
+            final = true
+        if watch:
+            watch.settle(true)
+        said = final
+        final = self._fix_language(said, ctx.extra.get("lang"), on_event, request)
+        true = claims.honest(final, request, how, ran) if final != said else None
+        if true is not None:  # a claim in a language the net does not read became one it reads
+            final = true
+            if on_event:
+                on_event("reset", "")
+                on_event("token", final)
         if shortened and not final.startswith(FAILURE_PREFIXES):
             final = self._add(final, window.long_request_note(want), on_event)
         if still_cut:
@@ -939,6 +1006,8 @@ class Agent:
         sc = getattr(sub, "_ctx", None)
         if getattr(sc, "tainted", False):
             ctx.tainted = True  # what the specialist read from outside now flows into this task
+        if sc is not None and "ran" in ctx.extra:  # what the specialist did counts, not that it was asked
+            ctx.extra["ran"] += sc.extra.get("ran", [])
         if sc is not None and sc.extra.get("private_read"):
             ctx.extra["private_read"] = True
         return out

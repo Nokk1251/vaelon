@@ -65,9 +65,9 @@ class SchemaAgent(unittest.TestCase):
         out = self.agent(llm).run("кажи нещо", on_event=lambda k, d: ev.append((k, d)))
         self.assertEqual(out, "Готово, Boss.")
         self.assertEqual("".join(d for k, d in ev if k == "token"), "Готово, Boss.")
-        enum = llm.schemas[0]["properties"]["tool"]["enum"]
-        self.assertIn("now", enum)
-        self.assertIn("none", enum)
+        act, reply = llm.schemas[0]["anyOf"]
+        self.assertIn("now", act["properties"]["action"]["enum"])
+        self.assertEqual(reply["properties"]["action"]["enum"], ["none"])
 
     def test_tool_then_answer(self):
         llm = FakeOllama(['{"tool": "system_info", "args": {}, "answer": ""}',
@@ -79,7 +79,8 @@ class SchemaAgent(unittest.TestCase):
         self.assertEqual("".join(d for k, d in ev if k == "token"), "OK")
 
     def test_schema_enum_helper(self):
-        self.assertEqual(tool_schema(["b", "a"])["properties"]["tool"]["enum"], ["a", "b", "none"])
+        act, reply = tool_schema(["b", "a"])["anyOf"]
+        self.assertEqual((act["properties"]["action"]["enum"], reply["properties"]["action"]["enum"]), (["a", "b"], ["none"]))
 
 
 class CloudToolCalling(unittest.TestCase):
