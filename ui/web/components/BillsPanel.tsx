@@ -183,6 +183,7 @@ export default function BillsPanel(props: { token: string; lang: Lang; tab?: Mon
       <span className="billwho">
         {b.vendor}
         {cat(b) && <em> · {catName(t, b.category)}</em>}
+        {b.partial && b.status === "unpaid" && <em className="late"> · {t.billPartial}</em>}
         {b.repeat && <i title={(t.recEvery as Record<string, string>)[b.repeat] ?? b.repeat}> ↻</i>}
       </span>
       <span className="billsum">

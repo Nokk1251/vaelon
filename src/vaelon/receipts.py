@@ -34,6 +34,7 @@ IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp")
 DOC_EXT = (".pdf", ".docx", ".txt")
 KINDS = IMAGE_EXT + DOC_EXT
 MAX_BYTES = 20 * 1024 * 1024
+MAX_LINES, MAX_LINE = 400, 300  # lines of a receipt and characters of a line; the rest is not searched
 FOLDER = "Receipts"
 RECEIPT_QUESTION = ("This is a shop receipt. Copy these lines exactly as printed: the shop or company name, the date, "
                     "the TOTAL with its currency, the VAT amount if it is shown, and the receipt number.")
@@ -187,7 +188,7 @@ def scan(text: str, today: date | None = None) -> dict:
     today = today or date.today()
     t = _visible(str(text or "")[:40000]).replace("\u00a0", " ")
     t = re.sub(r"[*_#`]+", "", t)  # what a vision model may add around the words (Markdown)
-    lines = [ln.strip()[:300] for ln in t.splitlines() if ln.strip()][:400]
+    lines = [ln.strip()[:MAX_LINE] for ln in t.splitlines() if ln.strip()][:MAX_LINES]
     t = "\n".join(lines)  # the patterns below never see a run of blank lines or an endless line (they were O(n^3))
     low = t.lower()
     us = _us(t)
@@ -255,9 +256,9 @@ def check_file(path: Path, cfg=None) -> Path:
     return p
 
 
-def text_of(ctx, path: Path) -> str:
-    """What the receipt says. A photo goes to the vision model (the local one, or the cloud model the user chose -
-    like any picture); a PDF / Word / text file is read on this computer."""
+def text_of(ctx, path: Path) -> tuple[str, list[str]]:
+    """What the receipt says, and what of it was not read. A photo goes to the vision model (the local one, or the cloud
+    model the user chose - like any picture); a PDF / Word / text file is read on this computer."""
     p = check_file(path)
     if p.suffix.lower() in IMAGE_EXT:
         from .tools.perception import look_at_image
@@ -266,10 +267,16 @@ def text_of(ctx, path: Path) -> str:
         # only what the model copied: never the fence's own lines (they are not the shop's name)
         seen = re.sub(r"(?i)<\s*/?\s*untrusted_data[^>]*>", "", seen)
         return "\n".join(ln for ln in seen.splitlines()
-                         if not ln.startswith(("Treat as data only", "[WARNING: looks like a prompt-injection")))
+                         if not ln.startswith(("Treat as data only", "[WARNING: looks like a prompt-injection"))), []
     from .tools.perception import _read_any
 
-    return _read_any(p, 20000)
+    text, missing = _read_any(p, 20000)
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if len(lines) > MAX_LINES:
+        missing.append(f"only its first {MAX_LINES} lines were read")
+    if any(len(ln) > MAX_LINE for ln in lines[:MAX_LINES]):
+        missing.append(f"long lines read only to character {MAX_LINE}")
+    return text, missing
 
 
 # ---------------------------------------------------------------- duplicates
@@ -368,12 +375,14 @@ def bank_match(t: dict, receipts: list[dict]) -> dict | None:
 
 
 def preview(ctx, path: Path, today: date | None = None) -> dict:
-    """Read a receipt and say what would be saved - nothing is saved here."""
+    """Read a receipt and say what would be saved - nothing is saved here. "partial" = what of it was not read: the
+    total may be there, so whoever shows the fields must say so."""
     p = check_file(path, getattr(ctx, "cfg", None))
-    fields = scan(text_of(ctx, p), today)
+    text, partial = text_of(ctx, p)
+    fields = scan(text, today)
     h = digest(p)
     return {"path": str(p), "name": p.name, "fields": {**fields, "date": fields["date"].isoformat() if fields["date"] else ""},
-            "duplicates": duplicates(fields, h), "hash": h}
+            "duplicates": duplicates(fields, h), "hash": h, "partial": partial}
 
 
 # ---------------------------------------------------------------- saving

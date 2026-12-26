@@ -547,11 +547,13 @@ def cmd_library(a, cfg):
                 print(r.get("error") or f"{r['folder']}: {r['files']} documents ({r['read']} read again)")
         elif a.action == "ask":
             for h in library.search(a.arg, roots=list(cfg.allowed_roots)):
-                print(f"\n[{h['file']}, part {h['part']}]\n{h['text'][:600]}")
+                cut = f" - NOT the whole file: {'; '.join(h['cut'])}" if h["cut"] else ""
+                print(f"\n[{h['file']}, part {h['part']}{cut}]\n{h['text'][:600]}")
         else:
             for r in library.folders() or []:
                 print(f"{r['path']}: {r['files']} documents, {r['passages']} passages, updated {r['updated']}"
-                      + (f", {r['skipped']} skipped" if r["skipped"] else ""))
+                      + (f", {r['skipped']} skipped" if r["skipped"] else "")
+                      + (f", {r['partial']} read only in part" if r["partial"] else ""))
             if not library.folders():
                 print("No folders yet: vaelon library add <folder>")
     except (library.LibraryError, PolicyError) as e:

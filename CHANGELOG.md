@@ -80,6 +80,12 @@
 - **A new daily task waits for its hour** (#139): added at 10:00 for 08:00 it ran at once; now it starts tomorrow. A run
   missed because the computer was off still happens when Vaelon is back that day. The answer after adding a task says when it
   runs first ("every N minutes" tasks still start right away).
+- **Excel and PDF files are read past sheet 5, row 400 and page 60** (#162): the rest was left out without a word, so a
+  sum or a "not in there" could be wrong, and a bill could be saved with an amount from another line. Reading now stops
+  only at the character limit of each reader or after 20 seconds for one file, and Vaelon says what is missing and where
+  it stopped: in the chat, in "Ask your folder" and its list in Settings, on a bill read from a file and on the card of a
+  receipt. Formulas without a saved result and scanned pages without text are said too. An Excel file made to fill the
+  memory is refused. Excel and PDF files in your folders are read once more at the next update.
 - **Long answers of the local model no longer arrive as raw JSON** (#133). Vaelon now reads why the model stopped
   (Ollama, OpenAI-compatible servers, Anthropic). An answer that reached the length limit is carried on up to two times
   and, if it is still not finished, ends with a line that says it was cut. The same goes for deep research reports.

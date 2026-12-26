@@ -120,7 +120,7 @@ def bill_update(ctx, id, amount="", due="", vendor="", category="", number="", n
     ch: dict = {}
     if str(amount).strip():
         ch["amount"], ch["currency"] = _amount(amount)
-        ch["estimate"] = False
+        ch["estimate"] = ch["partial"] = False
     if str(due).strip():
         ch["due"], ch["alerted"] = _date(due, "due date").isoformat(), ""
     if str(vendor).strip():
@@ -169,19 +169,25 @@ def bill_from_file(ctx, path, repeat=""):
     if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"):
         from .perception import look_at_image
 
-        raw = look_at_image(ctx, str(p), IMAGE_QUESTION)
+        raw, cut = look_at_image(ctx, str(p), IMAGE_QUESTION), ""
     else:
-        raw = _read_any(p, 20000)
+        raw, cut = _read_any(p, 20000)
+        cut = "; ".join(cut)
     found = B.scan(raw)
     missing = [k for k in ("vendor", "amount", "due") if not found.get(k)]
     if found["amount"] is None:
         return fence(f"I could not find the amount to pay in {p.name}. Missing: {', '.join(missing)}. "
+                     + (f"Part of the file was not read: {cut}. " if cut else "") +
                      "Ask the user for the amount and use bill_add.", f"bill:{p.name}")[0]
     before = B.snapshot()
     b = B.add_bill(found["vendor"] or p.stem, found["amount"], found["currency"] or "EUR", found["due"],
-                   found["category"], found["number"], f"read from {p.name}", B.repeat_of(repeat), 3, file=str(p))
+                   found["category"], found["number"], f"read from {p.name}" + (f" ({cut})" if cut else ""), B.repeat_of(repeat), 3,
+                   file=str(p), partial=bool(cut))
     _undo(f"add bill {b['vendor']}", before)
     note = f" Not found in the file: {', '.join(missing)} - ask the user." if missing else ""
+    if cut:
+        note += (f" Part of the file was NOT read ({cut}), so the amount may be wrong: tell the user to compare it with the "
+                 "bill, and correct it with bill_update.")
     return fence(f"added [id {b['id']}] from {p.name}: {B.bill_line(b, _bg(ctx), ids=False)}.{note} "
                  "Tell the user what was read so they can correct it.", f"bill:{p.name}")[0]
 
@@ -1021,6 +1027,9 @@ def _receipt_text(r: dict) -> str:
         lines.append("  it looks like a REFUND (money back), not a purchase - ask the user before saving it as an expense")
     lines += [f"  maybe a duplicate: {dup[d['why']]} - {d['date']} {B.money(d['amount'], d['currency'])} {d['note']} "
               f"[id {d['id']}]" for d in r["duplicates"]]
+    if r["partial"]:
+        lines.append(f"  part of the file was NOT read ({'; '.join(r['partial'])}): the amount may be wrong - tell the user "
+                     "to compare it with the receipt")
     return "\n".join(lines)
 
 

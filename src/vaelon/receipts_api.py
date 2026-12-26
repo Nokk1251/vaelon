@@ -9,6 +9,7 @@ from datetime import date
 from . import bills as B
 from . import budget as BU
 from . import receipts as RX
+from .errors_i18n import translate
 from . import texts
 from .security.policy import PolicyError
 
@@ -71,6 +72,7 @@ def act(cfg, data: dict) -> tuple[bool, dict]:
             company.require("budget.write")
             r = RX.preview(ctx_for(cfg), _attached(cfg, data.get("path", "")))
             r.pop("hash", None)
+            r["partial"] = "; ".join(translate(x) for x in r["partial"])
             return True, {"ok": True, **r}
         if action == "save":
             fields = data.get("fields") if isinstance(data.get("fields"), dict) else {}

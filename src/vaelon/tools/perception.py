@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import io
+import time
 from pathlib import Path
 
 import requests
@@ -140,37 +141,176 @@ def _slide_texts(shapes, room: int):
                               for tr in sh.table._tbl.tr_lst), " | ", room)
 
 
-def read_bytes(data: bytes, ext: str, limit: int) -> str:
-    """The text of a document given as bytes (no file system access: the caller opened and checked the file)."""
+S = "http://schemas.openxmlformats.org/spreadsheetml/2006/main "
+MAX_ROWS = 1_048_576  # of one sheet, Excel's own limit
+READ_SECONDS = 20  # one Excel or PDF file: reading stops then, and the reader is told where
+ROW_PARTS = 200_000  # XML elements in one row (Excel's own limit is 16,384 cells): a row is built whole in memory
+BOOK_PARTS = {"worksheet": ROW_PARTS, "styleSheet": ROW_PARTS, "workbook": ROW_PARTS, "sst": 2_000_000}  # sst = all texts
+# openpyxl gives an empty text for the "Strict" format, without a word
+STRICT = "no table in this Excel file could be read (saved as Strict Open XML? Save it as a normal workbook)"
+PAD_COLUMNS = 100  # rows are filled up to the width the sheet claims, but a made-up width never makes lines of nothing
+
+
+def _scan_xml(source, name: str) -> int:
+    """Look through one XML part of an Excel file before openpyxl loads it: refuse one that would fill the memory.
+    Returns how many formulas have no saved result (a program wrote the file and nobody opened it in Excel since)."""
+    from xml.parsers import expat
+
+    most, count, rows, missing = None, 0, 0, 0
+    cell = formula = value = False
+
+    def opened(tag, attrs):
+        nonlocal most, count, rows, cell, formula, value
+        if most is None:  # the first element says what this part is
+            kind = tag.rpartition(" ")[2]
+            most = BOOK_PARTS.get(kind, float("inf"))
+            if kind == "worksheet" and tag != S + kind:
+                raise RuntimeError(STRICT)
+        count += 1
+        if tag == S + "row":
+            most, count, rows = ROW_PARTS, 0, rows + 1
+        elif tag == S + "c":
+            cell, formula = True, False
+            value = attrs.get("t") == "str"  # a formula that gives a text may really give an empty one
+        elif tag == S + "f":
+            formula = cell
+        elif tag == S + "v" and formula and not value:
+            parser.CharacterDataHandler = has_value
+        if count > most or rows > MAX_ROWS:
+            raise RuntimeError("this Excel file holds far more than Excel allows in one row or list - not read")
+
+    def has_value(_):
+        nonlocal value
+        value = True
+
+    def closed(tag):
+        nonlocal most, missing, cell
+        if tag == S + "c":
+            missing += formula and not value
+            cell = False
+            parser.CharacterDataHandler = None
+        elif tag == S + "sheetData":
+            most = float("inf")  # what follows is never loaded
+
+    parser = expat.ParserCreate(namespace_separator=" ")
+    parser.StartElementHandler, parser.EndElementHandler = opened, closed
+    try:
+        parser.ParseFile(source)
+    except expat.ExpatError:
+        if name.lower().endswith(".xml"):
+            raise RuntimeError("this Excel file is damaged - not read") from None
+        return 0  # a picture, a printer setting ...
+    return missing
+
+
+def _sheet_rows(wb, ws):
+    """(row number, {column: value}) for every row that is in the sheet. openpyxl's own iter_rows trusts the size the
+    file claims: it drops the cells outside it, makes up millions of empty rows, and keeps the settings of every row.
+    What follows the rows (merged cells, colours ...) is not loaded: it may be big or damaged, and holds no values."""
+    from openpyxl.worksheet._reader import DATA_TAG, ROW_TAG, WorkSheetParser, iterparse
+
+    with ws._get_source() as source:
+        parser = WorkSheetParser(source, ws._shared_strings, data_only=True, epoch=wb.epoch,
+                                 date_formats=wb._date_formats, timedelta_formats=wb._timedelta_formats)
+        for _, el in iterparse(source):
+            if el.tag == ROW_TAG:
+                number, cells = parser.parse_row(el)
+                el.clear()
+                parser.row_dimensions.clear()
+                yield number, {c["column"]: c["value"] for c in cells if c["value"] is not None}
+            elif el.tag == DATA_TAG:
+                return
+
+
+def _read_xlsx(data: bytes, limit: int) -> tuple[str, list[str]]:
+    import zipfile
+
+    try:
+        import openpyxl
+    except ImportError:
+        raise RuntimeError('Excel support: pip install "vaelon[docs]"')
+    empty = 0
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for name in z.namelist():
+            with z.open(name) as part:
+                empty += _scan_xml(part, name)
+    missing = [f"formulas without a saved result, empty here: {empty}"] if empty else []
+    wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    sheets = wb.worksheets
+    if not sheets:
+        raise RuntimeError(STRICT)
+    out, size, stop = [], -1, time.monotonic() + READ_SECONDS
+    for n, ws in enumerate(sheets, 1):
+        out.append(f"# {ws.title}")
+        size += len(out[-1]) + 1
+        width = min(ws.max_column or 0, PAD_COLUMNS)
+        row = 0
+        for row, cells in _sheet_rows(wb, ws):
+            if cells:
+                line = ("" if cells.get(c) is None else str(cells[c]) for c in range(1, max(width, *cells) + 1))
+                out.append(_join(line, " | ", limit))
+                size += len(out[-1]) + 1
+            if size > limit or time.monotonic() > stop:
+                break
+        else:  # the sheet was read to its end
+            if size <= limit:
+                continue
+        missing.insert(0, f"read only to sheet {n} of {len(sheets)}, row {row}")
+        break
+    return "\n".join(out)[:limit], missing
+
+
+def _read_pdf(data: bytes, limit: int) -> tuple[str, list[str]]:
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        raise RuntimeError('PDF support: pip install "vaelon[docs]"')
+    pages = PdfReader(io.BytesIO(data)).pages
+    out, size, scans, broken, missing = [], -1, 0, [], []
+    stop = time.monotonic() + READ_SECONDS
+    for n, page in enumerate(pages, 1):
+        text = ""
+        try:
+            text = page.extract_text() or ""
+            scans += not text.strip() and "/Resources" in page and "/XObject" in page["/Resources"]
+        except Exception as e:  # one damaged page never hides the others
+            broken.append(e)
+        out.append(text)
+        size += len(text) + 1
+        if size > limit or (time.monotonic() > stop and n < len(pages)):
+            missing.append(f"read only to page {n} of {len(pages)}")
+            break
+    text = "\n".join(out)[:limit]
+    if broken and not text.strip():
+        raise broken[0]
+    if broken:
+        missing.append(f"damaged pages, not read: {len(broken)}")
+    if scans:
+        missing.append(f"pages with pictures but no text (a scan?): {scans}")
+    return text, missing
+
+
+def _cut(text: str, limit: int) -> tuple[str, list[str]]:
+    return text[:limit], [f"only its first {limit} characters were read"] if len(text) > limit else []
+
+
+def read_bytes(data: bytes, ext: str, limit: int) -> tuple[str, list[str]]:
+    """The text of a document given as bytes (no file system access: the caller opened and checked the file), and what
+    is missing from it - short English notes with numbers only, never words from the file. Every caller must pass them
+    on: a sum over half a table looks as good as a right one."""
     ext = ext.lower()
     if ext in OFFICE_EXT:
         check_zip(data)
     if ext == ".pdf":
-        try:
-            from pypdf import PdfReader
-        except ImportError:
-            raise RuntimeError('PDF support: pip install "vaelon[docs]"')
-        reader = PdfReader(io.BytesIO(data))
-        return "\n".join((pg.extract_text() or "") for pg in reader.pages[:60])[:limit]
+        return _read_pdf(data, limit)
+    if ext == ".xlsx":
+        return _read_xlsx(data, limit)
     if ext == ".docx":
         try:
             import docx
         except ImportError:
             raise RuntimeError('Word support: pip install "vaelon[docs]"')
-        return _join(_word_lines(docx.Document(io.BytesIO(data)).element.body, limit), "\n", limit)[:limit]
-    if ext == ".xlsx":
-        try:
-            import openpyxl
-        except ImportError:
-            raise RuntimeError('Excel support: pip install "vaelon[docs]"')
-        wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-        out = []
-        for ws in wb.worksheets[:5]:
-            out.append(f"# {ws.title}")
-            for row in ws.iter_rows(max_row=400, values_only=True):
-                if any(c is not None for c in row):
-                    out.append(" | ".join("" if c is None else str(c) for c in row))
-        return "\n".join(out)[:limit]
+        return _cut(_join(_word_lines(docx.Document(io.BytesIO(data)).element.body, limit), "\n", limit), limit)
     if ext == ".pptx":
         try:
             from pptx import Presentation
@@ -178,13 +318,18 @@ def read_bytes(data: bytes, ext: str, limit: int) -> str:
             raise RuntimeError('PowerPoint support: pip install "vaelon[docs]"')
         slides = (f"# Slide {n}\n" + _join(_slide_texts(slide.shapes, limit), "\n", limit)
                   for n, slide in enumerate(Presentation(io.BytesIO(data)).slides, 1))
-        return _join(slides, "\n\n", limit)[:limit]
+        return _cut(_join(slides, "\n\n", limit), limit)
     if ext in TEXT_EXT or len(data) < 2_000_000:
-        return data[:4 * max(1, min(limit, 400_000))].decode("utf-8", errors="replace")[:max(1, min(limit, 400_000))]
+        return _cut(data[:_text_bytes(limit)].decode("utf-8", errors="replace"), limit)
     raise RuntimeError(f"unsupported file type {ext}")
 
 
-def _read_any(p: Path, limit: int) -> str:
+def _text_bytes(limit: int) -> int:
+    return 4 * (limit + 1)  # a character is at most 4 bytes; one more than allowed: this is how a cut is noticed
+
+
+def _read_any(p: Path, limit: int) -> tuple[str, list[str]]:
+    """read_bytes for a file on the disk."""
     ext = p.suffix.lower()
     if ext not in OFFICE_EXT and ext != ".pdf" and ext not in TEXT_EXT and p.stat().st_size >= 2_000_000:
         raise RuntimeError(f"unsupported file type {ext}")
@@ -192,7 +337,7 @@ def _read_any(p: Path, limit: int) -> str:
         raise RuntimeError("the file is too large to read")
     if ext not in OFFICE_EXT and ext != ".pdf":  # plain text: only what can be used
         with p.open("rb") as fh:
-            return read_bytes(fh.read(4 * max(1, min(limit, 400_000))), ext, limit)
+            return read_bytes(fh.read(_text_bytes(limit)), ext, limit)
     return read_bytes(p.read_bytes(), ext, limit)
 
 
@@ -204,9 +349,9 @@ MAX_READ = 12_000  # characters of one document for the model
 def read_document(ctx, path, max_chars=MAX_READ):
     p = resolve_path(path, ctx.cfg.allowed_roots)
     limit = max(1, min(int(max_chars), MAX_READ))
-    text = _read_any(p, limit + 1)  # one more than allowed: this is how a cut is noticed
-    note = (f"NOTE: this document is longer; only its first {limit} characters were read. Tell the user that the rest "
-            "is missing here.\n") if len(text) > limit else ""
+    text, missing = _read_any(p, limit)
+    note = (f"NOTE: part of this document is missing here: {'; '.join(missing)}. Tell the user so, and never give a total, "
+            "a count or \"it is not in there\" as if the whole document had been read.\n") if missing else ""
     return note + fence(text, f"document:{p.name}", limit=limit)[0]
 
 

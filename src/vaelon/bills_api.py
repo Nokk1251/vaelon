@@ -10,7 +10,7 @@ from . import bills as B
 
 def _bill(b: dict, today: date) -> dict:
     out = {k: b.get(k) for k in ("id", "vendor", "amount", "currency", "due", "category", "number", "notes", "status",
-                                 "paid_on", "repeat", "remind", "estimate")}
+                                 "paid_on", "repeat", "remind", "estimate", "partial")}
     out["overdue"] = b["status"] == "unpaid" and bool(b["due"]) and date.fromisoformat(b["due"]) < today
     out["label"] = B.bill_line(b, False, ids=False, today=today)
     return out
