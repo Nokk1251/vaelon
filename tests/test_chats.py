@@ -5,10 +5,12 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 os.environ["VAELON_HOME"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
@@ -44,6 +46,12 @@ class Store(unittest.TestCase):
             self.assertNotIn("Summarise", raw)
 
     def test_new_open_rename_delete(self):
+        # chats are ordered by their `updated` time; the Windows clock of Python 3.12 and older ticks every ~15.6 ms,
+        # so two chats changed inside one tick tie and come out in the wrong order (issue #161): a clock that only grows
+        ticks = iter(range(1_000_000, 2_000_000))
+        clock = mock.patch.object(C, "time", types.SimpleNamespace(time=lambda: float(next(ticks))))
+        clock.start()
+        self.addCleanup(clock.stop)
         a = C.current()
         self.assertEqual(C.new(), a)  # an empty chat is reused: no pile of blanks
         C.append(turn("alpha question", "alpha answer"))
