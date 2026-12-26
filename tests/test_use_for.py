@@ -11,11 +11,13 @@ import urllib.error
 import urllib.request
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
 os.environ["VAELON_HOME"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from vaelon import bills, budget, catalog, catalog_i18n, company, config, deals, quotes, server, settings, usefor  # noqa: E402
+from vaelon import bills, budget, catalog, catalog_i18n, company, config, deals, quotes, server, settings  # noqa: E402
+from vaelon import reminders, tts, usefor  # noqa: E402
 from vaelon.agent import Agent  # noqa: E402
 from vaelon.config import Config  # noqa: E402
 from vaelon.llm import MockLLM  # noqa: E402
@@ -258,6 +260,13 @@ class Menu(Base):
 class Api(Base):
     def setUp(self):
         super().setUp()
+        # server.serve() starts background threads: the voice warm-up (three threads that wake 4 s later and read
+        # config.json) and the reminder watcher (reads bills.enc, deals.enc ... every 5 s). The tests of the later
+        # classes write and delete exactly those files: PermissionError, a stale rewrite (issue #161)
+        for mod, name in ((tts, "warmup"), (reminders, "watch")):
+            patch = mock.patch.object(mod, name, lambda *a, **k: None)
+            patch.start()
+            self.addCleanup(patch.stop)
         self.cfg = Config(provider="mock", allowed_roots=[tempfile.mkdtemp()])
         svc = server.Service(self.cfg, lambda cfg, approver: Agent(cfg, llm=MockLLM([]), approver=approver,
                                                                    memory=Memory(":memory:"), load_extensions=False))
