@@ -144,7 +144,8 @@ export default function ReceiptsTab(props: { token: string; t: Strings; business
       {drafts.map((d) => (
         <div key={d.path} className="remcard">
           <p className="remhead"><b>{d.name}</b>{d.fields.amount == null && <span className="late"> · {t.rcptNoAmount}</span>}
-            {d.fields.refund && <span className="late"> · {t.rcptRefund}</span>}</p>
+            {d.fields.refund && <span className="late"> · {t.rcptRefund}</span>}
+            {d.partial && <span className="late"> · {t.rcptPartial.replace("{what}", d.partial)}</span>}</p>
           <div className="calform">
             <div className="calrow">
               <input aria-label={t.rcptShop} placeholder={t.rcptShop} maxLength={80} value={d.edit.shop} onChange={(e) => change(d.path, { shop: e.target.value })} />

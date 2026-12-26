@@ -99,7 +99,7 @@ export type CalAnswer = { ok: boolean; error?: string | null; event?: CalEvent; 
 
 export type Bill = { id: string; vendor: string; amount: number; currency: string; due: string; category: string;
   number: string; notes: string; status: "unpaid" | "paid"; paid_on: string; repeat: string; remind: number | null;
-  estimate: boolean; overdue: boolean; label: string };
+  estimate: boolean; partial?: boolean; overdue: boolean; label: string };
 export type Invoice = { id: string; number: string; client: string; issued: string; due: string; status: "unpaid" | "paid" | "void";
   paid_on: string; currency: string; net: number; vat: number; total: number; vat_rate: string; file: string; overdue: boolean };
 export type BillsOverview = { today: string; unpaid: Bill[]; paid: Bill[]; invoices: Invoice[]; me: Record<string, string>;
@@ -160,7 +160,7 @@ export type PayRemindersOverview = { today: string; settings: { on: boolean; fir
     reminded: string; stage: number; sent_stage: number }[];
   mail_ready: boolean; may_write: boolean; may_send: boolean };
 /** A receipt read from a photo / PDF (issue #45): nothing is saved until the user checks it. */
-export type ReceiptPreview = { path: string; name: string;
+export type ReceiptPreview = { path: string; name: string; partial?: string; // what of the file was not read
   fields: { shop: string; amount: number | null; currency: string; date: string; vat: number | null; number: string; category: string;
     refund: boolean };
   duplicates: { id: string; date: string; amount: number; currency: string; note: string; why: "same_file" | "same_receipt" | "bank" | "paid_bill"; link: boolean }[] };
