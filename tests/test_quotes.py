@@ -12,11 +12,13 @@ import unittest
 import urllib.error
 import urllib.request
 from datetime import date, datetime, timedelta
+from unittest import mock
 
 os.environ["VAELON_HOME"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from vaelon import bills as B, company, config, deals as D, intents, journal, quotes as Q, reminders, router, server  # noqa: E402
+from vaelon import tts  # noqa: E402
 from vaelon.config import Config  # noqa: E402
 from vaelon.security import undo  # noqa: E402
 from vaelon.tools import registry  # noqa: E402
@@ -375,6 +377,12 @@ class Roles(unittest.TestCase):
 class Api(unittest.TestCase):
     def setUp(self):
         fresh()
+        # server.serve() starts background threads. The reminder watcher runs quotes.fire_due every 5 s: it took the
+        # reminder that the tests of the later classes wait for (issue #165, same cause as in test_use_for.py)
+        for mod, name in ((tts, "warmup"), (reminders, "watch")):
+            patch = mock.patch.object(mod, name, lambda *a, **k: None)
+            patch.start()
+            self.addCleanup(patch.stop)
         self.token = server.get_token()
         self.srv = server.serve(Config(provider="mock", output_dir=OUT, allowed_roots=[OUT]), port=0)
         self.port = self.srv.server_address[1]

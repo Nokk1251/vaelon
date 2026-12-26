@@ -80,6 +80,13 @@
 - **A new daily task waits for its hour** (#139): added at 10:00 for 08:00 it ran at once; now it starts tomorrow. A run
   missed because the computer was off still happens when Vaelon is back that day. The answer after adding a task says when it
   runs first ("every N minutes" tasks still start right away).
+- **Settings and long chats survive a stop in the middle of saving** (#165): `config.json` was emptied before it was
+  written, and a chat over 300 messages was shortened in place, so a power cut at that moment could lose the settings or
+  the chat. Both are now written to a second file that takes the place of the old one in one step; when that fails, the
+  old file stays. The app and `vaelon config` no longer undo each other's changes: a save writes only what was changed
+  in that part of Vaelon, and at the first start after an update an older copy no longer replaces newer settings. The
+  warning about security settings changed outside Vaelon no longer appears because the settings were read in the middle
+  of a save; the check itself is as strict as before.
 - **Excel and PDF files are read past sheet 5, row 400 and page 60** (#162): the rest was left out without a word, so a
   sum or a "not in there" could be wrong, and a bill could be saved with an amount from another line. Reading now stops
   only at the character limit of each reader or after 20 seconds for one file, and Vaelon says what is missing and where

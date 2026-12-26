@@ -40,6 +40,9 @@ ERRORS: dict[str, tuple[str, str]] = {
     "another program is changing the schedule, so nothing was changed": (
         "друга програма променя графика в момента, затова нищо не е променено",
         "ein anderes Programm ändert gerade den Zeitplan, daher wurde nichts geändert"),
+    "another program is changing the settings, so nothing was saved": (
+        "друга програма променя настройките в момента, затова нищо не е записано",
+        "ein anderes Programm ändert gerade die Einstellungen, deshalb wurde nichts gespeichert"),
     "the schedule could not be read, so nothing was changed": ("графикът не може да се прочете, затова нищо не е променено",
                                                                "der Zeitplan konnte nicht gelesen werden, daher wurde nichts geändert"),
     # bank statements
