@@ -405,7 +405,7 @@ def repeat_of(text: str) -> str:
 # ---------------------------------------------------------------- bills to pay
 
 def _bill(vendor: str, amount: int, currency: str, due: date | None, category: str, number: str, notes: str,
-          repeat: str, remind: int | None, estimate: bool = False, file: str = "") -> dict:
+          repeat: str, remind: int | None, estimate: bool = False, file: str = "", partial: bool = False) -> dict:
     vendor = re.sub(r"\s+", " ", str(vendor)).strip()[:120]
     if not vendor:
         raise ValueError("say who the bill is from (e.g. electricity, rent, the company's name)")
@@ -419,15 +419,17 @@ def _bill(vendor: str, amount: int, currency: str, due: date | None, category: s
             "due": due.isoformat() if due else "", "category": category, "number": str(number).strip()[:40],
             "notes": str(notes).strip()[:500], "status": "unpaid", "paid_on": "", "repeat": repeat,
             "remind": None if remind is None else max(0, min(60, int(remind))), "alerted": "", "estimate": estimate,
-            "file": str(file)[:400], "added": date.today().isoformat()}
+            "file": str(file)[:400], "added": date.today().isoformat(),
+            "partial": partial}  # only part of its file was read: the amount may be wrong until somebody checks it
 
 
 def add_bill(vendor: str, amount: int, currency: str = "EUR", due: date | None = None, category: str = "",
-             number: str = "", notes: str = "", repeat: str = "", remind: int | None = 3, file: str = "") -> dict:
+             number: str = "", notes: str = "", repeat: str = "", remind: int | None = 3, file: str = "",
+             partial: bool = False) -> dict:
     """Add a bill. A real bill replaces the estimate made for the same vendor's next payment."""
     amount, currency = euro_first(amount, currency)
     b = _bill(vendor, amount, currency, due, category or category_of(vendor + " " + notes), number, notes, repeat,
-              remind, file=file)
+              remind, file=file, partial=partial)
 
     def go(data):
         for old in data["bills"]:
@@ -555,6 +557,8 @@ def bill_line(b: dict, bg: bool, ids: bool = True, today: date | None = None) ->
     rep = {"monthly": " ↻ месечно" if bg else " ↻ monthly", "quarterly": " ↻ на 3 месеца" if bg else " ↻ quarterly",
            "yearly": " ↻ годишно" if bg else " ↻ yearly"}.get(b.get("repeat", ""), "")
     num = f", {'№' if bg else 'no.'} {b['number']}" if b.get("number") else ""
+    if b.get("partial") and b["status"] != "paid":
+        rep += " (прочетена е само част от файла - провери сумата)" if bg else " (only part of its file was read - check the amount)"
     return (f"{b['vendor']}{extra}: {amount}" + (f" - {when}" if when else "") + num + rep
             + (f"  [id {b['id']}]" if ids else ""))
 

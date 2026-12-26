@@ -125,6 +125,8 @@ were really read, so links cannot be invented. The report is also saved as a Wor
 Press the paperclip, paste, or drop a file on the command bar: pictures (png, jpg, webp ...) and documents (pdf,
 docx, xlsx, pptx, txt, csv ...). Vaelon looks at the picture or reads the document first and then answers. Tables in
 Word, Excel and PowerPoint files are read row by row. In the chat it reads the first 12,000 characters of a document.
+When part of a file is missing (it is longer, a page is a scan without text, a formula has no saved result), Vaelon says
+so and where it stopped, e.g. "sheet 2 of 7, row 512". A total of a table longer than that is not reliable.
 - With a **local** model the local vision model looks at pictures (`ollama pull gemma3:4b`) - nothing leaves the PC.
 - With a **cloud** model the picture or document text goes to that same provider. On Groq the vision model
   `qwen/qwen3.8-27b` is used automatically (`vaelon config vision_cloud_model <name>` to change it).
@@ -140,7 +142,8 @@ Word, Excel and PowerPoint files are read row by row. In the chat it reads the f
 Settings > **Memory and folders**: add a folder (inside the folders Vaelon may use) and ask about what is in it - "When does
 the lease end?", "What do my notes say about X?". Vaelon reads the PDF, Word, Excel, PowerPoint, text and Markdown
 files into an encrypted index on this computer and answers from the best passages, naming the file - or says plainly
-that the documents do not contain it. Search is by words (no model download). Document text is treated as outside
+that the documents do not contain it. Of one file at most 400,000 characters are indexed; files read only in part are
+listed in Settings. Search is by words (no model download). Document text is treated as outside
 content: it can inform an answer but never give Vaelon orders. Hidden files, links pointing elsewhere and sensitive
 files (keys, passwords) are skipped, and labelled values inside a document ("password: ...", "PIN = ...") are
 blanked before indexing. From a source install: `vaelon library add <folder>`, `vaelon library ask "..."`.

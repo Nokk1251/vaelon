@@ -190,6 +190,7 @@ Every tool of a server is fingerprinted. If the server later changes a tool, Vae
 - **Your own links:** a link that appears only in your files or mail is opened only after you say yes - a planted document could use links to carry your data out.
 - Changed files are read again in the background (at most every few minutes; the question being asked uses what was read before), or at once with **Read changes now**. **Remove** deletes the folder's index (not your files).
 - Search is by words for now, so use words that appear in the documents.
+- A very long file is read only in part: the answer says so, and **Why were some files skipped or read only in part?** names it.
 - From a source install: \`vaelon library add <folder>\`, \`vaelon library ask "question"\`.`,
   },
   updates: {

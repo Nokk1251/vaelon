@@ -42,7 +42,8 @@ MAX_FOLDERS = 20
 MAX_FILES = 3000  # per folder
 MAX_FILE_BYTES = 40 * 1024 * 1024
 MAX_FILE_CHARS = 400_000
-READER = {".docx": 2, ".pptx": 2}  # raise a number when that type is read better: such files are then read once more
+# raise a number when that type is read better: such files are then read once more
+READER = {".docx": 2, ".pptx": 2, ".xlsx": 2, ".pdf": 2}
 MAX_TOTAL_CHARS = 12_000_000  # all folders together (the encrypted index stays a few tens of MB at most)
 PASSAGE = 900
 OVERLAP = 150
@@ -247,13 +248,17 @@ def open_checked(p: Path, folder: Path, roots: list[str]) -> bytes:
         os.close(fd)
 
 
-def _read(p: Path, folder: Path, roots: list[str]) -> str:
-    from .tools.perception import read_bytes
+def _read(p: Path, folder: Path, roots: list[str]) -> tuple[str, list[str]]:
+    """The text of a file and what is missing from it (see perception.read_bytes)."""
+    from .tools.perception import _cut, read_bytes
 
     data = open_checked(p, folder, roots)
     ext = p.suffix.lower()
     if ext in (".html", ".htm"):
-        return strip_html(data[:MAX_FILE_CHARS * 8].decode("utf-8", errors="replace"))[:MAX_FILE_CHARS]
+        text, missing = _cut(strip_html(data[:MAX_FILE_CHARS * 8].decode("utf-8", errors="replace")), MAX_FILE_CHARS)
+        if len(data) > MAX_FILE_CHARS * 8 and not missing:
+            missing = [f"only its first {len(text)} characters were read"]
+        return text, missing
     return read_bytes(data, ext, MAX_FILE_CHARS)
 
 
@@ -377,11 +382,12 @@ def _scan(entry: dict, data: dict, roots: list[str]) -> dict:
         stamp = [st.st_mtime_ns, st.st_size]
         if p.suffix.lower() in READER:
             stamp.append(READER[p.suffix.lower()])
-        if known.get(rel, {}).get("s") == stamp and rel in mine:
-            parts = mine[rel]
+        old = known.get(rel, {})
+        if old.get("s") == stamp and (rel in mine or old.get("n") == 0):  # 0: no text in it, e.g. a scan
+            parts = mine.get(rel, [])
         else:
             try:
-                text = _read(p, folder, roots)
+                text, cut = _read(p, folder, roots)
             except (LibraryError, PolicyError) as e:
                 skipped.append((rel, str(e)))
                 continue
@@ -397,7 +403,7 @@ def _scan(entry: dict, data: dict, roots: list[str]) -> dict:
             text, k = blank_secrets(text)
             parts = [{"d": entry["path"], "f": rel, "n": n, "t": t} for n, t in enumerate(_passages(text))]
             read += 1
-            known = {**known, rel: {**known.get(rel, {}), "h": k}}
+            known = {**known, rel: {"h": k, "cut": cut}}
         size = sum(len(x["t"]) for x in parts)
         if total + size > MAX_TOTAL_CHARS:
             skipped.append((rel, "the library is full"))
@@ -405,10 +411,14 @@ def _scan(entry: dict, data: dict, roots: list[str]) -> dict:
         total += size
         keep.extend(parts)
         seen[rel] = {"s": stamp, "n": len(parts), "h": known.get(rel, {}).get("h", 0)}
+        if known.get(rel, {}).get("cut"):
+            seen[rel]["cut"] = known[rel]["cut"]
     changed = bool(read) or set(seen) != set(entry.get("files", {})) or "unavailable" in entry
     data["passages"] = keep
     hidden = sum(v.get("h", 0) for v in seen.values())
-    entry.update(files=seen, skipped=len(skipped), skipped_sample=[f"{r}: {w}" for r, w in skipped[:10]],
+    cuts = [(r, w) for r, v in seen.items() for w in v.get("cut", [])]
+    entry.update(files=seen, skipped=len(skipped),
+                 skipped_sample=[f"{r}: {w}" for r, w in skipped[:10] + cuts[:10]],
                  hidden=hidden, updated=time.strftime("%Y-%m-%d %H:%M"))
     entry.pop("unavailable", None)
     return {"folder": entry["path"], "files": len(seen), "read": read, "skipped": len(skipped), "hidden": hidden,
@@ -534,6 +544,7 @@ def folders() -> list[dict]:
     count = Counter(x["d"] for x in data["passages"])
     return [{"path": f["path"], "files": len(f.get("files", {})), "passages": count.get(f["path"], 0),
              "skipped": f.get("skipped", 0), "skipped_sample": [_said(s) for s in f.get("skipped_sample", [])],
+             "partial": sum(1 for v in f.get("files", {}).values() if v.get("cut")),
              "hidden": f.get("hidden", 0), "unavailable": translate(f.get("unavailable", "")),
              "updated": f.get("updated", ""), "added": f.get("added", "")} for f in data["folders"]]
 
@@ -577,7 +588,8 @@ def _usable(data: dict, roots: list[str] | None) -> set[str]:
 
 
 def search(question: str, folder: str = "", k: int = TOP, roots: list[str] | None = None) -> list[dict]:
-    """The best passages for QUESTION: [{"file", "folder", "part", "text", "score"}], best first."""
+    """The best passages for QUESTION: [{"file", "folder", "part", "text", "score", "cut"}], best first; "cut" = what
+    is missing from that file (it was read only in part)."""
     with _lock:
         data = load()
         docs, df, lens, avg = _index(data)
@@ -606,6 +618,7 @@ def search(question: str, folder: str = "", k: int = TOP, roots: list[str] | Non
     scored.sort(reverse=True)
     floor = scored[0][0] * 0.35 if scored else 0  # far weaker matches (only "the", "is" ...) only add noise
     out, per_file = [], Counter()
+    files = {f["path"]: f.get("files", {}) for f in data["folders"]}
     for s, i in scored:
         if s < floor:
             break
@@ -613,7 +626,8 @@ def search(question: str, folder: str = "", k: int = TOP, roots: list[str] | Non
         if per_file[(x["d"], x["f"])] >= 2:  # at most two passages from one file: more files, better answers
             continue
         per_file[(x["d"], x["f"])] += 1
-        out.append({"file": x["f"], "folder": x["d"], "part": x["n"] + 1, "text": x["t"], "score": round(s, 2)})
+        out.append({"file": x["f"], "folder": x["d"], "part": x["n"] + 1, "text": x["t"], "score": round(s, 2),
+                    "cut": files.get(x["d"], {}).get(x["f"], {}).get("cut", [])})
         if len(out) >= k:
             break
     return out

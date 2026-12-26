@@ -67,7 +67,7 @@ def cell(inside: str, props: str = "") -> str:
 @unittest.skipUnless(docx, "python-docx / python-pptx not installed")
 class Word(unittest.TestCase):
     def read(self, d, limit=LIMIT):
-        return read_bytes(d if isinstance(d, bytes) else saved(d), ".docx", limit)
+        return read_bytes(d if isinstance(d, bytes) else saved(d), ".docx", limit)[0]
 
     def test_a_table_stands_between_its_paragraphs(self):
         d = docx.Document()
@@ -136,7 +136,7 @@ class Word(unittest.TestCase):
 class Hostile(unittest.TestCase):
     def quick(self, xml: str, limit: int = LIMIT, seconds: float = 20) -> str:
         data, t0 = word(xml), time.perf_counter()
-        out = read_bytes(data, ".docx", limit)
+        out = read_bytes(data, ".docx", limit)[0]
         self.assertLess(time.perf_counter() - t0, seconds)
         self.assertLessEqual(len(out), limit)
         return out
@@ -181,7 +181,7 @@ class PowerPoint(unittest.TestCase):
         self.slide.shapes.title.text = "Prices"
 
     def read(self, limit=LIMIT):
-        return read_bytes(saved(self.p), ".pptx", limit)
+        return read_bytes(saved(self.p), ".pptx", limit)[0]
 
     def box(self, shapes, text):
         shapes.add_textbox(0, 0, 9, 9).text_frame.text = text

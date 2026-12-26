@@ -176,6 +176,7 @@ Jedes Werkzeug eines Servers bekommt einen Fingerabdruck. Ändert der Server sp�
 - **Deine eigenen Links:** ein Link, der nur in deinen Dateien oder E-Mails steht, wird erst geöffnet, wenn du ja sagst - ein untergeschobenes Dokument könnte Links nutzen, um deine Daten hinauszutragen.
 - Geänderte Dateien werden im Hintergrund neu gelesen (höchstens alle paar Minuten; die gerade gestellte Frage nutzt das zuvor Gelesene) oder sofort mit **Änderungen jetzt lesen**. **Entfernen** löscht den Index des Ordners (nicht deine Dateien).
 - Die Suche läuft vorerst über Wörter, also nutze Wörter, die in den Dokumenten vorkommen.
+- Eine sehr lange Datei wird nur teilweise gelesen: die Antwort sagt es, und **Warum wurden einige Dateien übersprungen oder nur teilweise gelesen?** nennt sie.
 - Bei einer Installation aus dem Quellcode: \`vaelon library add <Ordner>\`, \`vaelon library ask "Frage"\`.`,
   },
   updates: {
