@@ -24,8 +24,8 @@ CONTINUE = ("Your answer above was cut by the length limit. Begin with its last 
             "stand there, and go on from that point. Do not start over, no introduction. Plain text only.")
 
 _OPEN, _CLOSE = "<untrusted_data", "</untrusted_data>"
-_JSON = re.compile(r'(?<!`)\{\s*"(?:tool|tools|args)"\s*:')
-_MAYBE = re.compile(r'\{\s*(?:"(?:tool|tools|args)"\s*:|"?[a-z]*"?\s*\Z)')  # ... or what may still become one
+_JSON = re.compile(r'(?<!`)\{\s*"(?:tool|tools|action|args)"\s*:')
+_MAYBE = re.compile(r'\{\s*(?:"(?:tool|tools|action|args)"\s*:|"?[a-z]*"?\s*\Z)')  # ... or what may still become one
 _WORD = re.compile(r"[A-Za-z]+")
 _GAP = re.compile(r"\s(?=[0-9])")  # a space before a number is a token of its own
 _OTHER = re.compile(r"[^\x00-\x7f]")

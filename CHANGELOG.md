@@ -43,6 +43,17 @@
 - **Honest security wording on the website** (#60): it now says the code reviews and attack rounds were done by AI
   agents, that most of what they found was fixed and is kept closed by automated tests, and that this is not an independent audit.
 ### Fixed
+- **"Done" means that it was done** (#149): the default local model often answered "I have created the file" without
+  calling the tool. Three causes: Ollama writes the keys of the forced reply in alphabetical order, so the model had to
+  write its answer before it could choose a tool; a hint after every request pushed it to answer; and for German requests
+  the right tool was often not offered at all. Now the choice comes first, the hint says what to do with an order and
+  with a question, and German words for files, bills, appointments and mail lead to the right tools. When an order still
+  gets only a claim, the model is asked once more, for the tool call alone; approvals are the same, and a refusal stays
+  a refusal. A check that does not depend on the model compares what an answer claims with the tools that really ran: a
+  claim with nothing behind it is not shown or spoken, and Vaelon says that nothing was done. It works in English,
+  Bulgarian and German, for local and cloud models, from word lists, so an unusual wording can still get past it.
+  `scripts/measure_tool_calls.py` repeats the measurement; nothing is executed by it. A mail with a given address and
+  text now goes straight to the approval card instead of a draft first.
 - **Tables in Word and PowerPoint files are read** (#153): they were skipped without a word, so an answer about a price
   or a sum in such a file could be wrong. Now every table stands in its place, one line per row; a merged cell is
   written once and the columns stay aligned, and a table inside a cell is read too. Text in grouped shapes on a slide is

@@ -48,7 +48,7 @@ def load_all() -> list[Skill]:
 
 def match(request: str, skills: list[Skill], top: int = 2) -> list[Skill]:
     """A trigger must start at a word boundary: 'call' matches "call mum" but not "recall"; Bulgarian endings
-    still match ('науча' -> 'научавам')."""
-    q = request.lower()
+    still match ('науча' -> 'научавам'). Addresses do not count: "anna@example.com" is no "exam"."""
+    q = re.sub(r"\S+@\S+|https?://\S+", " ", request.lower())
     scored = [(sum(1 for t in s.triggers if re.search(r"(?<!\w)" + re.escape(t), q)), s) for s in skills]
     return [s for n, s in sorted(scored, key=lambda x: -x[0]) if n > 0][:top]

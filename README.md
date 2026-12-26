@@ -215,6 +215,12 @@ The normal conversation works like this - the microphone stays open and you simp
   safety rules always stay in. If your own message is too long for the local model, Vaelon says that it left out the middle.
 - **Long answers:** a local answer is written in pieces of up to 400 tokens. One that reaches the limit is carried on up
   to two times; if that is still not enough, it ends with a line that says it was cut. A tool call that was cut never runs.
+- **"Done" means that it was done:** a small model likes to write "I have created the file" without doing it. The local
+  model now chooses a tool before it writes a word, and an order that only got a claim is put to it once more. Whatever
+  the model, Vaelon compares the claims in an answer with the tools that really ran: a claim with nothing behind it is
+  held back, and you read that nothing was done. This works from word lists in English, Bulgarian and German, so an
+  unusual wording can get past it: for something important, look at the result. `scripts/measure_tool_calls.py` measures
+  how often a local model calls the right tool.
 - **A stuck model is stopped:** a small model sometimes writes the same words over and over. Vaelon notices it while the
   answer is being written, stops the model, removes the repeated part, keeps the good beginning and says so in one line.
   Code, tables, rows of numbers and a repetition, song or poem you asked for are left alone. This makes an answer

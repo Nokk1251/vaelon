@@ -44,8 +44,8 @@ class Router(unittest.TestCase):
         llm = Two()
         a = Agent(Config(provider="mock"), llm=llm, memory=Memory(":memory:"), load_extensions=False)
         self.assertEqual(a.run("hello there"), "ok")
-        self.assertNotIn("send_email", llm.prompts[0][1]["properties"]["tool"]["enum"])
-        self.assertIn("send_email", llm.prompts[1][1]["properties"]["tool"]["enum"])
+        self.assertNotIn("send_email", llm.prompts[0][1]["anyOf"][0]["properties"]["action"]["enum"])
+        self.assertIn("send_email", llm.prompts[1][1]["anyOf"][0]["properties"]["action"]["enum"])
         self.assertIn("send_email", llm.prompts[1][0])
 
     def test_static_prompt_is_stable_and_context_goes_to_user_turn(self):
