@@ -38,6 +38,12 @@ def path(chat: str | None = None):
     return _dir() / f"{chat or current()}.enc"
 
 
+def _erase(chat: str) -> None:
+    """Delete the file of a chat, and what a stop in the middle of shortening it may have left."""
+    for f in (path(chat), path(chat).with_name(f"{chat}.enc.tmp")):
+        f.unlink(missing_ok=True)
+
+
 def _title(text: str) -> str:
     text = re.sub(r"\[Attached file: [^\]]*\]", "", text or "")
     return re.sub(r"\s+", " ", text).strip()[:TITLE_LEN]
@@ -155,8 +161,11 @@ def append(messages: list[dict]) -> None:
             f.write("\n".join(lines) + "\n")
         old = _read_lines(p)
         if len(old) > KEEP * 1.5:
-            old = old[-KEEP:]
-            p.write_text("\n".join(old) + "\n", "utf-8")
+            try:
+                vault.atomic_write(p, ("\n".join(old[-KEEP:]) + "\n").encode("utf-8"))
+                old = old[-KEEP:]
+            except OSError:
+                pass  # in use or a full disk: the new messages are saved, it is shortened at the next one
         meta = data["chats"][cid]
         if not meta.get("title"):
             meta["title"] = _title(next((m["content"] for m in messages if m["role"] == "user"), ""))
@@ -168,7 +177,7 @@ def clear() -> None:
     """Erase the messages of the current chat (the chat itself stays, empty and untitled)."""
     with _lock:
         data = _index()
-        path(data["current"]).unlink(missing_ok=True)
+        _erase(data["current"])
         data["chats"][data["current"]].update(title="", count=0, updated=time.time())
         _save(data)
 
@@ -199,7 +208,7 @@ def new() -> str:
         stale = sorted(data["chats"], key=lambda c: data["chats"][c].get("updated", 0))[:-MAX_CHATS]
         for old in stale:
             if old != cid:
-                path(old).unlink(missing_ok=True)
+                _erase(old)
                 data["chats"].pop(old, None)
         _save(data)
         return cid
@@ -221,7 +230,7 @@ def delete(chat: str) -> bool:
         data = _index()
         if chat not in data["chats"] or not ID_RX.fullmatch(chat):
             return False
-        path(chat).unlink(missing_ok=True)
+        _erase(chat)
         del data["chats"][chat]
         if data["current"] == chat:
             rest = sorted(data["chats"], key=lambda c: data["chats"][c].get("updated", 0))

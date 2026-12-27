@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from dataclasses import asdict
 
 import requests
 
@@ -179,14 +180,15 @@ def cmd_audit(a, cfg):
 
 def cmd_config(a, cfg):
     if a.key == "confirm":  # the owner edited config.json by hand and accepts those security settings
-        raw = json.loads(Config.path().read_text("utf-8")) if Config.path().exists() else {}
-        config.guard_seal(raw)
+        with config.changing():
+            raw = json.loads(Config.path().read_text("utf-8")) if Config.path().exists() else {}
+            config.guard_seal(raw)
         config.ALERTS.clear()
         print("The settings in config.json are trusted now:", ", ".join(f"{k}={raw.get(k)!r}" for k in config.GUARDED if k in raw))
         return
     if a.key:
         if not hasattr(cfg, a.key) or a.value is None:
-            raise SystemExit(f"usage: vaelon config KEY VALUE (known keys: {', '.join(sorted(cfg.__dict__))})")
+            raise SystemExit(f"usage: vaelon config KEY VALUE (known keys: {', '.join(sorted(asdict(cfg)))})")
         cur = getattr(cfg, a.key)
         if isinstance(cur, bool) and a.value.strip().lower() not in ("true", "false"):
             raise SystemExit(f"{a.key} is on or off: use true or false")
@@ -195,7 +197,7 @@ def cmd_config(a, cfg):
         except ValueError:
             raise SystemExit(f"'{a.value}' is not a valid value for {a.key} (JSON, e.g. true, 5, [\"a\"])") from None
         cfg.save()
-    print(json.dumps(cfg.__dict__, indent=2, ensure_ascii=False))
+    print(json.dumps(asdict(cfg), indent=2, ensure_ascii=False))
 
 
 def cmd_doctor(a, cfg):

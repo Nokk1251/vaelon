@@ -898,13 +898,11 @@ def make_handler(service: Service, token: str, port: int):
             if self.path == "/voice" and isinstance(data.get("voice"), dict):
                 from . import tts
 
-                cfg = config.Config.load()
+                cfg = service.cfg  # not a second object: it would leave the voice "changed, not saved" on this one
                 if data.get("engine") in ("auto", "piper", "sapi", "elevenlabs"):
                     cfg.tts_engine = data["engine"]
-                    service.cfg.tts_engine = cfg.tts_engine
                 cfg.voice = tts.normalize(data["voice"])
                 cfg.save()
-                service.cfg.voice = cfg.voice
                 return self._send(200, {"voice": cfg.voice, "engines": tts.engines_status()})
             if self.path == "/library":  # add / remove / refresh a folder of Settings > Your folders
                 from . import library

@@ -14,11 +14,13 @@ public repo). What protects you is: encrypted private data, signed integrity che
 from __future__ import annotations
 
 import base64
+import errno
 import hashlib
 import hmac
 import os
 import re
 import sys
+import time
 from functools import lru_cache
 from pathlib import Path
 
@@ -90,14 +92,22 @@ def unseal(data: bytes) -> bytes:
         return _dpapi(data, False)  # blob from an older version (no entropy)
 
 
-def _atomic_write(p: Path, blob: bytes) -> None:
-    """Write to a temp file, flush to disk, then rename over the target: a crash can never leave half a key."""
+def atomic_write(p: Path, blob: bytes) -> None:
+    """Write to a temp file, flush to disk, then rename over the target: a crash can never leave half a key. When it
+    fails, the old file is as it was and the temp file is gone."""
     tmp = p.with_name(p.name + ".tmp")
-    with open(tmp, "wb") as f:
-        f.write(blob)
-        f.flush()
-        os.fsync(f.fileno())
-    replace(tmp, p)
+    try:
+        with open(tmp, "wb") as f:
+            f.write(blob)
+            f.flush()
+            os.fsync(f.fileno())
+        replace(tmp, p)
+    except BaseException:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass  # the reason of the failure matters more
+        raise
     try:
         os.chmod(p, 0o600)
     except OSError:
@@ -108,8 +118,6 @@ def _atomic_write(p: Path, blob: bytes) -> None:
 def replace(tmp, target) -> None:
     """os.replace with a few retries: on Windows it fails while another thread (the reminder thread, a parallel task)
     has the target open for reading - a save must not be lost to that moment."""
-    import time as _time
-
     for attempt in range(6):
         try:
             os.replace(tmp, target)
@@ -117,10 +125,39 @@ def replace(tmp, target) -> None:
         except PermissionError:
             if attempt == 5:
                 raise
-            _time.sleep(0.03 * (attempt + 1))
+            time.sleep(0.03 * (attempt + 1))
+
+
+def _os_lock(f) -> None:
+    """Lock the open file against other programs. Raises OSError at once when it is taken."""
+    if os.name == "nt":
+        import msvcrt
+
+        f.seek(0)
+        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+
+        fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def lock_file(f, wait: float) -> None:
+    """Lock the open file against other programs, waiting up to `wait` seconds (TimeoutError after that). The system
+    frees it when the file is closed or the program dies. A disk without file locks (some network drives) has none."""
+    end = time.monotonic() + wait
+    while True:
+        try:
+            return _os_lock(f)
+        except OSError as e:
+            if e.errno not in (errno.EACCES, errno.EAGAIN):
+                return
+            if time.monotonic() >= end:
+                raise TimeoutError("another program holds the lock") from None
+        time.sleep(0.02)
+
 
 def write_secret(name: str, data: bytes) -> None:
-    _atomic_write(_secrets_dir() / name, seal(data))
+    atomic_write(_secrets_dir() / name, seal(data))
 
 
 def read_secret(name: str) -> bytes | None:
@@ -134,7 +171,7 @@ def read_secret(name: str) -> bytes | None:
         except OSError:
             val = _dpapi(raw, False)  # older blob: upgrade it in place
             try:
-                _atomic_write(p, seal(val))
+                atomic_write(p, seal(val))
             except OSError:
                 pass
             return val

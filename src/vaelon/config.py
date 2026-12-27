@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import json
 import os
+import threading
+import time
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
@@ -35,26 +38,79 @@ HOME = _home()
 GUARDED = ("provider", "base_url", "api_key_env", "allowed_roots", "auto_approve", "output_dir", "api_port", "fallbacks",
            "telegram_allowed_chats", "smtp_host", "smtp_port", "imap_host")  # the mail servers get the mail password
 ALERTS: list[str] = []  # guarded fields that were changed outside Vaelon (shown to the owner)
+# Settings that mean something only together: a save that changes one writes the whole group (never the model of one
+# provider next to the address of another).
+TOGETHER = (("provider", "base_url", "model", "api_key_env"), ("smtp_host", "smtp_port", "imap_host"))
+
+LOCK_WAIT = 10.0  # seconds a save waits for another program; a save itself takes milliseconds
+_lock = threading.RLock()
+_depth = 0  # how many `changing` blocks this thread is in (only the thread that holds _lock looks at it)
+
+
+@contextmanager
+def changing(must: bool = True, wait: float | None = None):
+    """Hold this while config.json and its seal are read or written together: they are two files, and between the two
+    writes they do not match. It holds back the other threads and, through config.lock, the other programs (the app and
+    `vaelon config`). When another program does not let go, a save fails; a load (`must=False`) goes on without it."""
+    global _depth
+    with _lock:
+        f = _lock_programs(must, LOCK_WAIT if wait is None else min(wait, LOCK_WAIT)) if _depth == 0 else None
+        _depth += 1
+        try:
+            yield
+        finally:
+            _depth -= 1
+            if f:
+                f.close()
+
+
+def _lock_programs(must: bool, wait: float):
+    from .security import vault
+
+    f = None
+    try:
+        HOME.mkdir(parents=True, exist_ok=True)
+        f = (HOME / "config.lock").open("ab")
+        vault.lock_file(f, wait)
+    except TimeoutError:
+        f.close()
+        if must:
+            raise TimeoutError("another program is changing the settings, so nothing was saved") from None
+        return None
+    except OSError:
+        pass  # a folder that cannot be written: the lock between the threads still holds
+    return f
+
+
+def _patient(read):
+    """On Windows a file cannot be read for a moment while something replaces it: that is not a missing file."""
+    for _ in range(5):
+        try:
+            return read()
+        except PermissionError:
+            time.sleep(0.02)
+    return read()
 
 
 def _guard_read() -> dict | None:
     try:
         from .security import vault
 
-        raw = vault.read_secret("config_guard")
+        raw = _patient(lambda: vault.read_secret("config_guard"))
         return json.loads(raw) if raw else None
     except Exception:
         return None
 
 
-def guard_seal(data: dict) -> None:
-    """Remember the security settings as Vaelon itself wrote them (or as the owner confirmed them)."""
+def guard_seal(data: dict) -> bool:
+    """Remember the security settings as Vaelon itself wrote them (or as the owner confirmed them). False: it failed."""
     try:
         from .security import vault
 
         vault.write_secret("config_guard", json.dumps({k: data.get(k) for k in GUARDED}, sort_keys=True).encode())
+        return True
     except Exception:
-        pass
+        return False
 
 
 @dataclass
@@ -120,24 +176,58 @@ class Config:
     def path() -> Path:
         return HOME / "config.json"
 
+    def __setattr__(self, name: str, value) -> None:
+        """Remember which settings were chosen on this object since it was loaded or saved (see `save`). A new set every
+        time: a copy.copy of the settings must not mark anything on the original."""
+        object.__setattr__(self, name, value)
+        self.__dict__["_chosen"] = self.__dict__.get("_chosen", frozenset()) | {name}
+
     @classmethod
-    def load(cls) -> "Config":
-        p = cls.path()
-        data = {}
-        if p.exists():
-            try:
-                data = json.loads(p.read_text("utf-8"))
-            except Exception:
-                data = {}
-        raw = dict(data)  # as it is in the file, before anything below changes it
-        names = {f.name for f in fields(cls)}
+    def _file(cls) -> dict:
+        """What is in config.json now ({}: nothing, or it cannot be read)."""
+        try:
+            data = json.loads(_patient(lambda: cls.path().read_text("utf-8")))
+            return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
+
+    @classmethod
+    def _tidy(cls, data: dict) -> dict:
+        """The settings of a file as this version understands them (not the guard: see `load` and `save`)."""
+        data = dict(data)
         if data and "setup_done" not in data:
             data["setup_done"] = True  # settings from before the first-run setup existed: already set up
         if data.get("wake_word") == LEGACY_NAME:  # settings saved by a pre-release build
             data["wake_word"] = "vaelon"
         if isinstance(data.get("voice"), dict) and data["voice"].get("preset") == LEGACY_NAME:
             data["voice"] = {**data["voice"], "preset": "vaelon"}
-        if p.exists():
+        for f in fields(cls):  # an on/off setting is true/false (or 1/0); anything else ("no", "false") -> its default
+            v = data.get(f.name)
+            if f.type in ("bool", bool) and f.name in data and not isinstance(v, bool):
+                data[f.name] = bool(v) if type(v) is int and v in (0, 1) else f.default
+        return data
+
+    @classmethod
+    def load(cls) -> "Config":
+        data = {}
+        if cls.path().exists():
+            with changing(must=False, wait=1.0):
+                data = cls._trusted(cls._tidy(cls._file()))
+        from . import usefor
+
+        if data.get("use_for") not in usefor.USES:  # settings from before it existed: look at the data once
+            data["use_for"] = cls._write_down(usefor.start())
+        if data.get("home_money") not in usefor.HOME_MONEY:
+            data["home_money"] = "auto"
+        names = {f.name for f in fields(cls)}
+        cfg = cls(**{k: v for k, v in data.items() if k in names})
+        cfg.__dict__.update(_chosen=frozenset(), _known=asdict(cfg))  # a deep copy: shows a list changed in place
+        return cfg
+
+    @staticmethod
+    def _trusted(data: dict) -> dict:
+        """The guard: a security setting changed outside Vaelon is put back to its last trusted value and reported."""
+        if Config.path().exists():
             sealed = _guard_read()
             if sealed is None:
                 guard_seal(data)  # first time: what is there now is the baseline
@@ -155,36 +245,57 @@ class Config:
                     else:
                         data[k] = sealed[k]
                 ALERTS[:] = changed
-        for f in fields(cls):  # an on/off setting is true/false (or 1/0); anything else ("no", "false") -> its default
-            v = data.get(f.name)
-            if f.type in ("bool", bool) and f.name in data and not isinstance(v, bool):
-                data[f.name] = bool(v) if type(v) is int and v in (0, 1) else f.default
-        from . import usefor
-
-        if data.get("use_for") not in usefor.USES:  # settings from before it existed: look at the data once
-            data["use_for"] = usefor.start()
-            if raw:
-                cls._write_down({**raw, "use_for": data["use_for"]})
-        if data.get("home_money") not in usefor.HOME_MONEY:
-            data["home_money"] = "auto"
-        return cls(**{k: v for k, v in data.items() if k in names})
+        return data
 
     @classmethod
-    def _write_down(cls, raw: dict) -> None:
-        """Keep one decided value in the file, everything else exactly as it was there. Not `save`: that would seal
-        guarded settings somebody changed outside Vaelon, and the owner would never see the warning."""
-        tmp = cls.path().with_suffix(".tmp")
+    def _write_down(cls, use_for: str) -> str:
+        """Keep the decided `use_for` in the file, everything else exactly as it is there NOW, and return the value that
+        counts: one saved while the data was looked at wins. Not `save`: that would seal guarded settings somebody
+        changed outside Vaelon, and the owner would never see the warning."""
+        from . import usefor
+
+        if not cls.path().exists():
+            return use_for  # a new installation: looking writes nothing
         try:
-            tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False), "utf-8")
-            os.replace(tmp, cls.path())
+            with changing(wait=1.0):  # a start must not hang on it
+                raw = cls._file()
+                if raw.get("use_for") in usefor.USES:
+                    return raw["use_for"]
+                if raw:
+                    cls._put({**raw, "use_for": use_for})
         except OSError:
             pass  # decided again at the next start
+        return use_for
+
+    @classmethod
+    def _put(cls, data: dict) -> None:
+        from .security import vault
+
+        vault.atomic_write(cls.path(), json.dumps(data, indent=2, ensure_ascii=False).encode("utf-8"))
 
     def save(self) -> None:
+        """Write the settings. An object that came from `load` writes only what was changed on it; the rest stays as
+        another part of Vaelon may have saved it meanwhile. No file (deleted to start again): everything is written."""
         HOME.mkdir(parents=True, exist_ok=True)
-        data = asdict(self)
-        self.path().write_text(json.dumps(data, indent=2, ensure_ascii=False), "utf-8")
-        guard_seal(data)  # Vaelon's own change: the new trusted values
+        with changing():
+            chosen = self.__dict__["_chosen"]
+            mine = asdict(self)
+            data = dict(mine)
+            known = self.__dict__.get("_known")
+            if known is not None and self.path().exists():
+                now = self._tidy(self._file())
+                for k in GUARDED:  # never from the file, anything can write that: only from Vaelon's own seal
+                    now.pop(k, None)
+                now.update({k: v for k, v in (_guard_read() or {}).items() if k in GUARDED and v is not None})
+                kept = {k for k in data if k not in chosen and data[k] == known[k]}
+                for group in TOGETHER:
+                    if not kept.issuperset(group):
+                        kept -= set(group)
+                data.update({k: now[k] for k in kept if k in now})
+            self._put(data)
+            if guard_seal(data):  # Vaelon's own change: the new trusted values (not sealed: the next save tries again)
+                # something another thread chose since `mine` was taken still counts as not saved
+                self.__dict__.update(_chosen=self.__dict__["_chosen"] - chosen, _known=mine)
 
 
 def env(name: str) -> str:

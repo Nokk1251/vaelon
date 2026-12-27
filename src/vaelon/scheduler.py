@@ -2,9 +2,7 @@
 dangerous actions - they are denied automatically; results land in the inbox (~/.vaelon/inbox.jsonl)."""
 from __future__ import annotations
 
-import errno
 import json
-import os
 import threading
 import time
 import uuid
@@ -23,38 +21,20 @@ def _file():
     return config.HOME / "schedule.enc"
 
 
-def _os_lock(f) -> None:
-    """Lock the open file against other programs. Raises OSError at once when it is taken."""
-    if os.name == "nt":
-        import msvcrt
-
-        f.seek(0)
-        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
-    else:
-        import fcntl
-
-        fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-
-
 @contextmanager
 def _changing():
     """Hold this for every load-change-save, and never while a task runs. The app and `vaelon schedule add` are two
     programs, so a lock between threads is not enough: schedule.lock is locked too (by the system, which frees it when
     the file is closed or the program dies). Not re-entrant."""
+    from .security import vault
+
     with _lock:
         config.HOME.mkdir(parents=True, exist_ok=True)
         with (config.HOME / "schedule.lock").open("ab") as f:
-            end = time.monotonic() + LOCK_WAIT
-            while True:
-                try:
-                    _os_lock(f)
-                    break
-                except OSError as e:
-                    if e.errno not in (errno.EACCES, errno.EAGAIN):
-                        break  # a disk without file locks (some network drives): the thread lock still holds
-                    if time.monotonic() >= end:
-                        raise RuntimeError("another program is changing the schedule, so nothing was changed") from None
-                time.sleep(0.02)
+            try:
+                vault.lock_file(f, LOCK_WAIT)
+            except TimeoutError:
+                raise RuntimeError("another program is changing the schedule, so nothing was changed") from None
             yield
 
 
