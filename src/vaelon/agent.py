@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import claims, config, conversation, fastpath, intents, profile, research, router, skills, stuck, window
+from . import claims, config, conversation, fastpath, given, intents, profile, research, router, skills, stuck, window
 from .config import Config
 from . import advice as _advice
 from . import crisis as _crisis
@@ -627,7 +627,8 @@ class Agent:
         audit.log("request", text=request, profile=profile)
         active = set(allowed) if allowed is not None else router.route(request, self.cfg)
         msgs = [{"role": "system", "content": self._system(profile, active)}]
-        msgs += self._window()
+        earlier = self._window()
+        msgs += earlier
         ctx.extra["echo"] = bool(getattr(self, "_echo", False)) or outside  # outside: see the start of run
         registry.note_urls(ctx, " ".join(getattr(self, "_echo_urls", ())))
         for k, v in getattr(self, "_inherit", {}).items():  # a specialist keeps the care its caller had (delegate)
@@ -677,6 +678,8 @@ class Agent:
             shortened = asked != request
         msgs.append({"role": "user", "content": (f"{context}\n\nREQUEST: {asked}" if context else asked) + lang})
         req_at = len(msgs) - 1  # _trim never drops this message
+        # what the details of a money or calendar record may come from (given.py, #168)
+        known = given.Said(request, [m["content"] for m in earlier], [t for _, t in getattr(self, "_private_seen", [])])
         # what the tools of this turn really did; no answer may claim more than that (claims.py, #149)
         ran = ctx.extra["ran"] = []
         how = claims.mode(request)
@@ -690,12 +693,15 @@ class Agent:
                 on_event("tool", hit.tool)
             result = registry.execute(ctx, hit.tool, hit.args)
             ran.append((hit.tool, _went_well(result)))
+            if ran[-1][1]:
+                known.found(result)
             msgs += [{"role": "assistant", "content": json.dumps({"tool": hit.tool, "args": hit.args, "answer": ""},
                                                                 ensure_ascii=False)},
                      {"role": "user", "content": f"TOOL_RESULT {hit.tool}:\n{result}\nAnswer the REQUEST from this "
                                                  f"result{' in Bulgarian' if is_bg else ''}, as long as the question needs (see LENGTH)."}]
         seen: dict[str, int] = {}
         trace: list[tuple[str, bool]] = []
+        fixed: dict[int, dict] = {}  # the arguments of a call that were corrected, by the id of the ones the model wrote
         repaired = roomy = pressed = must = False
         still_cut = ""  # why the answer is not whole: window.CUT or stuck.STUCK
         steps, talk = max_steps or self.cfg.max_steps, ""
@@ -717,7 +723,21 @@ class Agent:
                 return self._delegate(ctx, args)
             if name in registry.REGISTRY and name not in active and (allowed is None or name in allowed):
                 active.add(name)  # the model knew a tool we did not list: allow, safety checks still apply
+            wrote = args
+            args, missing, left = given.settle(name, args, known)  # before the approval card: it shows what will be saved
+            if missing:
+                ctx.extra["ask"] = given.question(missing, claims.language(request))
+                return "ERROR: not done. Ask the person: " + ctx.extra["ask"]
+            if left:
+                audit.log("details", tool=name, left_out=left)
+                fixed[id(wrote)] = args
             result = registry.execute(ctx, name, args)
+            if _went_well(result):
+                known.found(result)
+                if given.will_remind(name, args, result):
+                    ran.append((claims.REMINDER, True))
+                if left:
+                    result += given.note(left)
             if limit is not None and result.startswith(("ERROR: missing args", "ERROR: bad arguments")):
                 result += "\nUsage: " + registry.full_line(registry.REGISTRY[name])  # the prompt had only a short line
             return result
@@ -846,12 +866,22 @@ class Agent:
                 final = "I stopped: I was repeating the same action without progress."
                 break
             results = self._run_calls(calls, run_one, on_event)
+            if any(id(a) in fixed for _n, a in calls):  # the model reads its own call again: it must not report what was not saved
+                now = [{"tool": n, "args": fixed.get(id(a), a)} for n, a in calls]
+                reply = json.dumps(now[0] if len(now) == 1 else {"tools": now}, ensure_ascii=False)
+            fixed.clear()
             msgs.append({"role": "assistant", "content": reply})
             cap = 3500 if len(calls) == 1 else 3500 // len(calls) + 600
             parts = []
             for (name, _args), result in zip(calls, results):
                 trace.append((name, _went_well(result)))
                 ran.append(trace[-1])
+            ask = ctx.extra.pop("ask", "")
+            if ask and len(calls) == 1 and not any(ok and claims.changes(n) for n, ok in ran):
+                final = ask  # an amount or a day is missing: asked by code, in the person's language
+                if on_event:
+                    on_event("token", final)
+                break
             if watch and any(claims.changes(n) for n, _ in ran):
                 watch.quiet = False  # no second try any more: the report can be read while it is written
             for (name, _args), result in zip(calls, results):

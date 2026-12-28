@@ -186,9 +186,10 @@ def day_label(d: date, bg: bool, today: date | None = None) -> str:
         return "Днес" if bg else "Today"
     if diff == 1:
         return "Утре" if bg else "Tomorrow"
+    year = "" if d.year == today.year else f" {d.year}"
     if bg:
-        return f"{_BG_DAYS[d.weekday()].capitalize()}, {d.day} {_BG_MONTHS[d.month - 1]}"
-    return d.strftime("%A, %d %B").replace(" 0", " ")
+        return f"{_BG_DAYS[d.weekday()].capitalize()}, {d.day} {_BG_MONTHS[d.month - 1]}{year}"
+    return d.strftime("%A, %d %B").replace(" 0", " ") + year
 
 
 def line(start: datetime, ev: dict, bg: bool, ids: bool = True) -> str:
