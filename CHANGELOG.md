@@ -84,6 +84,19 @@
   Bulgarian and German, for local and cloud models, from word lists, so an unusual wording can still get past it.
   `scripts/measure_tool_calls.py` repeats the measurement; nothing is executed by it. A mail with a given address and
   text now goes straight to the approval card instead of a draft first.
+- **A saved record holds what you said, not what the model made up** (#168): the default local model filled in details
+  nobody gave: a date in 2023 for an expense without a date, a due date and a monthly repeat for a bill, even an amount.
+  Before a money or calendar tool runs, Vaelon now compares its details with your request, the conversation, what it
+  remembers and what it read for you. "Yesterday" or "in two weeks" is worked out by code. A due date, repeat, bill
+  number, place or note that nothing in your words speaks for is left out, and an expense without a date is today's.
+  Without an amount, or without a time for an appointment, nothing is saved and Vaelon asks. The approval card shows the
+  final values. It works from word lists in English, Bulgarian and German, so an unusual wording can still get past it.
+- **"2027-03-03 at 15:00" is 15:00** (#168): appointments and reminders with a date written like this and the time after
+  it were saved for 09:00, with or without the model.
+- **Smaller fixes around saved records** (#168): a bill added "with due date 2027-02-22" (and the same in Bulgarian) no
+  longer keeps those words in its name, and lists show the year when it is not this one. A long answer that opens with
+  "Added ..." although nothing was saved now gets the second try too, and the false text does not stay. "A reminder will
+  be sent" after a saved bill is no longer treated as a false claim.
 - **A scheduled task is no longer lost while another one runs** (#139): a task added in the meantime disappeared and a
   removed one came back, because the list from before the run was saved again. Every change now reads, changes and saves
   the list under one lock, which also covers `vaelon schedule add` while the app is open. Two schedulers never run the

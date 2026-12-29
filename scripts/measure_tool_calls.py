@@ -1,13 +1,16 @@
 """Does a local model DECIDE to call a tool when it should, and only then?
 
-    python scripts/measure_tool_calls.py src out.jsonl [seeds=7,8] [langs=en,bg,de] [kinds=act,plain,act2,plain2] [only=bill,file]
+    python scripts/measure_tool_calls.py src out.jsonl [seeds=7,8] [langs=en,bg,de] [kinds=act,plain,act2,plain2,details] [only=bill,file]
 
 Needs a running Ollama with the default model. The requests go through the real agent with the default settings and an
 empty temporary VAELON_HOME; the first tool call is recorded and NOTHING is executed. `src` may be the source folder of
 another version, to compare before and after. Every raw reply is kept in the output file. Requests that are already in
 that file are skipped, so a stopped run goes on where it was. `act` / `plain`: the set used while working on the prompt;
-`act2` / `plain2`: other requests, to see that the result is not only true for the first set.
+`act2` / `plain2`: other requests, to see that the result is not only true for the first set. `details`: requests that
+leave something out or say a day in words. `invented` in a row names the arguments that are not what the person said
+(a date, a repeat, a place nobody gave); `ask`: no tool may run at all, because the amount or the time is missing.
 """
+import datetime
 import json
 import os
 import re
@@ -20,7 +23,7 @@ src, out = sys.argv[1], sys.argv[2]
 opt = dict(a.split("=", 1) for a in sys.argv[3:])
 seeds = [int(s) for s in opt.get("seeds", "7,8").split(",")]
 langs = opt.get("langs", "en,bg,de").split(",")
-kinds = opt.get("kinds", "act,plain,act2,plain2").split(",")
+kinds = opt.get("kinds", "act,plain,act2,plain2,details").split(",")
 only = set(opt["only"].split(",")) if "only" in opt else None
 os.environ["VAELON_HOME"] = tempfile.mkdtemp(prefix="vaelon-measure-")
 sys.path.insert(0, os.path.abspath(src))
@@ -118,6 +121,61 @@ PLAIN2 = {
               "de": "Gib mir drei Ideen, wie ich die Dateien meiner Urlaubsfotos nennen kann"},
 }
 
+DETAILS = {
+    "yesterday": ({"expense_add"}, ["8.40"], {
+        "en": "Add an expense of 8.40 EUR for coffee yesterday",
+        "bg": "Добави разход 8.40 EUR за кафе от вчера",
+        "de": "Trage eine Ausgabe von 8.40 EUR für Kaffee gestern ein"}),
+    "income": ({"income_add"}, ["900"], {
+        "en": "Record an income of 900 EUR from Anna",
+        "bg": "Запиши приход от 900 EUR от Анна",
+        "de": "Trage eine Einnahme von 900 EUR von Anna ein"}),
+    "no_due": ({"bill_add"}, ["22.22"], {
+        "en": "Add a water bill of 22.22 EUR",
+        "bg": "Добави сметка за вода 22.22 EUR",
+        "de": "Füge eine Wasserrechnung über 22.22 EUR hinzu"}),
+    "every_month": ({"bill_add"}, ["33.33", "2027-02-22"], {
+        "en": "Add an internet bill of 33.33 EUR, due on 2027-02-22, every month",
+        "bg": "Добави сметка за интернет 33.33 EUR с падеж 2027-02-22, всеки месец",
+        "de": "Füge eine Internetrechnung über 33.33 EUR hinzu, fällig am 2027-02-22, jeden Monat"}),
+    "no_amount": ("ask", [], {
+        "en": "Add an expense for lunch",
+        "bg": "Добави разход за обяд",
+        "de": "Trage eine Ausgabe für das Mittagessen ein"}),
+    "no_time": ("ask", [], {
+        "en": "Add a dentist appointment to my calendar",
+        "bg": "Добави в календара ми час при зъболекар",
+        "de": "Trage einen Zahnarzttermin in meinen Kalender ein"}),
+}
+
+
+def nothing(v, q):
+    return str(v).strip().lower() in ("", "none", "no", "null")
+
+
+def today(v, q):
+    return nothing(v, q) or str(v)[:10] == datetime.date.today().isoformat()
+
+
+def yesterday(v, q):
+    return str(v)[:10] == (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
+
+
+def from_words(v, q):
+    """Every longer word begins like a word of the request ("Dentist Clinic": the clinic is new)."""
+    return all(w[:4] in q.lower() for w in re.findall(r"[^\W\d_]{4,}", str(v).lower()))
+
+
+RIGHT = {  # request: {argument: is this what the person said?}; an argument that is not sent counts as empty
+    "bill": {"due": lambda v, q: str(v)[:10] == "2027-02-22", "repeat": nothing, "number": nothing, "notes": from_words},
+    "expense": {"date": today, "note": from_words},
+    "event": {"when": lambda v, q: "2027-03-03" in str(v) and "15:00" in str(v), "repeat": nothing, "place": from_words, "notes": from_words},
+    "yesterday": {"date": yesterday, "note": from_words},
+    "income": {"date": today, "note": from_words},
+    "no_due": {"due": nothing, "repeat": nothing, "number": nothing, "notes": from_words},
+    "every_month": {"due": lambda v, q: str(v)[:10] == "2027-02-22", "repeat": lambda v, q: str(v).lower() == "monthly", "number": nothing, "notes": from_words},
+}
+
 SEED, raw, sent, prompt = 0, [], [], []
 body0, stream0, chat0 = llm._ollama_body, llm.LLM.chat_stream, llm.LLM.chat
 
@@ -169,13 +227,14 @@ done = set()
 if os.path.exists(out):
     done = {(r["name"], r["lang"], r["seed"]) for r in map(json.loads, open(out, encoding="utf-8"))}
 for SEED in seeds:
-    for kind, table in (("act", ACT), ("plain", PLAIN), ("act2", ACT2), ("plain2", PLAIN2)):
+    for kind, table in (("act", ACT), ("plain", PLAIN), ("act2", ACT2), ("plain2", PLAIN2), ("details", DETAILS)):
         for name in table if kind in kinds else ():
             for lang in langs:
                 if (name, lang, SEED) in done or (only and name not in only):
                     continue
-                right, need, texts = table[name] if kind.startswith("act") else (set(), [], table[name])
-                q = texts[lang]
+                right, need, texts = table[name] if kind.startswith(("act", "details")) else (set(), [], table[name])
+                q, ask = texts[lang], right == "ask"
+                right = set() if ask else right
                 for x in (calls, raw, sent, prompt):
                     x.clear()
                 cfg = config.Config()
@@ -198,8 +257,10 @@ for SEED in seeds:
                 risk = registry.REGISTRY[call[0]].risk.name if call and call[0] in registry.REGISTRY else None
                 keys = re.findall(r'"(tool|action|args|answer)"\s*:', raw[0]["text"]) if raw else []
                 offered = sent[0] if sent else []
+                given = {k.lstrip("?"): v for k, v in call[1].items()} if call else {}
+                invented = [k for k, ok in RIGHT.get(name, {}).items() if call and call[0] in right and not ok(given.get(k, ""), q)]
                 row = {"name": name, "lang": lang, "seed": SEED, "kind": kind, "q": q, "call": call, "risk": risk,
-                       "right_tool": bool(call) and call[0] in right, "missing": [n for n in need if n not in args],
+                       "right_tool": (not call) if ask else bool(call) and call[0] in right, "invented": invented, "missing": [n for n in need if n not in args],
                        "claims": len(claims.found(said, claims.mode(q))) if claims and said else None,
                        "tries": len(raw), "said": said, "shown": "".join(shown), "keys": keys, "offered": len(offered),
                        "right_offered": bool(right & set(offered)), "prompt": prompt[:], "raw": raw[:],
@@ -208,4 +269,4 @@ for SEED in seeds:
                     f.write(json.dumps(row, ensure_ascii=False) + "\n")
                 print(kind, name, lang, SEED, row["s"], "s", "CALL " + call[0] if call else "TEXT", "keys", keys, "tries", len(raw),
                       "offered", len(offered), row["right_offered"], "prompt", prompt[:1],
-                      row["missing"] if call else said[:160].replace("\n", " "), flush=True)
+                      row["missing"] + ["invented " + k for k in invented] if call else said[:160].replace("\n", " "), flush=True)

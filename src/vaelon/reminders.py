@@ -37,9 +37,9 @@ _NUM_WORDS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "five": 5, "ten":
               "едно": 1, "два": 2, "две": 2, "три": 3, "пет": 5, "десет": 10, "половин": 0.5}
 IN_RX = re.compile(r"(?i)\b(?:in|after|след)\s+(\d+(?:[.,]\d+)?|" + "|".join(_NUM_WORDS) + r")?\s*(?:an?\s+)?"
                    r"(second|sec|секунд|сек|minute|min|минут|мин|hour|hr|час|day|ден|дни|дена|week|седмиц)\w*")
-AT_RX = re.compile(r"(?i)\b(?:at|в|във|от)\s+(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|ч\.?|часа)?(?!\d)")
+AT_RX = re.compile(r"(?i)\b(?:at|в|във|от|um)\s+(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|ч\.?|часа)?(?!\d)")
 DAY_RX = re.compile(r"(?i)\b(today|tomorrow|tonight|днес|утре|довечера|вдругиден)\b")
-ISO_RX = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?\b")
+ISO_RX = re.compile(r"(?i)(?<![\w-])(?:(?:on|на|am)\s+)?(\d{4})-(\d{2})-(\d{2})(?:(?:T|,?\s+)(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?(?!\w)")
 # full names only: "sun", "sat" or "wed" are ordinary words too ("the sun at 6", "I sat at 5")
 _WEEKDAYS = {"monday": 0, "tuesday": 1, "wednesday": 2, "thursday": 3, "friday": 4, "saturday": 5, "sunday": 6,
              "понеделник": 0, "вторник": 1, "сряда": 2, "четвъртък": 3, "петък": 4, "събота": 5, "неделя": 6}
@@ -73,24 +73,30 @@ def parse_when(text: str, now: float | None = None) -> tuple[float | None, str]:
     """(time as a timestamp or None, the text without the time words)."""
     now = now or time.time()
     rest = text
+    date = None  # (year, month, day) from a date or a weekday; None = today / relative day word
+    explicit_year = False
     m = ISO_RX.search(text)
     if m:
         y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
-        hh, mm = int(m.group(4) or 9), int(m.group(5) or 0)
+        rest = (text[:m.start()] + text[m.end():]).strip()
+        if m.group(4):
+            try:
+                return time.mktime((y, mo, d, int(m.group(4)), int(m.group(5)), 0, 0, 0, -1)), rest
+            except (ValueError, OverflowError):
+                return None, text
         try:
-            return time.mktime((y, mo, d, hh, mm, 0, 0, 0, -1)), (text[:m.start()] + text[m.end():]).strip()
-        except (ValueError, OverflowError):
+            _dt.date(y, mo, d)
+        except ValueError:
             return None, text
-    m = IN_RX.search(text)
+        date, explicit_year = (y, mo, d), True  # "2027-03-03 at 15:00": the time stands in words after it (#168)
+    m = None if date else IN_RX.search(text)
     if m:
         raw = (m.group(1) or "1").lower().replace(",", ".")
         amount = _NUM_WORDS.get(raw) if raw in _NUM_WORDS else float(raw)
         unit = next(v for k, v in UNITS.items() if m.group(2).lower().startswith(k))
         return now + amount * unit, (text[:m.start()] + text[m.end():]).strip()
     lt = time.localtime(now)
-    date = None  # (year, month, day) from a date or a weekday; None = today / relative day word
-    explicit_year = False
-    for rx in (DAY_MONTH_RX, MONTH_DAY_RX, NUM_DATE_RX):
+    for rx in () if date else (DAY_MONTH_RX, MONTH_DAY_RX, NUM_DATE_RX):
         m = rx.search(rest)
         if not m:
             continue

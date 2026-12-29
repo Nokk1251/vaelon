@@ -462,7 +462,7 @@ def _bills(request: str, bg: bool) -> str | None:
     m = BILL_ADD_RX.match(request)
     if m:
         rest = m.group(1)
-        due, rest = B.find_date(rest)
+        due, rest = B.take_due(rest)
         hit = B.find_amount(rest)
         if not hit:
             return None  # no amount: the model asks for it

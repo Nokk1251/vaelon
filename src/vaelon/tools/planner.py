@@ -96,7 +96,8 @@ def _remind_of(text, default):
 
 def has_time(text: str) -> bool:
     """Was a time of day given (not just a day)? Without one an appointment becomes an all-day event."""
-    return bool(reminders.AT_RX.search(text) or reminders.IN_RX.search(text) or _re.search(r"\d{4}-\d{2}-\d{2}[ T]\d{1,2}:\d{2}", text))
+    iso = reminders.ISO_RX.search(text)
+    return bool(reminders.AT_RX.search(text) or reminders.IN_RX.search(text) or (iso and iso.group(4)))
 
 
 def schedule(title: str, when: str, duration="", place="", notes="", remind="", repeat="", undo_push=True) -> tuple[dict, list]:

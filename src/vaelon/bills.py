@@ -225,7 +225,7 @@ def money_ui(c: int, currency: str = "EUR") -> str:
 _CUR_WORDS = [("EUR", r"€|eur|euro|euros|евро|евра"), ("BGN", r"лв\.?|лева|лев|bgn|leva"), ("USD", r"\$|usd|долара?|dollars?"),
               ("GBP", r"£|gbp|паунда?|pounds?"), ("CHF", r"chf|франка?")]
 _CUR_ALT = "|".join(w for _, w in _CUR_WORDS)
-_NUM = r"\d{1,3}(?:[  ]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?(?!\d)"
+_NUM = r"\d{1,3}(?:[  ]\d{3}){1,4}(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?(?!\d)"
 AMOUNT_RX = re.compile(r"(?i)(?:(?<![\w])(" + _CUR_ALT + r")\s*(" + _NUM + r"))|(?:(?<![\d.,])(" + _NUM + r")\s*(" + _CUR_ALT + r")(?![\w]))")
 BARE_RX = re.compile(r"(?<![\d.,:/\w-])(" + _NUM + r")(?![\d.,:/]?\d)")
 
@@ -280,40 +280,56 @@ DATE_RXS = [
 REL_RX = re.compile(r"(?i)(?:(?:due|by|до|за)\s+)?(?:(today|днес)|(tomorrow|утре)|(?:in|след)\s+(\d{1,3})\s*(?:days?|дни|дена|ден))(?![\w])")
 
 
+def dates_in(text: str, today: date | None = None):
+    """Every date in a phrase: (date, start, end). Written dates first, then "today", "tomorrow", "in 10 days"."""
+    today = today or date.today()
+    for n, rx in enumerate(DATE_RXS):
+        for m in rx.finditer(text):
+            g = m.groups()
+            try:
+                if n == 0:
+                    y, mo, d = int(g[0]), int(g[1]), int(g[2])
+                elif n == 1:
+                    d, mo, y = int(g[0]), int(g[1]), int(g[2]) if g[2] else None
+                elif n == 2:
+                    d, mo, y = int(g[0]), _MONTHS[g[1].lower()], int(g[2]) if g[2] else None
+                else:
+                    mo, d, y = _MONTHS[g[0].lower()], int(g[1]), int(g[2]) if g[2] else None
+                if y is not None and y < 100:
+                    y += 2000
+                if y is None:
+                    y = today.year
+                    if date(y, mo, d) < today - timedelta(days=183):
+                        y += 1
+                found = date(y, mo, d)
+            except (ValueError, KeyError):
+                continue
+            yield found, m.start(), m.end()
+    for m in REL_RX.finditer(text):
+        yield today if m.group(1) else today + timedelta(days=1 if m.group(2) else int(m.group(3))), m.start(), m.end()
+
+
 def find_date(text: str, today: date | None = None) -> tuple[date | None, str]:
     """A date in a phrase -> (date, the phrase without it). '25.11', '2026-11-25', '25 ноември', 'November 25',
     'до 25.11.2026', 'tomorrow', 'in 10 days'. A day.month without a year is this year (or next year if that is
     more than half a year ago)."""
-    today = today or date.today()
-    for n, rx in enumerate(DATE_RXS):
-        m = rx.search(text)
-        if not m:
-            continue
-        g = m.groups()
-        try:
-            if n == 0:
-                y, mo, d = int(g[0]), int(g[1]), int(g[2])
-            elif n == 1:
-                d, mo, y = int(g[0]), int(g[1]), int(g[2]) if g[2] else None
-            elif n == 2:
-                d, mo, y = int(g[0]), _MONTHS[g[1].lower()], int(g[2]) if g[2] else None
-            else:
-                mo, d, y = _MONTHS[g[0].lower()], int(g[1]), int(g[2]) if g[2] else None
-            if y is not None and y < 100:
-                y += 2000
-            if y is None:
-                y = today.year
-                if date(y, mo, d) < today - timedelta(days=183):
-                    y += 1
-            found = date(y, mo, d)
-        except (ValueError, KeyError):
-            continue
-        return found, re.sub(r"\s+", " ", text[:m.start()] + " " + text[m.end():]).strip()
-    m = REL_RX.search(text)
-    if m:
-        found = today if m.group(1) else today + timedelta(days=1 if m.group(2) else int(m.group(3)))
-        return found, re.sub(r"\s+", " ", text[:m.start()] + " " + text[m.end():]).strip()
-    return None, text
+    found, a, b = next(dates_in(text, today), (None, 0, 0))
+    return (found, re.sub(r"\s+", " ", text[:a] + " " + text[b:]).strip()) if found else (None, text)
+
+
+_DUE_LEAD = re.compile(  # what is left in front of a due date: "с падеж", "with a due date of", "платима"
+    r"(?i)(?:(?<!\w)(?:(?:с|със|в|във|with)\s+)?(?:(?:краен|крайна|a|an|the)\s+)?(?:(?:due|payment)\s+date|due|payable|deadline|"
+    r"срок\w*|падеж\w*|платим[аи]?|дължим[аи]?|дата(?:\s+(?:на|за)\s+плащане)?)(?:\s+(?:за\s+плащане|is|of|on|by|е|на|до))*"
+    r"|(?<!\w)(?:(?:с|със|в|във)\s+)?кра(?:ен|йна)|(?<!\w)(?:с|със|в|във|with))[\s,:-]*$")
+
+
+def take_due(text: str, today: date | None = None) -> tuple[date | None, str]:
+    """`find_date` for "add a bill ...": the words that only introduce the date go with it, so they do not end up in the
+    bill's name (#168)."""
+    found, a, b = next(dates_in(text, today), (None, 0, 0))
+    if not found:
+        return None, text
+    return found, re.sub(r"\s+", " ", _DUE_LEAD.sub("", text[:a].rstrip()) + " " + text[b:]).strip()
 
 
 def _shift(d: date, repeat: str, day: int | None = None) -> date:
@@ -384,8 +400,8 @@ def _clean_vendor(text: str) -> str:
     v = re.sub(r"(?i)^(?:(?:please|add|put|save|record|моля|добави|запиши|сложи)\s+)+", "", text.strip(" ,.:;-"))
     v = re.sub(r"(?i)^(?:(?:a|an|the|new|my)\s+)*(?:bill|invoice|payment)s?\b\s*(?:for|from|of|to|:|-)?\s*", "", v)
     v = re.sub(r"(?i)^(?:нова\s+)?(?:сметка|сметката|сметки|фактура|фактурата|плащане)\s*(?:за|от|към|на|:|-)?\s*", "", v)
-    v = re.sub(r"(?i)^(?:за|for|from|от|към|of|to)\s+", "", v.strip(" ,.:;-"))
-    v = re.sub(r"(?i)(?:\s+(?:due|by|until|on|for|до|на|за|от|срок|падеж))+$", "", v.strip(" ,.:;-"))
+    v = re.sub(r"(?i)^(?:(?:за|for|from|от|към|of|to)\s+)+", "", v.strip(" ,.:;-"))
+    v = re.sub(r"(?i)(?:\s+(?:due|by|until|on|for|of|до|на|за|от|срок|падеж))+$", "", v.strip(" ,.:;-"))
     v = re.sub(r"\s+", " ", v).strip(" ,.:;-")
     return v[:1].upper() + v[1:] if v else ""
 

@@ -223,7 +223,10 @@ The normal conversation works like this - the microphone stays open and you simp
   the model, Vaelon compares the claims in an answer with the tools that really ran: a claim with nothing behind it is
   held back, and you read that nothing was done. This works from word lists in English, Bulgarian and German, so an
   unusual wording can get past it: for something important, look at the result. `scripts/measure_tool_calls.py` measures
-  how often a local model calls the right tool.
+  how often a local model calls the right tool and how often it makes up a detail.
+- **Money and calendar records hold what you said:** a small model fills in dates, repeats and even amounts nobody gave.
+  Vaelon compares them with your request, the conversation and what it read, works out days like "yesterday" itself,
+  leaves out what nobody gave and asks when the amount or the time is missing. It compares words, so look at the result.
 - **A stuck model is stopped:** a small model sometimes writes the same words over and over. Vaelon notices it while the
   answer is being written, stops the model, removes the repeated part, keeps the good beginning and says so in one line.
   Code, tables, rows of numbers and a repetition, song or poem you asked for are left alone. This makes an answer

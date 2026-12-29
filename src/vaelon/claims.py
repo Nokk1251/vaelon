@@ -37,11 +37,11 @@ _DO = (r"add(?!\s+up)|save|store|send|e-?mail(?!\s+(?:messages?|address))|delete
 _MAKE = (r"create|make|write|set(?=\s+(?:up|an?|the|my)\s)|generate|export|създай|създадеш|направи|направиш|напиши|напишеш|генерирай|"
          r"erstell(?:e|en)|mach(?:e|en)?|schreib(?:e|en)?|erzeuge|exportiere|richte")
 _BOX = (r"files?|folders?|director(?:y|ies)|documents?|pdf|spreadsheets?|presentations?|reminders?|appointments?|"
-        r"calendar|events?|meetings?|contacts?|bills?|invoices?|expenses?|quotes?|alarms?|"
+        r"calendar|events?|meetings?|contacts?|bills?|invoices?|expenses?|incomes?|quotes?|alarms?|"
         r"файл\w*|папк\w*|документ\w*|таблиц\w*|презентаци\w*|напомнян\w*|календар\w*|събити\w*|среща\w*|час|часа|"
-        r"контакт\w*|сметк\w*|фактур\w*|разход\w*|оферт\w*|"
+        r"контакт\w*|сметк\w*|фактур\w*|разход\w*|приход\w*|оферт\w*|"
         r"\w{0,30}datei(?:en)?|\w{0,30}ordner|\w{0,30}dokument\w*|tabelle\w*|präsentation\w*|erinnerung\w*|\w{0,30}termine?|\w{0,30}kalender|"
-        r"\w{0,30}ereignis\w*|kontakte?|\w{0,30}rechnung(?:en)?|ausgaben?|angebote?")
+        r"\w{0,30}ereignis\w*|kontakte?|\w{0,30}rechnung(?:en)?|ausgaben?|einnahmen?|einkommen|angebote?")
 _MAIL = (r"e-?mails?|mails?|messages?|sms|letters?|имейл\w*|мейл\w*|съобщени\w*|писм\w*|\w{0,30}nachricht(?:en)?")
 # "write a review OF this document", "ideas FOR a meeting": there the thing is not what has to be made
 _GAP = (r"(?:\s+(?!(?:of|about|for|от|за|на|für|über|von|zu|zum|zur|me|ми|mir|summary|overview|list|резюме|списък|"
@@ -192,7 +192,8 @@ def _rules(kind: str) -> list[tuple[re.Pattern, bool, bool]]:
         (rf"\b(?:ich\s+habe|habe\s+ich|ich\s+hab)\b.*\b(?:{de})\b|^\W*habe\b.*\b(?:{de})\b", True, False),
         (rf"\b(?:ich\s+werde|werde\s+ich)\b.*\b(?:{_DE_INF[kind]})\b", True, True),
         (rf"\bich\s+(?:{_DE_NOW[kind]})\b|\b(?:{_DE_NOW[kind]})\s+ich\b", True, True),
-        (rf"\b(?:wurden?|ist|sind)\b(?:(?!\b(?:von|durch)\b).)*\b(?:{de})\W*$|{short}(?:{de})\W*$", False, False))]
+        (rf"\b(?:wurden?|ist|sind)\b(?:(?!\b(?:von|durch)\b).)*\b(?:{de})\W*$|{short}(?:{de})\W*$|"
+         rf"^\W*(?:erfolgreich\s+)?(?:{de})\s*:", False, False))]
 
 
 _RULES = {k: _rules(k) for k in ("make", "send", "delete")}
@@ -204,6 +205,8 @@ _CLAUSE = re.compile(r"[,;:–—]|\s(?:and|but|so|и|но|а|und|aber)\s", re.I
 _READY = re.compile(r"(?i)^\W*(?:done|all\s+done|all\s+set|готово|свършено|стана|erledigt|fertig)\W*(?:$|[\s,.!:–-])")
 _WROTE = re.compile(r"(?i)\b(?:created|written|wrote|creat(?:e|ing)|writ(?:e|ing)|написа\w*|създа\w*|напиша|geschrieben|erstellt?)\b"
                     r".*\b(?:draft|version|чернова\w*|entwurf\w*)\b", re.S)
+_DONE = re.compile(rf"(?i)(?<!\w)(?:{'|'.join(v for t in (_EN, _DE) for v in t.values())}|"
+                   rf"(?:{'|'.join(_BG_IS.values())})[аои]?|remind(?:er|ed)?|напомн\w*|erinner\w*)(?!\w)")
 _CAN = re.compile(r"(?i)\b(?:can|cannot|can't|unable|мога|kann|möchtest|soll\s+ich|shall\s+i|should\s+i|want\s+me|"
                   r"искаш\s+ли|да\s+го\s+ли)\b|\?\s*$")
 _ALL_WORDS = [w for t in (_EN, _EN_NOW, _BG, _BG_PART, _BG_NOW, _BG_IS, _DE, _DE_INF, _DE_NOW) for v in t.values() for w in re.findall(r"[^\W\d_]{4,}", re.sub(r"\([^)]*\)", "", v))]
@@ -282,9 +285,32 @@ def _scan(text: str, how: str, ran) -> list[tuple[int, int, str, bool]]:
     out = []
     for a, b, _whole in _sentences(masked):
         c = _claim(text[a:b], masked[a:b], how)
-        if c and not backed(c[0], list(ran)):
+        if c and _false(c[0], masked[a:b], ran):
             out.append((a, b, c[0], c[2]))
     return out
+
+
+REMINDER = "own reminder"  # in `ran`: a record was saved that reminds the person by itself (given.will_remind)
+_WILL_REMIND = re.compile(
+    r"(?i)^\W*(?:(?:an?|the|your|one)\s+)?reminder\s+will\s+be\s+sent\b|^\W*напомняне(?:то)?\s+ще\s+(?:ти\s+)?бъде\s+изпратено(?!\w)|"
+    r"^\W*ще\s+(?:ти\s+)?бъде\s+изпратено\s+напомняне(?!\w)|^\W*(?:die|eine)\s+erinnerung\s+wird\b")
+_SOMEBODY = re.compile(  # "... to Anna", "... and an e-mail": that would be a message, and none was sent
+    r"(?i)\S@\S|\b(?:to|an)\s+(?!(?:you|your|the\s+(?:due|date|event|appointment)|dich)\b)|(?<!\w)(?:на|до)\s+(?!(?:теб|вас|падежа|срока|датата|\d))|"
+    r"\b(?:and|und|by|per|via)\b|(?<!\w)(?:и|по)(?!\w)")
+
+
+def _own_reminder(kind: str, seen: str, ran) -> bool:
+    """"A reminder will be sent 3 days before the due date": true when the saved bill or appointment reminds (#168)."""
+    return kind == "send" and (REMINDER, True) in ran and bool(_WILL_REMIND.search(seen)) and not _SOMEBODY.search(seen)
+
+
+def _false(kind: str, seen: str, ran) -> bool:
+    return not (backed(kind, list(ran)) or _own_reminder(kind, seen, ran))
+
+
+def _opens(text: str, bad: list) -> bool:
+    """Does the answer begin with the false claim? Then it is a report of what was not done, however long it is."""
+    return bool(bad) and not re.search(r"\w", text[:bad[0][0]])
 
 
 def found(text: str, how: str, ran: list[tuple[str, bool]] = ()) -> list[tuple[int, int, str]]:
@@ -304,7 +330,7 @@ def worth_a_second_try(text: str, request: str, how: str, ran: list[tuple[str, b
     if any(changes(n) for n, _ in ran) or how not in (ACT, YES):
         return False
     bad = _scan(text, how, ran)
-    if any(own for *_, own in bad) or (bad and len(text) <= LONG):
+    if any(own for *_, own in bad) or (bad and (len(text) <= LONG or _opens(text, bad))):
         return True
     return how == ACT and not ran and "?" not in text and not _ERASE.search(request) and bool(_CANNOT.search(text))
 
@@ -353,11 +379,18 @@ def honest(text: str, request: str, how: str, ran: list[tuple[str, bool]]) -> st
     did = ", ".join(dict.fromkeys(n for n, ok in ran if ok and changes(n)))
     tried = ", ".join(dict.fromkeys(n for n, ok in ran if not ok and changes(n)))
     note = _ONLY[lang].format(tools=did) if did else _NOTE[lang]
-    if how == ASK or (len(text) > LONG and not any(own for *_, own in bad)):
+    report = how in (ACT, YES) and _opens(text, bad)
+    if how == ASK or (len(text) > LONG and not report and not any(own for *_, own in bad)):
         # "did you save it?" may be about an earlier turn, and in a long text a sentence without "I" may be about
         # something else: the words stay, with the truth beside them
         return text.rstrip() + "\n\n" + note
     rest, at = "", 0
+    if report and not did:  # "It is saved under water, a reminder is set": the same paragraph tells more of what was not done
+        masked = _mask(text)[0]
+        end = re.search(r"\n\s*\n", masked[bad[0][1]:])
+        end = bad[0][1] + end.start() if end else len(text)
+        more = [(a, b, "make", False) for a, b, _ in _sentences(masked) if a < end and _DONE.search(masked[a:b])]
+        bad = sorted({x[0]: x for x in more + bad}.values())
     for a, b, _kind, _own in bad:
         rest, at = rest + text[at:a], b
     rest = (rest + text[at:]).strip()
@@ -412,7 +445,7 @@ class Watch:
         checked = 0  # the end of the last sentence that can not change any more
         for a, b, whole in _sentences(masked):
             c = _claim(tail[a:b], masked[a:b], self.how)
-            if c and not backed(c[0], self.ran):
+            if c and _false(c[0], masked[a:b], self.ran):
                 self.stop = whole  # an unfinished sentence may still turn out to be harmless
                 return max(self.shown, self.base + a + c[1])
             if whole and b < len(tail) and (opened == -1 or b <= opened):

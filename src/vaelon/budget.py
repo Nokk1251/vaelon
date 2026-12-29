@@ -389,7 +389,8 @@ def warning(category: str, bg: bool, before: int | None = None, on=None, de: boo
 def entry_line(e: dict, bg: bool) -> str:
     sign = "+" if e["kind"] == "income" else "-"
     d = date.fromisoformat(e["date"])
-    return f"{d:%d.%m} {sign}{B.money(e['amount'], e['currency'], bg)} {label(e['category'], bg)}" + (f" ({e['note']})" if e["note"] else "")
+    day = f"{d:%d.%m}" if d.year == date.today().year else f"{d:%d.%m.%Y}"  # an old year must be seen (#168)
+    return f"{day} {sign}{B.money(e['amount'], e['currency'], bg)} {label(e['category'], bg)}" + (f" ({e['note']})" if e["note"] else "")
 
 
 def export_rows(frm: date, to: date) -> list[list]:
