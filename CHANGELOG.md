@@ -2,6 +2,8 @@
 
 ## Unreleased
 ### Added
+- **Reminders can repeat** (#170): every day, week, month or year ("remind me every day at 9 to take my pill").
+  A computer that was off gets one notice, not one per missed day; cancelling it stops the whole series.
 - **A new Home look: Sky** (#135), in Settings > Look and sound. The day is an arc: every appointment is a star at its
   hour, the sun stands at this minute, and the sky takes the colour of the hour. Under it a river carries the next 30
   days: birthdays, trips, deadlines and, when money is shown, household bills. With the business part on there are two
@@ -43,6 +45,16 @@
 - **Honest security wording on the website** (#60): it now says the code reviews and attack rounds were done by AI
   agents, that most of what they found was fixed and is kept closed by automated tests, and that this is not an independent audit.
 ### Fixed
+- **Dates, times and repeats are saved as they were said** (#170). "Tomorrow 3 pm" or "15:00" without "at" is no
+  longer 09:00; "3 in the afternoon" is 15:00 and "tonight at 8" is 20:00; "in 3 days at 10" keeps the hour; a time that
+  has already passed is not saved as a reminder. "Every Monday" makes a weekly event instead of one. A repeat Vaelon
+  does not have ("every other day") is no longer saved as once. Money spent, received or paid on a day without a year
+  is dated to the last such day - before, "28.12" said in January was written a year ahead - "on Friday" is that day,
+  and for "last week" Vaelon asks. A date to come is refused, and confirmations show the date when it is not today.
+  "In 3 days" with no hour is now 9:00 (an appointment: the whole day), not the minute it was said.
+  When it is not clear - a number that may be part of the task ("read John 3:16"), "next week at 9", a repeat with an
+  end ("every day until 15 January") - nothing is saved by guess and the model takes over or asks.
+  Records saved before are not changed.
 - **Tables in Word and PowerPoint files are read** (#153): they were skipped without a word, so an answer about a price
   or a sum in such a file could be wrong. Now every table stands in its place, one line per row; a merged cell is
   written once and the columns stay aligned, and a table inside a cell is read too. Text in grouped shapes on a slide is

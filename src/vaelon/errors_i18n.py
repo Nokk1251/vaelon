@@ -533,6 +533,12 @@ ERRORS: dict[str, tuple[str, str]] = {
         "не разбрах датата или часа. Пиши напр. „петък в 10“, „20.11 в 15:00“, „утре в 9“.",
         "ich habe Datum oder Uhrzeit nicht verstanden. Schreib z. B. „2026-11-20 15:00“."),
     "that time is in the past": ("този час вече е минал", "dieser Zeitpunkt liegt in der Vergangenheit"),
+    "the date is in the future - money that was spent or paid cannot have a date to come": (
+        "датата е в бъдещето - похарчени или платени пари не могат да имат дата, която предстои",
+        "das Datum liegt in der Zukunft - ausgegebenes oder gezahltes Geld kann kein künftiges Datum haben"),
+    "only daily, weekly, monthly or yearly repeats exist - nothing was saved. For two days of the week make two; for every few minutes use schedule_task.": (
+        "повторенията са само всеки ден, седмица, месец или година - нищо не е записано. За два дни от седмицата направи две; за всеки няколко минути ползвай schedule_task.",
+        "Wiederholungen gibt es nur täglich, wöchentlich, monatlich oder jährlich - nichts wurde gespeichert. Für zwei Wochentage lege zwei an; für alle paar Minuten nutze schedule_task."),
     # the update check
     "GitHub answered HTTP {code}": ("GitHub отговори с HTTP {code}", "GitHub antwortete mit HTTP {code}"),
     "the answer held no valid version number": ("отговорът нямаше валиден номер на версия", "die Antwort enthielt keine gültige Versionsnummer"),

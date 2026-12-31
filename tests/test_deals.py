@@ -123,7 +123,7 @@ class FastAnswers(unittest.TestCase):
         self.assertTrue(a.startswith("I will remind you on ") or a.startswith("I will remind you to"), a)
         self.assertIn("next: contract", a)
         a = ask("проследи Acme утре: да изпратя офертата")
-        self.assertTrue(a.startswith("Ще ти напомня утре: Acme") and "следва: да изпратя офертата" in a, a)
+        self.assertTrue(a.startswith("Ще ти напомня утре (") and "): Acme" in a and "следва: да изпратя офертата" in a, a)
         self.assertIn("Open deals: 3", ask("how are my deals going?"))
         a = ask("спечелихме Acme")
         self.assertTrue(a.startswith("Отбелязах: Acme - уеб сайт: 5 000,00 евро [спечелена]") and "фактура" in a, a)

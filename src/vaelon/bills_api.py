@@ -96,6 +96,8 @@ def act(cfg, data: dict) -> tuple[bool, dict]:
                 return False, {"ok": False, "error": "no such bill"}
             if action == "paid":
                 on = str(data.get("date", "")).strip()
+                if on and date.fromisoformat(on) > date.today():
+                    return False, {"ok": False, "error": "the date must not be in the future"}
                 B.mark_paid(b["id"], date.fromisoformat(on) if on else None)
             elif action == "unpaid":
                 B.mark_unpaid(b["id"])

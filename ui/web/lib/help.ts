@@ -110,6 +110,7 @@ Amounts are kept in euro by default; the budget can use another currency.`,
   calendar: {
     title: "Calendar, reminders and life events",
     body: `- *"Add to my calendar: dentist on Friday at 10"*, *"What do I have tomorrow?"*, *"Remind me in 20 minutes to call mum"*, *"Every day at 08:00 give me a morning briefing"*.
+- **Times and repeats:** *"tomorrow 3 pm"*, *"tonight at 8"*, *"in 3 days at 10"*. *"Remind me every day at 9 to take my pill"* repeats every day, week, month or year; ask to cancel it to stop all of them. A time that has passed is not saved, and money you spent is dated to the last such day, never to one to come.
 - Vaelon thinks one step ahead:
   - *"I have a history exam in 4 days"* adds the exam and a reminder the day before;
   - *"Topics: WW1, WW2, the Cold War; 1 hour a day"* then spreads the topics over the days left, with a mock exam on the last day;

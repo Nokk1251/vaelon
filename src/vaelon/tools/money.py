@@ -7,6 +7,7 @@ import datetime as _dtm
 import re
 
 from .. import bills as B
+from .. import given
 from ..security.policy import Risk
 from .registry import tool
 
@@ -41,12 +42,17 @@ def _undo(label: str, before: dict) -> None:
     B.push_undo(label, before)
 
 
-def _date(text: str, field: str) -> _dtm.date | None:
+def _date(text: str, field: str, past: bool = False) -> _dtm.date | None:
+    """`past`: the day money was spent, received or paid - never a day to come (#170)."""
     if not str(text or "").strip():
         return None
-    d, _ = B.find_date(str(text))
+    d, _ = B.find_date(str(text), past=past)
+    if d is None and past:
+        d = given.spent_day(str(text))[0]  # "on Friday", "3 days ago"
     if d is None:
         raise ValueError(f"I could not read the {field}. Use e.g. '25.11', '2026-11-25', '25 November'.")
+    if past and d > _dtm.date.today():
+        raise ValueError("the date is in the future - money that was spent or paid cannot have a date to come")
     return d
 
 
@@ -100,7 +106,7 @@ def bill_paid(ctx, bill, date=""):
     if not target:
         return "ERROR: no unpaid bill matches that (see bills_list)"
     before = B.snapshot()
-    done = B.mark_paid(target["id"], _date(date, "date"))
+    done = B.mark_paid(target["id"], _date(date, "date", past=True))
     _undo(f"mark {target['vendor']} paid", before)
     b, nxt = done
     out = f"marked paid: {B.bill_line(b, _bg(ctx), ids=False)}"
@@ -329,9 +335,10 @@ def invoice_paid(ctx, invoice, date=""):
     if not inv or inv["status"] == "void":
         return "ERROR: no such invoice (see invoices_list)"
     before = B.snapshot()
-    inv = B.update_invoice(inv["id"], status="paid", paid_on=(_date(date, "date") or _dtm.date.today()).isoformat())
+    paid = _date(date, "date", past=True) or _dtm.date.today()
+    inv = B.update_invoice(inv["id"], status="paid", paid_on=paid.isoformat())
     _undo(f"invoice {inv['number']} paid", before)
-    return f"marked paid: {B.invoice_line(inv, _bg(ctx), ids=False)}"
+    return f"marked paid: {B.invoice_line(inv, _bg(ctx), ids=False)}{B.on_day(paid, _bg(ctx))}"
 
 
 @tool("invoice_void", "Void (cancel) an issued invoice. It is not deleted: the number stays used and a VOID copy is made.",
@@ -370,7 +377,7 @@ def _undo_budget(label: str, before: dict) -> None:
 def expense_add(ctx, amount, category="", note="", date=""):
     c, cur = _amount(amount)
     before = _bu.snapshot()
-    e = _bu.add("expense", c, cur, str(category), str(note), _date(date, "date"))
+    e = _bu.add("expense", c, cur, str(category), str(note), _date(date, "date", past=True))
     _undo_budget("add expense", before)
     return f"recorded [id {e['id']}]: {_bu.entry_line(e, _bg(ctx))}.{_bu.warning(e['category'], _bg(ctx), on=e.get('date'))}"
 
@@ -380,7 +387,7 @@ def expense_add(ctx, amount, category="", note="", date=""):
 def income_add(ctx, amount, note="", date=""):
     c, cur = _amount(amount)
     before = _bu.snapshot()
-    e = _bu.add("income", c, cur, "", str(note), _date(date, "date"))
+    e = _bu.add("income", c, cur, "", str(note), _date(date, "date", past=True))
     _undo_budget("add income", before)
     return f"recorded [id {e['id']}]: {_bu.entry_line(e, _bg(ctx))}"
 

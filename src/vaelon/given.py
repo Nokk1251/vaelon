@@ -37,7 +37,7 @@ RULES = {  # tool: {argument: how it is checked}
     "cashflow_balance": {"amount": "amount"},
     "event_add": {"when": "event", "duration": "duration", "place": "place", "notes": "words", "remind": "remind", "repeat": "repeat"},
     "event_move": {"when": "when"},
-    "remind": {"when": "when"},
+    "remind": {"when": "when", "repeat": "repeat"},
 }
 _USUAL = {"remind": ("3", "15", "15 min", "15 minutes"), "duration": ("1 hour", "1h", "60", "60 min")}  # what the tools use anyway
 _LONG = 20_000  # characters of one text that are looked at
@@ -123,7 +123,7 @@ def _on_the(n: int, today: date, past: bool) -> date | None:
 
 def _marks(text: str, today: date, past: bool):
     """(day, start, end) of every day in the text that can be worked out."""
-    yield from B.dates_in(text, today)
+    yield from B.dates_in(text, today, past)
     for m in _DAY_MONTH.finditer(text):
         word = m.group(3).lower()
         if word in B._MONTHS and not (m.group(2) in ("-и", "и") or re.search(r"(?i)\bof\b", m.group())):
@@ -133,7 +133,11 @@ def _marks(text: str, today: date, past: bool):
         try:
             mo, d, y = _MORE_MONTHS[word], int(m.group(1)), int(m.group(4) or today.year)
             found = date(y, mo, d)
-            yield found if m.group(4) or found >= today - timedelta(days=183) else date(y + 1, mo, d), m.start(), m.end()
+            if not m.group(4) and past:
+                found = B.last_such_day(mo, d, today)
+            elif not m.group(4) and found < today - timedelta(days=183):
+                found = date(y + 1, mo, d)
+            yield found, m.start(), m.end()
         except ValueError:
             continue
     for rx, n in _NEAR_DAYS:
@@ -180,6 +184,61 @@ def _relative(text: str, today: date) -> bool:
     for rx, _n in _AWAY + _NEAR_DAYS:
         rest = rx.sub(" ", rest)
     return bool(_FROM_THERE.search(rest)) and (rest == text or bool(days(rest, today)))
+
+
+_NOT_ONE_DAY = re.compile(  # a time in the past that names no single day
+    r"(?i)(?<!for )(?<!for the )(?<!за )(?<!\w)(?:(?:a\s+)?(?:few|couple\s+of|several|some)\s+(?:days|weeks|months)\s+(?:ago|back)|"
+    r"(?:days|weeks)\s+back|\d+\s*(?:-|–|or|to)\s*\d+\s+(?:days|weeks)\s+ago|a\s+while\s+ago|the\s+other\s+(?:day|week)|"
+    r"earlier\s+(?:this|in\s+the)\s+(?:week|month)|in\s+the\s+(?:last|past)\s+(?:\w+\s+)?(?:days?|weeks?|months?)|"
+    r"(?:on|at|over)\s+the\s+weekend|преди\s+(?:(?:няколко|малко)\s+\w+|\w+\s*-\s*\w+\s+(?:дни|дена|седмици))|"
+    r"(?:последн\w+|изминал\w+)\s+(?:няколко\s+)?(?:дни|седмиц\w*|месец\w*)|(?:през|на)\s+уикенда|"
+    r"vor\s+(?:ein\s+paar|einigen|ein\s+bis\s+\w+)\s+(?:tagen|wochen)|in\s+den\s+letzten\s+\w+|neulich|am\s+wochenende)(?!\w)")
+_FOR_THE_DAY = re.compile(r"(?i)(?<!\w)(?:for|за|für|until|till|by|до|bis)\s+$")  # "tickets for Friday" were paid today
+_NOT_PAID_ON = re.compile(r"(?i)(?<!\w)(?:for|за|für|until|till|by|до|bis|from|от|vom|since|seit)\s+$")
+_BY_WHEN = re.compile(r"(?i)(?:by|until|till|before|pay by|payable by|due|до|срок\w*|падеж|платима до|за плащане до)(?!\w)")
+_MONEY_SIGN = re.compile(r"(?i)(?:[€$£]|(?<!\w)(?:eur|bgn|usd|gbp))\s*$")  # "€12.10" is an amount, not 12 October
+_AN_ORDINAL = re.compile(r"(?i)\d(?:st|nd|rd|th|-?(?:ти|то|ви|ри|ро|ми|мо|и))?\.?\s*$")
+_AFTER_AN_ORDINAL = re.compile(r"(?i)\s*(?:$|[.,;:!?)]|(?:at|for|за|für)(?!\w))")  # "на 3-ти етаж" is a floor
+_LEAP_DAY = re.compile(r"(?i)(?<!\d)29(?:[./]0?2(?![./]?\d)|\s*(?:feb|фев)\w*)")
+
+
+def spent_day(text: str, today: date | None = None) -> tuple[date | None, str, str]:
+    """(the day money was spent, received or paid, the text without it, "" | "ask" | "future"). No day = None: today.
+    "ask": a past time that is not one day, or two different days (#170)."""
+    today = today or date.today()
+    if _LAST_WEEK.search(text) or _NOT_ONE_DAY.search(text):
+        return None, text, "ask"
+    found, spans = set(), []
+    for d, a, b in _marks(text, today, True):
+        words = text[a:b].strip()
+        lead = text[max(0, a - 60):a] + re.match(r"[^\d]*\s|", text[a:b]).group()
+        if _MONEY_SIGN.search(text[:a]) or _PAPER.search(lead) or _DUE.search(lead) or _BY_WHEN.match(words):
+            continue  # an amount, the date on the paper, the day it was to be paid by
+        if words[:1].isdigit() and _NOT_PAID_ON.search(text[:a]):
+            continue  # "the rent for 1.01": what it is for, not when it was paid
+        if _ORDINAL.search(words) and _AN_ORDINAL.search(words) and not _AFTER_AN_ORDINAL.match(text[b:]):
+            continue
+        if d > today:  # "tickets for tomorrow" were paid today; a written date to come is refused
+            if re.search(r"(?<!\d)\d{4}(?!\d)", words):
+                return None, text, "future"
+            if re.search(rf"(?i)\d{{1,2}}[./]\d{{1,2}}|(?<!\w)(?:{_MON})(?!\w)", words):
+                return None, text, "ask"  # "the concert on 5 January", said in December: paid when?
+            continue
+        found.add(d)
+        spans.append((a, b))
+    if len(found) > 1 or not found and _LEAP_DAY.search(text):  # "29.02" in a year that has none
+        return None, text, "ask"
+    if not found:
+        for m in _WEEKDAY.finditer(text):  # "20 euro Friday": which day? "a Friday night dinner" is a name
+            if not (m.group(1) or m.group(2) or m.group(3) or _FOR_THE_DAY.search(text[:m.start()])) \
+                    and re.match(r"(?i)[\s.,!?]*$|\s+(?:for|at|in|за|в|на|für|bei)(?!\w)", text[m.end():]):
+                return None, text, "ask"
+        return None, text, ""
+    rest = list(text)
+    for a, b in spans:
+        rest[a:b] = " " * (b - a)
+    left = re.sub(r"\s+", " ", "".join(rest)).strip()
+    return found.pop(), re.sub(r"(?i)\s+(?:на|on|am)(?=$|\s+(?:за|for|für)(?!\w))", "", left), ""
 
 
 def days(text: str, today: date | None = None, past: bool = False) -> set[date]:
@@ -236,7 +295,7 @@ _REPEATS = re.compile(
     r"всек\w+|всяк\w+|ежедневн\w*|ежеседмичн\w*|седмичн\w*|ежемесечн\w*|месечн\w*|тримесеч\w*|годишн\w*|ежегодн\w*|повтаря\w*|абонамент\w*|"
     r"рожден\w*|годишнина\w*|на\s+\d+\s+месеца|"
     r"jede[nrsm]?|täglich\w*|wöchentlich\w*|monatlich\w*|vierteljährlich\w*|jährlich\w*|wiederhol\w*|abo|abonnement|\w{0,20}geburtstag\w*|"
-    r"jahrestag\w*)(?!\w)|/\s*(?:month|mo|year|week|месец|monat|jahr)(?!\w)")
+    r"jahrestag\w*|montags|dienstags|mittwochs|donnerstags|freitags|samstags|sonntags)(?!\w)|/\s*(?:month|mo|year|week|месец|monat|jahr)(?!\w)")
 _REMINDS = re.compile(r"(?i)remind|alert|notif|warn|let\s+me\s+know|напомн|припомн|подсе|предупре|извест|erinner|benachricht|bescheid")
 _LENGTHS = re.compile(
     rf"(?i)(?<!\w)(?:\d+(?:[.,]\d+)?|{_N_ALT}|\w{{3,5}}ty(?:[ -]five)?|\w{{2,8}}десет|\w{{3,20}}zig|half|several|половин|halbe\w*)[\s-]*(?:an?\s+)?(?:min|h(?!\w)|hour|hr|час|мин|ч(?!\w)|std|stunde)\w*|"
@@ -431,15 +490,14 @@ def _said_due(text: str, today: date) -> str:
 
 def _event_time(value: str, said: Said, today: date) -> str:
     """The `when` of a new appointment, on the day of the request when that is clear. The hour stays as it is."""
-    ts, _ = reminders.parse_when(value)
+    ts, _, timed = reminders.read_when(value)
     theirs = {d for d in _meant(said.request, today, "due")[0] if d >= today}
-    if ts is None or len(theirs) != 1 or reminders.IN_RX.search(value) or _relative(said.request, today):
+    if (ts is None or len(theirs) != 1 or reminders.IN_RX.search(value) or reminders.read_repeat(value)[0]
+            or _relative(said.request, today)):
         return value
     then, day = reminders._dt.datetime.fromtimestamp(ts), next(iter(theirs))
     if day == then.date():
         return value
-    iso = reminders.ISO_RX.search(value)
-    timed = reminders.AT_RX.search(value) or iso and iso.group(4)
     return f"{day.isoformat()} {then:%H:%M}" if timed else day.isoformat()
 
 

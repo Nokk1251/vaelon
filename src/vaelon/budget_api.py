@@ -52,6 +52,8 @@ def act(data: dict, cfg=None) -> tuple[bool, dict]:
             on = str(data.get("date", "")).strip()
             if on and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", on):
                 return False, {"ok": False, "error": "the date must look like 2026-11-25"}
+            if on and date.fromisoformat(on) > date.today():
+                return False, {"ok": False, "error": "the date must not be in the future"}
             kind = "income" if data.get("kind") == "income" else "expense"
             e = BU.add(kind, B.cents(str(data.get("amount", ""))), str(data.get("currency", "")), str(data.get("category", "")),
                        str(data.get("note", "")), date.fromisoformat(on) if on else None)

@@ -397,16 +397,21 @@ def _calendar(request: str, bg: bool) -> str | None:
         from . import reminders
         from .tools import planner
 
-        ts, rest = reminders.parse_when(m.group(1))
+        repeat, words = reminders.read_repeat(m.group(1))
+        if repeat is None:
+            return None  # "every other day", "the weekly report": the model decides
+        ts, rest = reminders.parse_when(words, repeating=repeat)
         if ts is None:
             return None  # no clear time: the model asks
+        if repeat in ("monthly", "yearly") and not reminders.has_date(words):
+            return None  # which day of the month?
         title = re.sub(r"(?i)\b(?:in(?:to)?|to|on) (?:my |the )?calendar\b|в календара|на календара", "", rest)
         title = re.sub(r"(?i)^(?:an?|the|една?|едно)\s+", "", title.strip(" ,.:;-")).strip(" ,.:;-")
         title = re.sub(r"(?i)(?:\s+(?:на|on|at|в|във|for|за|от|from))+$", "", title).strip(" ,.:;-")  # "... на" left by the date
         if len(title) < 2:
             return None
         try:
-            ev, clashes = planner.schedule(title[:1].upper() + title[1:], m.group(1))
+            ev, clashes = planner.schedule(title[:1].upper() + title[1:], m.group(1), repeat=repeat)
         except ValueError as e:
             return (f"Не го записах: {e}" if bg else f"Not saved: {e}")
         head = "Записах в календара: " if bg else "Added to your calendar: "
@@ -431,6 +436,7 @@ BILL_ADD_RX = re.compile(r"(?is)" + _PLEASE + r"(?:add|put|save|record|track|new
 SPENT_RX = re.compile(r"(?is)" + _PLEASE + r"(?:how much (?:did i|have i|i) (?:pay|paid|spend|spent)|what did i (?:pay|spend)"
                       r"|колко (?:съм |сме )?(?:платил[аи]?|похарчил[аи]?|изхарчил[аи]?|дал[аи]?)"
                       r"|колко (?:ми )?(?:струваха|излязоха|дадох|платих|похарчих|изхарчих))\b(.*)$")
+_BARE_DAY_MONTH = re.compile(r"(?i)(?<![\d.,])(?<!on )(?<!на )(?<!am )\d{1,2}\.\d{1,2}(?![.,]?\d)")
 BILL_WORDS = re.compile(r"(?i)сметк|bill")
 BANK_RX = re.compile(r"(?i)извлечени|банк|внеси|импорт|statement|bank|import|transactions|движения")
 RECEIPT_RX = re.compile(r"(?i)(?<![\w])receipt|касов\w*\s+(?:бележк|бон)|фискален бон|разписк")  # "add this receipt" + a photo / PDF of it
@@ -480,8 +486,12 @@ def _bills(request: str, bg: bool) -> str | None:
         return ("Записах сметка: " if bg else "Bill added: ") + B.bill_line(b, bg, ids=False) + "." + tail
     m = PAID_RX.match(request)
     if m:
-        words = m.group(1)
+        from . import given
+
+        on, words, unclear = given.spent_day(m.group(1))
         said = B.find_amount(words)
+        if on and not said and _BARE_DAY_MONTH.search(m.group(1)):
+            return None  # "I paid the electricity 12.10": perhaps the amount - the model asks
         if said and B.category_of(words) == "other" and not BILL_WORDS.search(words):
             return None  # "I paid 20 euros for lunch" is not a bill in the list
         hits = B.match(words)
@@ -489,13 +499,15 @@ def _bills(request: str, bg: bool) -> str | None:
             hits = [b for b in hits if b["amount"] == said[0] and b["currency"] == said[1]]
         if not hits:
             return None
+        if unclear:
+            return _which_day(unclear, bg)
         before = B.snapshot()
-        b, nxt = B.mark_paid(hits[0]["id"])
+        b, nxt = B.mark_paid(hits[0]["id"], on)
         B.push_undo(f"mark {b['vendor']} paid", before)
         out = ("Отбелязах като платена: " if bg else "Marked as paid: ") + B.bill_line(b, bg, ids=False) + "."
         if nxt:
-            out += (f" Следващата се очаква {B.day_text(B.date.fromisoformat(nxt['due']), True)} (~{B.money(nxt['amount'], nxt['currency'], True)})."
-                    if bg else f" The next one is expected {B.day_text(B.date.fromisoformat(nxt['due']), False)} (~{B.money(nxt['amount'], nxt['currency'])}).")
+            out += (f" Следващата се очаква {B.said_day(B.date.fromisoformat(nxt['due']), True)} (~{B.money(nxt['amount'], nxt['currency'], True)})."
+                    if bg else f" The next one is expected {B.said_day(B.date.fromisoformat(nxt['due']), False)} (~{B.money(nxt['amount'], nxt['currency'])}).")
         return out
     return None  # "how much did I spend ..." is answered by _budget (bills + recorded expenses)
 
@@ -515,14 +527,16 @@ NOT_MONEY_IN = re.compile(r"(?i)сметк|фактур|глоб|акт\b|пис
 YEAR_WORDS = re.compile(r"(?i)year|година|годината|\b20\d\d\b")
 
 
-def _yesterday(text: str) -> tuple[str, "object"]:
+def _which_day(why: str, bg: bool) -> str:
+    """Money with no clear day: nothing is written (#170)."""
     from datetime import date, timedelta
 
-    m = re.search(r"(?i)(?<![\w])(yesterday|вчера|онзи ден|the day before yesterday)(?![\w])", text)
-    if not m:
-        return text, None
-    days = 2 if m.group(1).lower() in ("онзи ден", "the day before yesterday") else 1
-    return (text[:m.start()] + " " + text[m.end():]).strip(), date.today() - timedelta(days=days)
+    if why == "future":
+        return ("Датата е в бъдещето, затова не записах нищо." if bg
+                else "That date is in the future, so nothing was recorded.")
+    d = date.today() - timedelta(days=3)
+    return (f"Кой ден беше? Не записах нищо - кажи го пак с датата, например „похарчих 20 евро на {d:%d.%m}“." if bg
+            else f'Which day was that? Nothing is recorded yet - say it again with the date, e.g. "I spent 20 euro on {d:%d.%m}".')
 
 
 def _spent(rest: str, bg: bool) -> str | None:
@@ -701,9 +715,9 @@ def _budget(request: str, bg: bool) -> str | None:
         m = rx.match(request)
         if not m:
             continue
-        rest, on = _yesterday(m.group(1))
-        if not on:
-            on, rest = B.find_date(rest)
+        from . import given
+
+        on, rest, unclear = given.spent_day(m.group(1))
         if not B.AMOUNT_RX.search(rest):
             return None  # "I spent 3 hours ..." - only an amount with a currency is money
         amount, cur, note = B.find_amount(rest)
@@ -713,16 +727,19 @@ def _budget(request: str, bg: bool) -> str | None:
             return None
         if kind == "income" and NOT_MONEY_IN.search(m.group(1)):
             return None  # "получих сметка за ток 45 евро" is a bill that arrived, not money that came in
+        if unclear:
+            return _which_day(unclear, bg)
         before = BU.snapshot()
         e = BU.add(kind, amount, cur, "", note, on)
+        day = B.on_day(B.date.fromisoformat(e["date"]), bg)
         undo.push(f"add {kind}", lambda: BU.restore_all(before), BU.snapshot)
         name = BU.label(e["category"], bg)
         money = B.money(e["amount"], e["currency"], bg)
         if kind == "income":
-            return (f"Записах приход: {money}" + (f" ({note})" if note else "") + "." if bg
-                    else f"Income recorded: {money}" + (f" ({note})" if note else "") + ".")
+            return (f"Записах приход: {money}" + (f" ({note})" if note else "") + day + "." if bg
+                    else f"Income recorded: {money}" + (f" ({note})" if note else "") + day + ".")
         return ((f"Записах разход: {money} за {name}" if bg else f"Expense recorded: {money} for {name}")
-                + (f" ({note})" if note and note.lower() != name.lower() else "") + "." + BU.warning(e["category"], bg, on=e.get("date")))
+                + (f" ({note})" if note and note.lower() != name.lower() else "") + day + "." + BU.warning(e["category"], bg, on=e.get("date")))
     return None
 
 
@@ -810,8 +827,9 @@ def _deals(request: str, bg: bool) -> str | None:
         step = re.sub(r"(?i)" + re.escape(d["client"]), "", rest)
         step = re.sub(r"(?i)^(?:about|re|за|относно|:|-|\s)+|(?:\s+(?:on|at|в|на))+$", "", step.strip(" ,.:;-")).strip(" ,.:;-")
         step = re.sub(r"(?i)^(?:the|a|an)\s+", "", step)
-        when = B.day_text(_dt.fromtimestamp(ts).date(), bg)
-        if when not in ("днес", "утре", "today", "tomorrow"):
+        day = _dt.fromtimestamp(ts).date()
+        when = B.said_day(day, bg)
+        if abs((day - B.date.today()).days) > 1:
             when = ("на " if bg else "on ") + when
         before = D.snapshot()
         d = D.update(d["id"], next_step=step or ("свържи се отново" if bg else "follow up"),
