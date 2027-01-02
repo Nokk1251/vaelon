@@ -127,7 +127,8 @@ class FastAnswers(unittest.TestCase):
         self.assertEqual(ask("got paid 300 EUR for a logo"), "Income recorded: 300.00 EUR (logo).")
         self.assertEqual(ask("похарчих 30 лв за храна"), "Записах разход: 15,34 евро за храна.")  # leva -> euro
         self.assertEqual(ask("купих хляб за 3 лв"), "Записах разход: 1,53 евро за храна (хляб).")
-        self.assertEqual(ask("spent 12 EUR on coffee yesterday"), "Expense recorded: 12.00 EUR for eating out (coffee).")
+        self.assertEqual(ask("spent 12 EUR on coffee yesterday"),  # a day that is not today is shown (#170)
+                         f"Expense recorded: 12.00 EUR for eating out (coffee), yesterday ({TODAY - timedelta(days=1):%d.%m}).")
         self.assertEqual(BU.load()["entries"][-1]["date"], (TODAY - timedelta(days=1)).isoformat())
         a = ask("spent 95 EUR on dinner")
         if TODAY.day > 1:  # yesterday's coffee is in this month too

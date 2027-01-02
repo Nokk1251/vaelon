@@ -324,7 +324,7 @@ class Reminders(unittest.TestCase):
     def test_request_sets_a_reminder_and_it_fires_once(self):
         answer = reminders.from_request("Remind me in 20 minutes to call mum", False, self.NOW)
         self.assertEqual(answer, "I will remind you today at 14:20: call mum")
-        self.assertIn("утре в 09:00: платя тока", reminders.from_request("Напомни ми утре в 9 да платя тока", True, self.NOW))
+        self.assertIn("утре (10.11) в 09:00: платя тока", reminders.from_request("Напомни ми утре в 9 да платя тока", True, self.NOW))
         self.assertIsNone(reminders.from_request("Remind me to be kind", False, self.NOW))  # no time: the model asks
         self.assertIsNone(reminders.from_request("What is a reminder?", False, self.NOW))
         self.assertEqual(len(reminders.load()), 2)

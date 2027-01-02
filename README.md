@@ -115,6 +115,12 @@ were really read, so links cannot be invented. The report is also saved as a Wor
 - "Remind me in 20 minutes to call mum", "Remind me tomorrow at 9 to pay the electricity bill" - the time is read by code, so it is
   exact. When it fires you get a system notification (Windows or Mac) and a line in the app (read aloud when the voice is on).
   Reminders are stored encrypted and survive a restart.
+- "Tomorrow 3 pm", "tonight at 8", "in 3 days at 10" are read as said. A time that has passed or a form that is not
+  understood is not saved - Vaelon asks or lets the model ask.
+- "Remind me every day at 9 to take my pill", "add a meeting every Monday at 10": daily, weekly, monthly or yearly. A
+  computer that was off gets one notice, then the next one on time. Cancelling a repeating reminder stops all of them.
+- Money you spent, received or paid ("on 28.12", "on Friday", "3 days ago") is dated to the last such day, never to
+  one to come, and the answer shows the date when it is not today. For "last week" Vaelon asks which day.
 - "Every day at 08:00 give me a morning briefing" (`schedule_task`): the result arrives the same way and is kept in
   the inbox (`vaelon inbox`). It stays out of your conversations: a scheduled run does not see the open chat, does not
   add to it and teaches the profile nothing. Unattended runs can never do dangerous actions.

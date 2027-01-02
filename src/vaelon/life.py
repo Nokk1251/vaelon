@@ -100,11 +100,10 @@ def exam(request: str, bg: bool, now: datetime | None = None) -> str | None:
     ranged = _RANGE_RX.search(rest)
     rest = _RANGE_RX.sub(lambda r: r.group(1) + r.group(2), rest)  # "3-4 days": plan for the earlier one, to be safe
     now = now or datetime.now()
-    ts, left = reminders.parse_when(rest, now.timestamp())
+    ts, left, timed = reminders.read_when(rest, now.timestamp())
     if ts is None:
         return None  # no date: the model asks
     when = datetime.fromtimestamp(ts)
-    timed = bool(reminders.AT_RX.search(rest))
     subject = re.sub(r"(?i)^(?:по|on|in|for|of|at)\s+", "", left.strip(" ,.:;-"))
     subject = re.sub(r"(?i)\s+(?:on|at|в|на|след|in)$", "", subject).strip(" ,.:;-")[:80] or pre[:80]
     word = {"тест": "Тест", "изпит": "Изпит", "контролно": "Контролно", "класно": "Класна работа", "матура": "Матура"}.get(kind, kind.capitalize())

@@ -222,6 +222,8 @@ Type `/research` and a topic. In about 20 seconds you get a report with numbered
 ## Reminders
 "Remind me in 20 minutes to ..." or "Remind me tomorrow at 9 to ...". You get a system notification and a line in
 the app. "Every day at 08:00 ..." repeats a request on its own.
+"Remind me every day at 9 to ..." repeats the reminder itself (also weekly, monthly, yearly; "cancel that reminder"
+stops all of them). When you record money without a year ("on 28.12"), it means the last such day.
 
 ## Attach a picture or a document
 Press the paperclip (or paste / drop a file) and ask your question. With a cloud model the file content is sent to

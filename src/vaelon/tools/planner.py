@@ -10,22 +10,30 @@ from .registry import tool
 
 
 @tool("remind", "Set a reminder: a notification at a given time. `when` examples: 'in 20 minutes', 'at 17:30', "
-                "'tomorrow at 9', '2026-12-24 18:00'.",
-      {"when": "when to remind", "text": "what to remind about"}, group="planner")
-def remind(ctx, when, text):
-    ts, _rest = reminders.parse_when(str(when))
+                "'tomorrow at 9', '2026-12-24 18:00'. Repeats: daily, weekly, monthly, yearly.",
+      {"when": "when to remind", "text": "what to remind about", "?repeat": "daily, weekly, monthly or yearly (default once)"},
+      group="planner")
+def remind(ctx, when, text, repeat=""):
+    try:
+        every = _repeat_for(repeat, when)
+    except ValueError as e:
+        return f"ERROR: {e}"
+    ts, _rest = reminders.parse_when(str(when), repeating=every)
     if ts is None:
         return "ERROR: I could not understand the time. Use e.g. 'in 20 minutes', 'at 17:30', 'tomorrow at 9'."
     if ts < time.time() - 5:
         return "ERROR: that time is in the past"
-    item = reminders.add(ts, str(text))
-    return f"reminder {item['id']} set for {reminders.describe(ts)}: {item['text']}"
+    item = reminders.add(ts, str(text), every)
+    again = f", then {reminders.REPEAT_WORDS[every][0]}" if every else ""
+    return f"reminder {item['id']} set for {reminders.describe(ts, dated=True)}{again}: {item['text']}"
 
 
 @tool("reminders_list", "List the reminders that are waiting", {}, group="planner")
 def reminders_list(ctx):
     items = sorted(reminders.load(), key=lambda i: i["when"])
-    return "\n".join(f"{i['id']}  {reminders.describe(i['when'])}  {i['text']}" for i in items) or "no reminders"
+    return "\n".join(f"{i['id']}  {reminders.describe(i['when'])}  {i['text']}"
+                     + (f"  ({reminders.REPEAT_WORDS[i['repeat']][0]})" if i.get("repeat") in reminders.REPEAT_WORDS else "")
+                     for i in items) or "no reminders"
 
 
 @tool("reminder_cancel", "Cancel a reminder by its id (see reminders_list)", {"id": "reminder id"}, group="planner")
@@ -70,15 +78,24 @@ from datetime import datetime as _dt, timedelta as _td
 
 from .. import agenda as _ag
 
-_REPEAT_WORDS = (("daily", r"daily|every day|всеки ден|ежедневно"), ("weekly", r"weekly|every week|всяка седмица|ежеседмично"),
-                 ("monthly", r"monthly|every month|всеки месец|ежемесечно"), ("yearly", r"yearly|every year|annually|всяка година|ежегодно"))
+_ONCE = ("", "no", "none", "once", "never", "false", "null", "не", "няма")
 
 
 def _repeat_of(text: str) -> str:
-    low = str(text or "").lower()
+    low = str(text or "").lower().strip()
     if low in _ag.REPEATS:
         return low
-    return next((r for r, rx in _REPEAT_WORDS if _re.search(rx, low)), "")
+    return reminders.read_repeat(low)[0] or ""
+
+
+def _repeat_for(repeat, when) -> str:
+    """The repeat of a new reminder or appointment, from the argument or from the words of `when`. A repeat Vaelon does
+    not have is refused: saved once, it would look as if it had been understood (#170)."""
+    given_one, in_when = _repeat_of(repeat), reminders.read_repeat(str(when))[0]
+    if in_when is None or not given_one and str(repeat or "").lower().strip() not in _ONCE:
+        raise ValueError("only daily, weekly, monthly or yearly repeats exist - nothing was saved. For two days of the "
+                         "week make two; for every few minutes use schedule_task.")
+    return given_one or in_when
 
 
 def _remind_of(text, default):
@@ -96,22 +113,23 @@ def _remind_of(text, default):
 
 def has_time(text: str) -> bool:
     """Was a time of day given (not just a day)? Without one an appointment becomes an all-day event."""
-    iso = reminders.ISO_RX.search(text)
-    return bool(reminders.AT_RX.search(text) or reminders.IN_RX.search(text) or (iso and iso.group(4)))
+    return reminders.read_when(text)[2]
 
 
 def schedule(title: str, when: str, duration="", place="", notes="", remind="", repeat="", undo_push=True) -> tuple[dict, list]:
     """Put an event in the calendar. Returns (event, clashing occurrences). Raises ValueError with a readable reason."""
-    ts, _rest = reminders.parse_when(str(when))
+    every = _repeat_for(repeat, when)
+    ts, _rest = reminders.parse_when(str(when), repeating=every)
     if ts is None:
         raise ValueError("I could not understand the date/time. Use e.g. 'Friday at 10', '20.11 at 15:00', 'tomorrow at 9'.")
     start = _dt.fromtimestamp(ts).replace(second=0, microsecond=0)
     minutes, all_day = _ag.minutes_of(duration)
     if not all_day and not has_time(str(when)) and not str(duration).strip():
         all_day = True  # "birthday on 20 November": the whole day
-    if start < _dt.now() - _td(minutes=1) and not _repeat_of(repeat):
+    passed = start.date() < _dt.now().date() if all_day else start < _dt.now() - _td(minutes=1)  # today is not past
+    if passed and not every:
         raise ValueError("that time is in the past")
-    ev = _ag.add(title, start, minutes, all_day, place, notes, _repeat_of(repeat), _remind_of(remind, None if all_day else 15))
+    ev = _ag.add(title, start, minutes, all_day, place, notes, every, _remind_of(remind, None if all_day else 15))
     if undo_push:
         from ..security import undo
 
@@ -127,7 +145,8 @@ def describe_event(ev: dict, bg: bool = False) -> str:
     when = (("цял ден" if bg else "all day") if ev["all_day"]
             else f"{s:%H:%M}-{s + _td(minutes=ev['minutes']):%H:%M}")
     rem = "" if ev["remind"] is None else (f", напомням {ev['remind']} мин преди" if bg else f", reminder {ev['remind']} min before")
-    return f"{ev['title']} - {label}, {when}{rem}"
+    again = f", {reminders.REPEAT_WORDS[ev['repeat']][1 if bg else 0]}" if ev.get("repeat") in reminders.REPEAT_WORDS else ""
+    return f"{ev['title']} - {label}, {when}{again}{rem}"
 
 
 def clash_note(clashes, bg=False) -> str:

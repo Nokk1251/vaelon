@@ -97,6 +97,7 @@ Beträge werden standardmäßig in Euro geführt; das Budget kann eine andere W�
   calendar: {
     title: "Kalender, Erinnerungen und Lebensereignisse",
     body: `- *„Trag in meinen Kalender ein: Zahnarzt am Freitag um 10“*, *„Was habe ich morgen?“*, *„Erinnere mich in 20 Minuten, Mama anzurufen“*, *„Gib mir jeden Tag um 08:00 einen Morgenüberblick“*.
+- **Zeiten und Wiederholungen:** *„morgen um 15 Uhr“*, *„heute Abend um 8“*, *„in 3 Tagen um 10“*. *„Erinnere mich jeden Tag um 9 an die Tablette“* wiederholt sich täglich, wöchentlich, monatlich oder jährlich; bitte um das Löschen, dann enden alle. Eine vergangene Uhrzeit wird nicht gespeichert, und ausgegebenes Geld bekommt den letzten solchen Tag, nie einen künftigen.
 - Vaelon denkt einen Schritt voraus:
   - *„Ich habe in 4 Tagen eine Geschichtsprüfung“* trägt die Prüfung ein und eine Erinnerung am Vortag;
   - *„Themen: Erster Weltkrieg, Zweiter Weltkrieg, Kalter Krieg; 1 Stunde pro Tag“* verteilt dann die Themen auf die verbleibenden Tage, mit einer Probeprüfung am letzten Tag;

@@ -280,8 +280,26 @@ DATE_RXS = [
 REL_RX = re.compile(r"(?i)(?:(?:due|by|до|за)\s+)?(?:(today|днес)|(tomorrow|утре)|(?:in|след)\s+(\d{1,3})\s*(?:days?|дни|дена|ден))(?![\w])")
 
 
-def dates_in(text: str, today: date | None = None):
-    """Every date in a phrase: (date, start, end). Written dates first, then "today", "tomorrow", "in 10 days"."""
+COMING = 60  # days: "5 January" said on 31 December may well mean the one ahead (#170)
+
+
+def last_such_day(mo: int, d: int, today: date) -> date:
+    """The day.month of money already spent: the last one. One that comes within two months is left ahead, so that it
+    is asked about (or refused) and not quietly moved a year back."""
+    this = date(today.year, mo, d)  # ValueError: not a date
+    if this > today:
+        return this if (this - today).days <= COMING else date(today.year - 1, mo, d)
+    try:
+        ahead = date(today.year + 1, mo, d)
+    except ValueError:
+        return this
+    return ahead if (ahead - today).days <= COMING else this
+
+
+def dates_in(text: str, today: date | None = None, past: bool = False):
+    """Every date in a phrase: (date, start, end). Written dates first, then "today", "tomorrow", "in 10 days".
+    `past`: the day money was spent or paid - a day.month without a year is the last such day (`last_such_day`), and
+    "tomorrow" / "in 10 days" are not that day."""
     today = today or date.today()
     for n, rx in enumerate(DATE_RXS):
         for m in rx.finditer(text):
@@ -297,7 +315,9 @@ def dates_in(text: str, today: date | None = None):
                     mo, d, y = _MONTHS[g[0].lower()], int(g[1]), int(g[2]) if g[2] else None
                 if y is not None and y < 100:
                     y += 2000
-                if y is None:
+                if y is None and past:
+                    y = last_such_day(mo, d, today).year
+                elif y is None:
                     y = today.year
                     if date(y, mo, d) < today - timedelta(days=183):
                         y += 1
@@ -306,14 +326,16 @@ def dates_in(text: str, today: date | None = None):
                 continue
             yield found, m.start(), m.end()
     for m in REL_RX.finditer(text):
+        if past and not m.group(1):
+            continue
         yield today if m.group(1) else today + timedelta(days=1 if m.group(2) else int(m.group(3))), m.start(), m.end()
 
 
-def find_date(text: str, today: date | None = None) -> tuple[date | None, str]:
+def find_date(text: str, today: date | None = None, past: bool = False) -> tuple[date | None, str]:
     """A date in a phrase -> (date, the phrase without it). '25.11', '2026-11-25', '25 ноември', 'November 25',
     'до 25.11.2026', 'tomorrow', 'in 10 days'. A day.month without a year is this year (or next year if that is
-    more than half a year ago)."""
-    found, a, b = next(dates_in(text, today), (None, 0, 0))
+    more than half a year ago); with `past`, the last such day."""
+    found, a, b = next(dates_in(text, today, past), (None, 0, 0))
     return (found, re.sub(r"\s+", " ", text[:a] + " " + text[b:]).strip()) if found else (None, text)
 
 
@@ -555,19 +577,35 @@ def match(words: str, status: str = "unpaid") -> list[dict]:
     return sorted(out, key=lambda b: (b["due"] == "", b["due"]))
 
 
+def said_day(d: date, bg: bool, today: date | None = None) -> str:
+    """`day_text` for a confirmation: "yesterday" and "tomorrow" also carry the date (#170)."""
+    today = today or date.today()
+    gap = abs((d - today).days)
+    far = f" {d.year}" if gap > 180 and d.year == today.year else ""  # "5 January" said in December: which one?
+    return day_text(d, bg, today) + far + (f" ({d:%d.%m})" if gap == 1 else "")
+
+
+def on_day(d: date, bg: bool, today: date | None = None) -> str:
+    """", on 28 December 2026" after what was recorded; nothing when the day is today."""
+    today = today or date.today()
+    if d == today:
+        return ""
+    return ", " + ("" if abs((d - today).days) == 1 else "на " if bg else "on ") + said_day(d, bg, today)
+
+
 def bill_line(b: dict, bg: bool, ids: bool = True, today: date | None = None) -> str:
     today = today or date.today()
     amount = ("~" if b.get("estimate") else "") + money(b["amount"], b["currency"], bg)
     when = ""
     if b["status"] == "paid":
-        when = (f"платена {day_text(date.fromisoformat(b['paid_on']), bg, today)}" if bg
-                else f"paid {day_text(date.fromisoformat(b['paid_on']), bg, today)}") if b.get("paid_on") else ""
+        when = (f"платена {said_day(date.fromisoformat(b['paid_on']), bg, today)}" if bg
+                else f"paid {said_day(date.fromisoformat(b['paid_on']), bg, today)}") if b.get("paid_on") else ""
     elif b["due"]:
         d = date.fromisoformat(b["due"])
         if d < today:
             when = f"ПРОСРОЧЕНА от {day_text(d, bg, today)}" if bg else f"OVERDUE since {day_text(d, bg, today)}"
         else:
-            when = f"до {day_text(d, bg, today)}" if bg else f"due {day_text(d, bg, today)}"
+            when = f"до {said_day(d, bg, today)}" if bg else f"due {said_day(d, bg, today)}"
     cat = category_label(b["category"], bg)
     extra = f" ({cat})" if cat.lower() not in b["vendor"].lower() and b["category"] != "other" else ""
     rep = {"monthly": " ↻ месечно" if bg else " ↻ monthly", "quarterly": " ↻ на 3 месеца" if bg else " ↻ quarterly",
